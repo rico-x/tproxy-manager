@@ -4,119 +4,33 @@ local utils = require "luci.model.cbi.tproxy_manager.utils"
 
 local M = {}
 
-M.ORDER = { "xray", "mihomo", "singbox" }
+-- The engines are described in engines.conf, the file the shell scripts source as
+-- well; the fields are documented there.
+M.CONF = os.getenv("TPM_ENGINES_CONF") or "/usr/share/tproxy-manager/engines.conf"
+M.ORDER, M.DEFS = {}, {}
 
--- Everything the watchdog needs in order to probe a link with a given engine
--- lives here, next to the rest of that engine's definition. The shell side asks
--- for it through /usr/libexec/tproxy-manager/engine-probe-info instead of
--- carrying a second copy of this table, which is how the probe used to end up
--- running Xray no matter which engine was active.
---
---   probe_kind      which renderer builds the probe config
---   probe_log       name of the test instance's log file
---   probe_ext       extension the engine expects for that config
---   protocols       link protocols this engine can actually run
---   probe_batch     whether one process can probe many links at once
---
--- And the config layout, which is the same model for all three: a directory of
--- fragments by role, of which the package rewrites exactly one.
---
---   config_dir      the directory the engine's configuration lives in
---   managed_file    the ONLY file the package rewrites -- the applied link
---   user_file       the fragment that belongs to the user and is never written
---   assembled_file  set only when the engine cannot read a directory itself
-M.DEFS = {
-  xray = {
-    id = "xray",
-    label = "Xray",
-    tab = "xray",
-    binary = "xray",
-    binary_paths = { "/usr/bin/xray", "/usr/sbin/xray" },
-    service_name = "xray",
-    service_path = "/etc/init.d/xray",
-    test_command = "/usr/bin/xray -c {config}",
-    outbound_file = "/etc/xray/04_outbounds.json",
-    tproxy_port = "61219",
-    proxy_url = "socks5h://127.0.0.1:10808",
-    version_script = "/usr/bin/tproxy-manager-xray-version.lua",
-    probe_kind = "template",
-    probe_log = "xray-test.log",
-    probe_ext = "json",
-    -- Xray carries Hysteria 2 as a stream transport rather than an outbound
-    -- protocol, so it needs its own pair of templates for it. The other two
-    -- engines take it as a first-class outbound.
-    protocols = { "vless", "hy2" },
-    probe_batch = true,
-    -- Xray reads the directory itself with -confdir and concatenates arrays
-    -- across files, so nothing has to be assembled.
-    config_dir = "/etc/xray",
-    managed_file = "/etc/xray/04_outbounds.json",
-    user_file = "/etc/xray/03_outbounds_user.json"
-  },
-  mihomo = {
-    id = "mihomo",
-    label = "Mihomo",
-    tab = "mihomo",
-    binary = "mihomo",
-    binary_paths = { "/usr/bin/mihomo", "/usr/sbin/mihomo" },
-    service_name = "tproxy-manager-mihomo",
-    service_path = "/etc/init.d/tproxy-manager-mihomo",
-    native_service_name = "mihomo",
-    native_service_path = "/etc/init.d/mihomo",
-    test_command = "/usr/bin/mihomo -f {config}",
-    outbound_file = "/etc/mihomo/tproxy-manager-proxies.yaml",
-    config_file = "/etc/mihomo/tproxy-manager.yaml",
-    managed_provider_file = "/etc/mihomo/tproxy-manager-proxies.yaml",
-    controller = "http://127.0.0.1:9090",
-    tproxy_port = "61219",
-    proxy_url = "socks5h://127.0.0.1:10808",
-    version_script = "/usr/bin/tproxy-manager-mihomo-version.lua",
-    probe_kind = "mihomo",
-    probe_log = "mihomo-test.log",
-    probe_ext = "yaml",
-    protocols = { "vless", "hy2" },
-    probe_batch = true,
-    -- Mihomo has no directory mode, so the fragments are concatenated into
-    -- assembled_file before it starts. The managed part is deliberately OUTSIDE
-    -- the directory: it is pulled in by a file provider, which keeps it off the
-    -- `proxies:` key the user's own fragment uses -- concatenating two fragments
-    -- under one key would silently keep only the last.
-    config_dir = "/etc/mihomo/tproxy-manager.d",
-    assembled_file = "/etc/mihomo/tproxy-manager.yaml",
-    managed_file = "/etc/mihomo/tproxy-manager-proxies.yaml",
-    user_file = "/etc/mihomo/tproxy-manager.d/03-proxies-user.yaml"
-  },
-  singbox = {
-    id = "singbox",
-    label = "sing-box",
-    tab = "singbox",
-    binary = "sing-box",
-    binary_paths = { "/usr/bin/sing-box", "/usr/sbin/sing-box" },
-    service_name = "tproxy-manager-sing-box",
-    service_path = "/etc/init.d/tproxy-manager-sing-box",
-    native_service_name = "sing-box",
-    native_service_path = "/etc/init.d/sing-box",
-    test_command = "/usr/bin/sing-box run -c {config}",
-    outbound_file = "/etc/sing-box/tproxy-manager-outbounds.json",
-    config_file = "/etc/sing-box/tproxy-manager.json",
-    base_config_file = "/etc/sing-box/config.json",
-    managed_outbounds_file = "/etc/sing-box/tproxy-manager-outbounds.json",
-    controller = "http://127.0.0.1:9091",
-    tproxy_port = "61219",
-    proxy_url = "socks5h://127.0.0.1:10808",
-    version_script = "/usr/bin/tproxy-manager-singbox-version.lua",
-    probe_kind = "singbox",
-    probe_log = "singbox-test.log",
-    probe_ext = "json",
-    protocols = { "vless", "hy2" },
-    probe_batch = true,
-    -- sing-box reads the directory with -C and concatenates arrays across
-    -- fragments, verified on a router: nothing has to be assembled.
-    config_dir = "/etc/sing-box/tproxy-manager.d",
-    managed_file = "/etc/sing-box/tproxy-manager.d/04-outbounds-managed.json",
-    user_file = "/etc/sing-box/tproxy-manager.d/03-outbounds-user.json"
-  }
-}
+local LISTS = { binary_paths = true, protocols = true }
+
+local function split(value)
+  local out = {}
+  for word in value:gmatch("%S+") do out[#out + 1] = word end
+  return out
+end
+
+for line in (fs.readfile(M.CONF) or ""):gmatch("[^\n]+") do
+  local list = line:match("^ENGINES='([^']*)'$")
+  if list then
+    M.ORDER = split(list)
+    for _, id in ipairs(M.ORDER) do M.DEFS[id] = { id = id } end
+  end
+  local id, field, value = line:match("^ENGINE_(%l+)_([%l_]+)='([^']*)'$")
+  if id and M.DEFS[id] then
+    if LISTS[field] then value = split(value) end
+    if field == "probe_batch" then value = value == "1" end
+    M.DEFS[id][field] = value
+  end
+end
+if not M.DEFS.xray then error("engine definitions not found: " .. M.CONF) end
 
 local function trim(value)
   -- Assigning first truncates gsub's second return value (the replacement
@@ -146,7 +60,7 @@ end
 
 function M.command_path(command, candidates)
   for _, path in ipairs(candidates or {}) do
-    if sys.call("[ -x " .. shellescape(path) .. " ]") == 0 then
+    if fs.access(path, "x") then
       return path
     end
   end
@@ -159,12 +73,38 @@ function M.binary_path(id)
   return M.command_path(def.binary, def.binary_paths)
 end
 
-local function init_status(service_path)
-  service_path = trim(service_path)
-  if service_path == "" or sys.call("[ -x " .. shellescape(service_path) .. " ]") ~= 0 then
-    return "missing"
+-- procd_status: what rc.common prints for `<script> status`, asked from procd
+-- directly. Starting the script costs 200 ms on a slow router and a page asks about
+-- several services. nil when the script answers itself or procd cannot be asked.
+local function procd_status(path)
+  if not path:match("^/etc/init%.d/[^/]+$") then return nil end
+  local script = fs.readfile(path) or ""
+  if not script:match("^#!/bin/sh /etc/rc%.common") or not script:find("\n%s*USE_PROCD=")
+    or script:find("\n%s*status[%w_]*%s*%(") or script:find("\n%s*function%s+status") then
+    return nil
   end
-  return trim(sys.exec(shellescape(service_path) .. " status 2>&1") or "")
+  local name = (fs.readlink(path) or path):match("[^/]+$")
+  local ok, ubus = pcall(require, "ubus")
+  local conn = ok and ubus.connect()
+  if not conn then return nil end
+  local list = conn:call("service", "list", { name = name })
+  conn:close()
+  if type(list) ~= "table" then return nil end
+  if not list[name] then return "inactive" end
+  if not list[name].instances then return "active with no instances" end
+  local up, total = 0, 0
+  for _, instance in pairs(list[name].instances) do
+    total = total + 1
+    if instance.running then up = up + 1 end
+  end
+  if total == 0 then return "unknown instance *" end
+  if up == 0 then return "not running" end
+  return up == total and "running" or string.format("running (%d/%d)", up, total)
+end
+
+-- The status text of an executable init script.
+function M.status_text(path)
+  return procd_status(path) or trim(sys.exec(shellescape(path) .. " status 2>&1") or "")
 end
 
 -- service_state: ask the init script itself, matching how the UI decides.
@@ -176,20 +116,23 @@ end
 --                 disabled: start returned 0 and nothing ran.
 --   running       up
 --   stopped       everything else
+--
+-- The second value is what the script printed, for callers that show it.
 function M.service_state(path)
   path = trim(path)
-  if path == "" then return "missing" end
+  if path == "" then return "missing", "missing" end
   -- Existence is checked on its own. Folded into the status call as
   -- `[ -x p ] && p status || echo missing`, the fallback also fires when the
   -- script EXISTS and its status merely exits non-zero -- which is what procd
   -- does for "active with no instances", so a present-but-disabled service was
   -- reported to the user as a missing init script.
-  if sys.call("[ -x " .. shellescape(path) .. " ]") ~= 0 then return "missing" end
-  local txt = (sys.exec(shellescape(path) .. " status 2>&1") or ""):lower()
-  if txt:find("no instances", 1, true) then return "no_instances" end
-  if txt:match("not[%s%-_]*running") or txt:match("stopped") then return "stopped" end
-  if txt:find("%f[%a]running%f[%A]") ~= nil then return "running" end
-  return "stopped"
+  if not fs.access(path, "x") then return "missing", "missing" end
+  local raw = M.status_text(path)
+  local txt = raw:lower()
+  if txt:find("no instances", 1, true) then return "no_instances", raw end
+  if txt:match("not[%s%-_]*running") or txt:match("stopped") then return "stopped", raw end
+  if txt:find("%f[%a]running%f[%A]") ~= nil then return "running", raw end
+  return "stopped", raw
 end
 
 -- One predicate, deliberately. There used to be two implementations of "is it
@@ -203,6 +146,25 @@ function M.service_enabled(service_path)
   service_path = trim(service_path)
   if service_path == "" or sys.call("[ -x " .. shellescape(service_path) .. " ]") ~= 0 then return false end
   return sys.call(shellescape(service_path) .. " enabled >/dev/null 2>&1") == 0
+end
+
+-- autostart_on: the same answer for the page, without running the init script.
+-- `enable` leaves an S??name link in /etc/rc.d, so for a script in /etc/init.d one
+-- directory listing answers for every service. Any other path is still asked.
+local rc_links
+function M.autostart_on(service_path)
+  service_path = trim(service_path)
+  local name = service_path:match("^/etc/init%.d/([^/]+)$")
+  if not name then return M.service_enabled(service_path) end
+  if not fs.access(service_path, "x") then return false end
+  if not rc_links then
+    rc_links = {}
+    for link in fs.dir("/etc/rc.d") or function() end do
+      local target = link:match("^S%d%d(.+)$")
+      if target then rc_links[target] = true end
+    end
+  end
+  return rc_links[name] == true
 end
 
 local function uci_get(uci, pkg, key, fallback)
@@ -227,15 +189,16 @@ function M.status(uci, pkg, id)
   local def = M.def(id)
   local binary = M.binary_path(id)
   local service_path = M.profile_value(uci, pkg, id, "service_path")
+  local state, text = M.service_state(service_path)
   return {
     id = id,
     label = def.label,
     binary = binary,
     installed = binary ~= "",
     service_path = service_path,
-    service_status = init_status(service_path),
-    running = M.service_running(service_path),
-    enabled = M.service_enabled(service_path)
+    service_status = text,
+    running = state == "running",
+    enabled = M.autostart_on(service_path)
   }
 end
 
@@ -434,7 +397,7 @@ end
 
 local function service_exists(path)
   path = trim(path)
-  return path ~= "" and sys.call("[ -x " .. shellescape(path) .. " ]") == 0
+  return path ~= "" and fs.access(path, "x") == true
 end
 
 -- The services that must follow the engine switch: TPROXY has to be rebuilt
@@ -585,7 +548,7 @@ function M.autostart_conflicts(uci, pkg)
     }) do
       if path ~= nil and path ~= "" and not seen[path] then
         seen[path] = true
-        if service_exists(path) and M.service_enabled(path) then
+        if service_exists(path) and M.autostart_on(path) then
           on[#on + 1] = { id = id, label = def.label, path = path }
           break
         end
@@ -641,11 +604,12 @@ function M.install_latest(id)
   if rc ~= 0 or tag == "" then
     return false, "latest_unavailable", { engine = def.label, out = out }
   end
-  local install_rc, install_out = run_version_script(script, { "install", tag })
+  local install_rc, install_out, running =
+    utils.run_version_change(shellescape(script) .. " install " .. shellescape(tag))
   if install_rc ~= 0 then
     return false, "install_failed", { engine = def.label, out = install_out }
   end
-  return true, "installed", { engine = def.label, out = install_out }
+  return true, running and "background" or "installed", { engine = def.label, out = install_out }
 end
 
 -- rollback_activation: undo a switch whose target engine refused to start,

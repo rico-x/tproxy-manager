@@ -25,7 +25,7 @@ function M.ensure_dir(path)
   local dir = M.trim(path)
   if dir == "" then return false end
   local st = fs.stat(dir)
-  if st and st.type == "directory" then return true end
+  if st and (st.type == "dir" or st.type == "directory") then return true end
   return sys.call("mkdir -p " .. M.shellescape(dir) .. " >/dev/null 2>&1") == 0
 end
 
@@ -861,6 +861,38 @@ function M.shellescape(value)
   value = tostring(value or "")
   if value == "" then return "''" end
   return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+-- Runs a command detached and waits for it for a while: uhttpd kills a request after
+-- 60 s. Returns the exit code and the output, or nil when the command is still going
+-- and carries on in the background.
+function M.run_waiting(command, seconds)
+  local dir = M.trim(sys.exec("mktemp -d /tmp/tproxy-manager-run.XXXXXX 2>/dev/null"))
+  if dir == "" then return 1, "" end
+  -- The background side removes the directory, long after the wait below is over,
+  -- so the page never has to decide who cleans up.
+  local inner = string.format("%s >%s/out 2>&1; echo $? >%s/rc.new; mv %s/rc.new %s/rc; sleep %d; rm -rf %s",
+    command, dir, dir, dir, dir, seconds + 10, dir)
+  if sys.call("setsid sh -c " .. M.shellescape(inner) .. " </dev/null >/dev/null 2>&1 &") ~= 0 then
+    return 1, ""
+  end
+  for __ = 1, seconds * 5 do
+    local rc = tonumber((M.read_file(dir .. "/rc") or ""):match("%d+"))
+    if rc then return rc, M.trim(M.read_file(dir .. "/out")) end
+    nixio.nanosleep(0, 200000000)
+  end
+  return nil
+end
+
+-- Installing or rolling back an engine: a slow download, or an engine that is slow to
+-- start, may outlast the request. The third value is true when it is still going.
+-- What the request has already spent, on asking GitHub for the latest version, counts.
+M.REQUEST_STARTED = os.time()
+function M.run_version_change(command)
+  local spent = os.time() - M.REQUEST_STARTED
+  local rc, out = M.run_waiting(command, math.max(5, 45 - spent))
+  if rc then return rc, out end
+  return 0, _("The version change is still running in the background. The result will appear in the system log; reload the page in a minute to see the installed version."), true
 end
 
 function M.parse_kv_text(text)

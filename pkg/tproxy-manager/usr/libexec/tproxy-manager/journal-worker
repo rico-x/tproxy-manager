@@ -1,0 +1,281 @@
+#!/usr/bin/lua
+-- Connection journal worker. Started by /usr/libexec/tproxy-manager/journal:
+--
+--   prepare  validate the filter from TPJ_* and print the session and ruleset
+--   router   read `nft monitor trace` on stdin, append router.tsv
+--   engine   follow the active engine's log, append engine.tsv
+--
+-- Decisions about WHAT a line means live in tproxy_manager.journal; this file
+-- only does the input and output around it.
+
+local journal = require "tproxy_manager.journal"
+local xray_outbound = require "tproxy_manager.xray_outbound"
+local RUN = journal.RUN_DIR
+
+local function read_all(path)
+  local f = io.open(path, "r")
+  if not f then return "" end
+  local text = f:read("*a") or ""
+  f:close()
+  return text
+end
+
+local function shellescape(value)
+  return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
+end
+
+local function lines_of(cmd)
+  local out, p = {}, io.popen(cmd .. " 2>/dev/null", "r")
+  if not p then return out end
+  for line in p:lines() do out[#out + 1] = line end
+  p:close()
+  return out
+end
+
+local function load_session()
+  return journal.parse_session(read_all(RUN .. "/session"))
+end
+
+local function session_filter(s)
+  local filter = journal.parse_filter({ src = s.SRC, dst = s.DST, port = s.PORT, mode = s.MODE, minutes = s.MINUTES })
+  if not filter then return nil end
+  filter.resolved = {}
+  for ip in (s.RESOLVED or ""):gmatch("[^,]+") do table.insert(filter.resolved, ip) end
+  return filter
+end
+
+-- Append-only file with a ceiling: once it holds twice what is kept, it is
+-- rewritten from memory with the newest half. /var/run is RAM.
+local function event_writer(name, fields)
+  local path, ring = RUN .. "/" .. name, {}
+  for line in read_all(path):gmatch("[^\n]+") do ring[#ring + 1] = line end
+  local f = io.open(path, "a")
+  if not f then os.exit(1) end
+  return function(ev)
+    ev.time = ev.time or os.time()
+    local line = journal.encode(fields, ev)
+    -- Emptied by "journal clear": forget the old lines too, or the next rewrite
+    -- would bring them back.
+    if #ring > 0 and f:seek("end") == 0 then ring = {} end
+    ring[#ring + 1] = line
+    if #ring > journal.KEEP_EVENTS * 2 then
+      local keep = {}
+      for i = #ring - journal.KEEP_EVENTS + 1, #ring do keep[#keep + 1] = ring[i] end
+      ring = keep
+      f:close()
+      local tmp = io.open(path .. ".tmp", "w")
+      if tmp then
+        tmp:write(table.concat(ring, "\n"), "\n")
+        tmp:close()
+        os.rename(path .. ".tmp", path)
+      end
+      f = io.open(path, "a")
+      if not f then os.exit(1) end
+    else
+      f:write(line, "\n")
+      f:flush()
+    end
+  end
+end
+
+-- ---------- prepare ----------
+
+local function resolve(domain)
+  local out, seen, answer = {}, {}, false
+  -- The first Address line is the server itself; answers follow a Name line.
+  for __, line in ipairs(lines_of("nslookup " .. shellescape(domain) .. " 127.0.0.1")) do
+    if line:match("^Name:") then answer = true end
+    local ip = answer and line:match("^Address[ %d]*:%s*(%S+)")
+    if ip and journal.parse_ip(ip) and not seen[ip] then
+      seen[ip] = true
+      out[#out + 1] = ip
+    end
+  end
+  return out
+end
+
+local function cmd_prepare()
+  local filter, err = journal.parse_filter({
+    src = os.getenv("TPJ_SRC"), dst = os.getenv("TPJ_DST"), port = os.getenv("TPJ_PORT"),
+    mode = os.getenv("TPJ_MODE"), minutes = os.getenv("TPJ_MINUTES"),
+  })
+  if not filter then print("ERROR=" .. err); return 1 end
+  if filter.dst_domain then
+    filter.resolved = resolve(filter.dst_domain)
+    if #filter.resolved == 0 then print("ERROR=resolve"); return 1 end
+  end
+  local ruleset, why = journal.build_ruleset(filter)
+  if not ruleset then print("ERROR=" .. why); return 1 end
+  local f = io.open(RUN .. "/observer.nft", "w")
+  if not f or not f:write(ruleset) or not f:close() then print("ERROR=write"); return 1 end
+  local now = os.time()
+  print("SRC=" .. filter.src)
+  print("DST=" .. filter.dst)
+  print("PORT=" .. filter.port)
+  print("MODE=" .. filter.mode)
+  print("MINUTES=" .. filter.minutes)
+  print("RESOLVED=" .. table.concat(filter.resolved or {}, ","))
+  print("STARTED=" .. now)
+  print("UNTIL=" .. (now + filter.minutes * 60))
+  return 0
+end
+
+-- ---------- router ----------
+
+local function cmd_router()
+  local s = load_session()
+  local write = event_writer("router.tsv", journal.ROUTER_FIELDS)
+  local parser = journal.router_parser({
+    table_name = s.NFT_TABLE or "tp_mgr",
+    mark_tcp = tonumber(s.MARK_TCP or "") or 1,
+    mark_udp = tonumber(s.MARK_UDP or "") or 2,
+  }, write)
+  for line in io.lines() do
+    if line == "TICK" then parser.tick() else parser.line(line) end
+  end
+  parser.tick(true)
+  return 0
+end
+
+-- ---------- engine ----------
+
+local function strip_comments(text)
+  local ok, utils = pcall(require, "luci.model.cbi.tproxy_manager.utils")
+  return ok and utils.strip_json_comments(text) or text
+end
+
+local function xray_config(dir)
+  local ok, jsonc = pcall(require, "luci.jsonc")
+  local types, access = {}, ""
+  if not ok then return types, access end
+  -- Only the directory is quoted, so the glob still expands.
+  for __, path in ipairs(lines_of("ls " .. shellescape(dir) .. "/*.json")) do
+    local cfg = jsonc.parse(strip_comments(read_all(path)))
+    if type(cfg) == "table" then
+      for __, out in ipairs(type(cfg.outbounds) == "table" and cfg.outbounds or {}) do
+        -- A block may be "freedom" with a firewall rule since Xray 26.12.22.
+        if type(out) == "table" and out.tag then
+          types[out.tag] = xray_outbound.is_block(out) and "block" or out.protocol
+        end
+      end
+      if type(cfg.log) == "table" then access = tostring(cfg.log.access or "") end
+    end
+  end
+  return types, access
+end
+
+local function type_lookup(load)
+  local map, loaded = load(), os.time()
+  return function(tag)
+    if tag == nil or tag == "" then return nil end
+    if map[tag] == nil and os.time() - loaded >= 10 then map, loaded = load(), os.time() end
+    return map[tag]
+  end
+end
+
+-- Follow a log file. `owned` files are ours to empty: the engines open them
+-- for appending, so truncating is safe while they keep writing.
+local function follow(path, owned, on_line)
+  local pos, rest, first = 0, "", true
+  while true do
+    -- Reopened every round: a rotated file would otherwise be followed by its
+    -- old inode.
+    local f = io.open(path, "r")
+    if f then
+      local size = f:seek("end")
+      if first and not owned then pos = size end
+      first = false
+      if size < pos then pos, rest = 0, "" end
+      f:seek("set", pos)
+      while true do
+        local chunk = f:read(65536)
+        if not chunk then break end
+        pos = pos + #chunk
+        rest = rest .. chunk
+        local from = 1
+        while true do
+          local nl = rest:find("\n", from, true)
+          if not nl then break end
+          on_line(rest:sub(from, nl - 1))
+          from = nl + 1
+        end
+        rest = rest:sub(from)
+        if #rest > 65536 then rest = "" end
+      end
+      f:close()
+      if owned and pos > 1024 * 1024 then
+        local t = io.open(path, "w")
+        if t then t:close(); pos, rest = 0, "" end
+      end
+    end
+    os.execute("sleep 1")
+  end
+end
+
+local function cmd_engine()
+  local s = load_session()
+  local filter = session_filter(s)
+  if not filter then return 0 end
+  local write = event_writer("engine.tsv", journal.ENGINE_FIELDS)
+  local source = s.ENGINE_LOG or ""
+  local parse, program
+
+  if s.ENGINE == "mihomo" then
+    program = "mihomo"
+    parse = journal.mihomo_parser(type_lookup(function()
+      local out = {}
+      for __, path in ipairs(lines_of("ls " .. shellescape(s.ENGINE_DIR) .. "/*.yaml " .. shellescape(s.ENGINE_FILES))) do
+        journal.mihomo_types(read_all(path), out)
+      end
+      return out
+    end))
+  elseif s.ENGINE == "singbox" then
+    program = "sing-box"
+    parse = journal.singbox_parser()
+  else
+    program = "xray"
+    parse = journal.xray_parser(type_lookup(function() return (xray_config(s.ENGINE_DIR)) end))
+    local __, access = xray_config(s.ENGINE_DIR)
+    if source == "" and access:sub(1, 1) == "/" then source = access end
+  end
+
+  local mac_ips, mac_at = nil, 0
+  local function on_line(line, when)
+    local ev = parse(line)
+    if not ev then return end
+    if filter.src_mac and os.time() - mac_at >= 5 then
+      mac_ips, mac_at = {}, os.time()
+      for __, l in ipairs(lines_of("ip neigh show")) do
+        local ip, mac = l:match("^(%S+) .*lladdr (%S+)")
+        if mac and mac:lower() == filter.src_mac then mac_ips[journal.canonical_ip(ip)] = true end
+      end
+    end
+    if not journal.engine_event_matches(filter, ev, mac_ips) then return end
+    ev.time = when or os.time()
+    write(ev)
+  end
+
+  if source ~= "" then follow(source, s.ENGINE_DETAIL == "1", on_line) end
+
+  local started = tonumber(s.STARTED) or 0
+  -- On SIGTERM only this process dies, so the shell around logread watches for
+  -- that and takes logread down with it.
+  local p = io.popen("logread -f 2>/dev/null & l=$!; "
+    .. "while kill -0 $PPID 2>/dev/null && kill -0 $l 2>/dev/null; do sleep 2; done; "
+    .. "kill $l 2>/dev/null", "r")
+  if not p then return 1 end
+  for line in p:lines() do
+    local when, prog, msg = journal.parse_syslog(line)
+    if when and when >= started and prog == program then on_line(msg, when) end
+  end
+  -- logread ended (the log service was restarted): procd starts us again.
+  return 1
+end
+
+local COMMANDS = { prepare = cmd_prepare, router = cmd_router, engine = cmd_engine }
+local run = COMMANDS[arg[1] or ""]
+if not run then
+  io.stderr:write("usage: journal-worker prepare|router|engine\n")
+  os.exit(2)
+end
+os.exit(run())

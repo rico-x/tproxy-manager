@@ -81,6 +81,23 @@ function M.run_watchdog_command_detached(args, env)
   return sys.call("setsid sh -c " .. utils.shellescape(inner) .. " >/dev/null 2>&1 &") == 0
 end
 
+-- For commands that usually answer in seconds but may also try every server in turn.
+local WAIT_SECONDS = 20
+function M.run_watchdog_command_waiting(args, env, seconds)
+  local parts = {}
+  for key, value in pairs(env or {}) do
+    key = tostring(key or "")
+    if key:match("^[A-Z0-9_]+$") then
+      parts[#parts + 1] = key .. "=" .. utils.shellescape(value)
+    end
+  end
+  parts[#parts + 1] = utils.shellescape(WATCHDOG_SCRIPT)
+  for __, arg in ipairs(args or {}) do
+    parts[#parts + 1] = utils.shellescape(arg)
+  end
+  return utils.run_waiting(table.concat(parts, " "), seconds or WAIT_SECONDS)
+end
+
 -- True when a detached run of the same subcommand is still going. Checked before
 -- starting another one: two concurrent scans would fight over the test ports.
 function M.watchdog_command_running(subcommand)
@@ -110,6 +127,7 @@ end
 function M.parse_links_file(path)
   local entries = {}
   local raw = utils.read_file(path)
+  proxy_links.prime_hashes(raw)
   local index = 0
   for line in (raw .. "\n"):gmatch("([^\n]*)\n") do
     local parsed = parse_link_line(line)
@@ -181,6 +199,65 @@ function M.when_html(value, pcdata)
   return "<span class='d'>" .. pcdata(d) .. "</span><span class='t'>" .. pcdata(t) .. "</span>"
 end
 
+-- Exit countries found by the checks: { [link hash] = "DE", home = "DE" }.
+function M.read_countries()
+  local out = {}
+  for key, country in utils.read_file("/etc/tproxy-manager/watchdog.countries"):gmatch("(%w+) (%u%u)\n") do
+    out[key] = country
+  end
+  return out
+end
+
+-- What the last check says about a link: ok, partial (some check addresses did
+-- not answer), bad, unsupported by the engine, or unchecked.
+function M.link_class(state)
+  local status = state and state.LAST_STATUS or ""
+  if status == "alive" then
+    return (state.LAST_URLS_FAILED or "") ~= "" and "partial" or "ok"
+  end
+  if status == "dead" then return "bad" end
+  if status == "unsupported" then return "unsupported" end
+  return "unchecked"
+end
+
+-- Links of every subscription by state: { [source key] = { ok = n, bad = n, ... } }.
+-- Uses the states already read with the list.
+function M.subscription_counts(links, db)
+  local counts = {}
+  for __, entry in ipairs(links or {}) do
+    local item = db.links and db.links[entry.hash]
+    if type(item) == "table" and type(item.sources) == "table" then
+      for key in pairs(item.sources) do
+        local excluded = db.excluded and db.excluded[key .. "|" .. entry.hash] ~= nil
+        local class = excluded and "excluded" or M.link_class(entry.state)
+        counts[key] = counts[key] or {}
+        counts[key][class] = (counts[key][class] or 0) + 1
+      end
+    end
+  end
+  return counts
+end
+
+-- The first two are always shown, the rest only when there are such links.
+function M.counts_html(counts, pcdata)
+  counts = counts or {}
+  local out = {}
+  local function add(class, css, label, always)
+    local n = counts[class] or 0
+    if n > 0 or always then
+      out[#out + 1] = string.format(
+        '<span class="%s"><span class="n">%d</span> <span class="lbl">%s</span></span>', css, n, pcdata(label))
+    end
+  end
+  add("ok", "ok", "OK", true)
+  add("bad", "bad", _("Error"), true)
+  add("partial", "warn", _("Partial"))
+  add("unsupported", "warn", _("Unsupported"))
+  add("unchecked", "", _("Not checked"))
+  add("excluded", "", _("Excluded"))
+  return table.concat(out, "\n")
+end
+
 function M.status_label(entry, pcdata)
   local state = entry.state or {}
   local status = state.LAST_STATUS or "unknown"
@@ -198,23 +275,25 @@ function M.status_label(entry, pcdata)
     speed = "<span class='wd-speed'>" .. pcdata(request_text) .. "</span>"
   end
   if status == "alive" then
+    local answered, total = tostring(state.LAST_URLS or ""):match("^(%d+)/(%d+)$")
+    if answered and tonumber(answered) < tonumber(total) then
+      return "<span class='svc-badge warn' title='" ..
+             pcdata(_("Low priority, no answer from:") .. " " .. (state.LAST_URLS_FAILED or "")) ..
+             "'>OK " .. answered .. "/" .. total .. "</span>" .. speed, checked
+    end
     return "<span class='svc-badge ok'>OK</span>" .. speed, checked
   elseif status == "dead" then
     local suffix = ""
     if cooldown ~= "" and cooldown ~= "-" then
-      -- "excluded until 2026-08-12 14:52:31" in a narrow column broke wherever the
-      -- line happened to end, splitting the date itself. Label, date and time are
-      -- separate unbreakable lines instead.
-      local cd_date, cd_time = tostring(cooldown):match("^(%S+)%s+(%S+)$")
-      if cd_date then
-        suffix = "<span class='wd-cooldown'><span>" .. _("excluded until") .. "</span>" ..
-                 "<span>" .. pcdata(cd_date) .. "</span><span>" .. pcdata(cd_time) .. "</span></span>"
-      else
-        suffix = "<span class='wd-cooldown'><span>" .. _("excluded until") .. "</span>" ..
-                 "<span>" .. pcdata(cooldown) .. "</span></span>"
-      end
+      -- Without the seconds and the year, and without the date when it is today:
+      -- the full time is in the title. Each part is unbreakable by itself.
+      local day, clock = tostring(cooldown):match("^%d+%-(%d+%-%d+)%s+(%d+:%d+)")
+      local short = cooldown
+      if day then short = day == os.date("%m-%d") and clock or (day .. " " .. clock) end
+      suffix = "<span class='wd-cooldown' title='" .. pcdata(cooldown) .. "'><span>" .. pcdata(_("excluded until")) ..
+               "</span> <span>" .. pcdata(short) .. "</span></span>"
     end
-    return "<span class='svc-badge err'>Error</span>" .. speed .. suffix, checked
+    return "<span class='svc-badge err'>" .. pcdata(_("Error")) .. "</span>" .. speed .. suffix, checked
   elseif status == "unsupported" then
     -- Deliberately not an error: nothing was measured and the server was never
     -- contacted. The active engine cannot build this outbound, and switching
@@ -311,7 +390,8 @@ function M.save_watchdog_settings(ctx)
   end
 
   local text_fields = {
-    watchdog_check_url = field("watchdog_check_url"),
+    -- Stored as one line: addresses separated by single spaces.
+    watchdog_check_url = trim((field("watchdog_check_url"):gsub("[,;]?%s+", " "))),
     watchdog_proxy_url = field("watchdog_proxy_url"),
     watchdog_links_file = field("watchdog_links_file"),
     watchdog_outbound_file = field("watchdog_outbound_file"),
@@ -362,10 +442,13 @@ function M.save_watchdog_settings(ctx)
     S("watchdog_test_command", test_command)
   end
   S("watchdog_selection_mode", mode)
+  S("watchdog_country_check", http.formvalue("watchdog_country_check") and "1" or "0")
+  S("watchdog_prefer_country", http.formvalue("watchdog_prefer_country") and "1" or "0")
   S("watchdog_exclude_dead", http.formvalue("watchdog_exclude_dead") and "1" or "0")
   S("watchdog_dead_cooldown_hours", tostring(cooldown_hours))
   S("watchdog_dead_cooldown_minutes", tostring(cooldown_minutes))
   S("watchdog_test_port", tostring(test_port))
+  S("watchdog_subscriptions_only", http.formvalue("watchdog_subscriptions_only") and "1" or "0")
   S("watchdog_background_check_enabled", http.formvalue("watchdog_background_check_enabled") and "1" or "0")
   S("watchdog_background_check_interval", tostring(background_check_interval))
   S("watchdog_batch_check_enabled", http.formvalue("watchdog_batch_check_enabled") and "1" or "0")

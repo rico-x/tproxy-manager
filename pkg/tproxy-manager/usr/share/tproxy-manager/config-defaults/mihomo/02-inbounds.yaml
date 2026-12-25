@@ -1,7 +1,13 @@
 allow-lan: false
 bind-address: 127.0.0.1
 mixed-port: 10808
-tproxy-port: 61219
+# Not "tproxy-port": it follows bind-address, so it would miss intercepted IPv6.
+listeners:
+  - name: tproxy-in
+    type: tproxy
+    listen: "::"
+    port: 61219
+    udp: true
 sniffer:
   enable: true
   sniff:

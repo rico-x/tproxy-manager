@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install lint tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck lua5.1
+
+      - name: Run local smoke suite
+        run: bash scripts/smoke-local.sh
+
+  openwrt:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - "openwrt/rootfs:x86_64-24.10.8@sha256:9972a4b4747cd136abd597475d7b88c51a49fd849d0d53f069a2f4bf446061b9"
+          - "openwrt/rootfs:x86_64-25.12.7@sha256:3701c47b037306375f9ef3c3276bf99e6200b1fbb8dba58c393605482191543c"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Load the nftables TPROXY modules
+        run: |
+          sudo modprobe -a nft_tproxy nft_socket || {
+            sudo apt-get update
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+            sudo modprobe -a nft_tproxy nft_socket
+          }
+
+      - name: Fetch pinned engines
+        run: bash scripts/fetch-test-engines.sh .test-engines
+
+      - name: Run the functional suites
+        run: ENGINES_DIR=.test-engines bash scripts/test-in-container.sh "${{ matrix.image }}"

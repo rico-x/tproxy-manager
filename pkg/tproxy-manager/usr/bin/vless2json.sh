@@ -8,9 +8,12 @@ Usage:
 Description:
   Reads the first valid proxy link from <links_file>, applies its values to the
   JSON/JSONC template from <template_file> and prints rendered JSON to stdout.
-  Supported schemes: vless://, hysteria2://, hy2://.
+  Supported schemes: vless://, hysteria2://, hy2://, vmess://, trojan://, ss://.
+  Exit code 3 means that Xray cannot run the link; the reason is on stderr.
   --tag rewrites the first rendered outbound tag.
   --one-outbound prints only the first rendered outbound object.
+  Outbounds are printed in the form the installed Xray accepts; set
+  XRAY_VERSION to choose the version by hand.
 ]])
 end
 
@@ -173,7 +176,8 @@ local function parse_link_line(line)
   end
   raw_link = trim(raw_link)
   if not (raw_link:match("^vless://") or raw_link:match("^hysteria2://") or raw_link:match("^hy2://")) then
-    return nil
+    local ok_links, links = pcall(require, "tproxy_manager.proxy_links")
+    if not ok_links or not links.is_supported(raw_link) then return nil end
   end
   return {
     raw_link = raw_link,
@@ -244,6 +248,7 @@ local function parse_vless(link_data)
 
   return {
     protocol = "vless",
+    query = query,
     remarks = remarks,
     address = address,
     port = tonumber(port),
@@ -379,8 +384,43 @@ local function load_template(path)
   return parsed, jsonc
 end
 
+-- XRAY_VERSION lets a caller that renders many links ask the binary only once.
+local function xray_version()
+  local version = os.getenv("XRAY_VERSION")
+  if version then return version end
+  local p = io.popen("xray version 2>/dev/null")
+  version = p and p:read("*l") or ""
+  if p then p:close() end
+  return version
+end
+
+-- VMess, Trojan and Shadowsocks: the outbound is built here as a whole, the
+-- template only gives it a place.
+local function parse_generic(link_data)
+  local parse = require "tproxy_manager.proxy_parse"
+  local generator = require "tproxy_manager.proxy_outbound"
+  local shape = require "tproxy_manager.xray_outbound"
+  local link, reason = parse.parse(link_data.raw_link)
+  reason = link and generator.unsupported("xray", link) or reason
+  if not link or reason then
+    io.stderr:write("skipping link: " .. tostring(reason) .. "\n")
+    os.exit(3)
+  end
+  if link.remarks == "" then link.remarks = link_data.external_comment or "" end
+  link.outbound = generator.xray(link, shape.parse_version(xray_version()))
+  return link
+end
+
 local function build_placeholders(link)
   local remarks = link.remarks ~= "" and link.remarks or link.address
+  if link.outbound then
+    return {
+      ["__REMARKS__"] = remarks,
+      ["__ADDRESS__"] = link.address,
+      ["__PORT__"] = link.port,
+      ["__OUTBOUND__"] = link.outbound,
+    }
+  end
   if link.protocol == "hy2" then
     local hysteria_settings = {
       version = 2,
@@ -540,8 +580,10 @@ local scheme = link_scheme(link_line.raw_link)
 local parsed_link, parse_err
 if scheme == "hysteria2" or scheme == "hy2" then
   parsed_link, parse_err = parse_hysteria(link_line)
-else
+elseif scheme == "vless" then
   parsed_link, parse_err = parse_vless(link_line)
+else
+  parsed_link, parse_err = parse_generic(link_line)
 end
 if not parsed_link then
   io.stderr:write("vless2json: invalid proxy link: " .. parse_err .. "\n")
@@ -573,6 +615,36 @@ if args.one_outbound then
   end
   rendered = outbound
 end
+
+-- Templates, the stock one included, say "none"; a value of the template's own stays.
+if parsed_link.protocol == "vless" and parsed_link.encryption:sub(1, 8) == "mlkem768"
+  and outbound and outbound.protocol == "vless" and type(outbound.settings) == "table" then
+  local vnext = type(outbound.settings.vnext) == "table" and outbound.settings.vnext[1]
+  local user = vnext and type(vnext.users) == "table" and vnext.users[1] or outbound.settings
+  if user.encryption == nil or user.encryption == "none" or user.encryption == parsed_link.encryption then
+    local value, reason = require("tproxy_manager.proxy_outbound").vless_encryption("xray",
+      parsed_link.encryption, require("tproxy_manager.xray_outbound").parse_version(xray_version()))
+    if not value then
+      io.stderr:write("skipping link: " .. reason .. "\n")
+      os.exit(3)
+    end
+    user.encryption = value
+  end
+end
+
+-- The stock template describes REALITY over TCP only. Such links skip this step.
+if parsed_link.protocol == "vless" and outbound and outbound.protocol == "vless"
+  and (parsed_link.security == "tls" or parsed_link.network ~= "tcp" or parsed_link.header_type == "http") then
+  local ok_generator, generator = pcall(require, "tproxy_manager.proxy_outbound")
+  if ok_generator then
+    local version = require("tproxy_manager.xray_outbound").parse_version(xray_version())
+    generator.complete_vless(outbound, parsed_link.query, version)
+  end
+end
+
+-- Templates stay in one shape; the installed Xray decides which one is printed.
+local ok_shape, shape = pcall(require, "tproxy_manager.xray_outbound")
+if ok_shape then shape.adapt(rendered, xray_version()) end
 
 local jsonc = jsonc_or_err
 local output = jsonc.stringify(rendered, true)

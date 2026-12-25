@@ -131,6 +131,14 @@ if [ -x "$MIHOMO" ]; then
     # (21 МБ) во время общего прогона стоило ядру убийства по памяти.
     home="$(dirname "${MIHOMO_HOME:-/etc/mihomo/x}")"
     [ -d "$home" ] || home=/etc/mihomo
+    # В контейнере каталога ядра нет, но базы лежат рядом с бинарниками: на них
+    # достаточно ссылок.
+    if [ ! -f "$home/GeoIP.dat" ] && [ -f "${TPM_ENGINES:-}/geo/geoip.dat" ]; then
+        home="$BASE/mihomo-home"; mkdir -p "$home"
+        ln -sf "$TPM_ENGINES/geo/geoip.dat" "$home/GeoIP.dat"
+        ln -sf "$TPM_ENGINES/geo/geosite.dat" "$home/GeoSite.dat"
+        echo 'proxies: []' > "$home/tproxy-manager-proxies.yaml"
+    fi
     if [ -f "$home/tproxy-manager-proxies.yaml" ] && [ -f "$home/GeoIP.dat" ]; then
         "$MIHOMO" -d "$home" -t -f "$BASE/config.yaml" >"$BASE/mihomo.log" 2>&1
         check "mihomo -t принимает собранные примеры" "$?" "0"

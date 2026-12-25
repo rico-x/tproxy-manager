@@ -1,0 +1,8 @@
+<%#
+	cbi/dvalue calls cfgvalue() twice: once for the visible block and once more to
+	put an escaped copy of the same HTML into a hidden input nobody reads. For the
+	blocks of this page that doubled every shell call and half the page size.
+-%>
+<%+cbi/valueheader%>
+<%- write(self:cfgvalue(section) or self.default or "") -%>
+<%+cbi/valuefooter%>

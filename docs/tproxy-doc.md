@@ -99,12 +99,17 @@ UCI:
 ```txt
 tproxy-manager.sh start [-q] [bypass|only]
 tproxy-manager.sh restart [-q] [bypass|only]
+tproxy-manager.sh refresh [-q]
 tproxy-manager.sh stop
 tproxy-manager.sh status
 tproxy-manager.sh diag
 ```
 
 Аргумент `[bypass|only]` переопределяет `port_mode` только для текущего запуска.
+
+`refresh` применяет правила заново, если изменились адреса LAN, например провайдер выдал новый IPv6-префикс. Режим портов остаётся тем, с которым правила были запущены. Команда также завершает запуск, отложенный из-за отсутствующего интерфейса. Выключенный перехват она не включает. Её вызывает `/etc/hotplug.d/iface/95-tproxy-manager` через 5 секунд после событий `ifup` и `ifupdate`.
+
+`start` предупреждает, если на TCP-порту TPROXY никто не слушает, но правила применяет: при загрузке ядро может стартовать позже.
 
 ## UCI-конфигурация
 

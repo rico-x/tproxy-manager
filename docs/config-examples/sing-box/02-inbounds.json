@@ -7,17 +7,21 @@
       "type": "mixed",
       "tag": "socks",
       "listen": "127.0.0.1",
-      "listen_port": 10808,
-      "sniff": true,
-      "sniff_override_destination": true
+      "listen_port": 10808
     },
     {
       "type": "tproxy",
       "tag": "tproxy-in",
       "listen": "::",
-      "listen_port": 61219,
-      "sniff": true,
-      "sniff_override_destination": true
+      "listen_port": 61219
     }
-  ]
+  ],
+  // Поля sniff у входящих удалены в sing-box 1.13, вместо них действие правила
+  // (нужен sing-box 1.11+). Фрагменты сливаются по порядку имён, поэтому это
+  // правило срабатывает раньше правил из 05-routing.json.
+  "route": {
+    "rules": [
+      { "action": "sniff" }
+    ]
+  }
 }

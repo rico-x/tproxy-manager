@@ -181,6 +181,64 @@ check "fetch of an uncompressed subscription succeeds" "$FETCH_RC" 0
 check "  both links were extracted" "$(link_count)" 2
 
 ##########################################################################
+group "OTHER PROTOCOLS: text, base64 and Xray JSON"
+##########################################################################
+# has <what> <fixed text of the links file>
+has() { contains "$1" "$(cat "$LINKS" 2>/dev/null)" "$2"; }
+# parses <what> <scheme> <address>: the package must read its own link back.
+parses() {
+  line="$(grep "^$2://" "$LINKS" 2>/dev/null | head -n 1)"
+  check "$1" "$(TPM_LINK="$line" lua -e '
+    local link, reason = require("tproxy_manager.proxy_parse").parse(os.getenv("TPM_LINK"))
+    print(link and link.address or reason or "not parsed")' 2>&1)" "$3"
+}
+
+UUID=11111111-2222-4333-8444-555555555555
+cat > www/others.txt <<EOF
+trojan://secret@203.0.113.21:443?security=tls&sni=t.example#Trojan
+ss://YWVzLTI1Ni1nY206c2VjcmV0@203.0.113.22:8388#SS
+tuic://$UUID:secret@203.0.113.23:443?sni=q.example#TUIC
+anytls://secret@203.0.113.24:443?sni=a.example#AnyTLS
+EOF
+lua -e 'io.write(require("nixio").bin.b64encode(io.read("*a")))' < www/others.txt > www/others.b64
+cat > www/others.json <<EOF
+[{"remarks":"Node","outbounds":[
+ {"protocol":"vless","settings":{"vnext":[{"address":"203.0.113.30","port":443,"users":[{"id":"$UUID"}]}]},
+  "streamSettings":{"network":"ws","security":"none","wsSettings":{"path":"/v","host":"v.example"}}},
+ {"protocol":"vmess","settings":{"vnext":[{"address":"203.0.113.31","port":443,"users":[{"id":"$UUID"}]}]},
+  "streamSettings":{"network":"ws","security":"tls","tlsSettings":{"serverName":"m.example"},"wsSettings":{"path":"/m","host":"m.example"}}},
+ {"protocol":"trojan","settings":{"servers":[{"address":"203.0.113.32","port":443,"password":"p@ss"}]},
+  "streamSettings":{"network":"tcp","security":"tls","tlsSettings":{"serverName":"t.example","pinnedPeerCertSha256":"abcd"}}},
+ {"protocol":"shadowsocks","settings":{"address":"203.0.113.33","port":8388,"method":"aes-256-gcm","password":"secret"}},
+ {"protocol":"vless","settings":{"address":"203.0.113.34","port":80,"id":"$UUID"},
+  "streamSettings":{"network":"httpupgrade","security":"none","httpupgradeSettings":{"path":"/u","host":"u.example"}}},
+ {"protocol":"vless","settings":{"vnext":[{"address":"203.0.113.35","port":443,"users":[{"id":"$UUID","flow":"xtls-rprx-vision"}]}]},
+  "streamSettings":{"network":"tcp","security":"reality","tcpSettings":{"header":{"type":"none"}},
+   "realitySettings":{"serverName":"r.example","publicKey":"KEY","fingerprint":"chrome","shortId":"01ab"}}},
+ {"protocol":"freedom"}]}]
+EOF
+for body in others.txt others.b64; do
+  write_db "$body"
+  fetch
+  check "fetch of $body succeeds" "$FETCH_RC" 0
+  has "  trojan" "trojan://secret@203.0.113.21:443"
+  has "  shadowsocks" "ss://YWVzLTI1Ni1nY206c2VjcmV0@203.0.113.22:8388"
+  has "  tuic" "tuic://$UUID:secret@203.0.113.23:443"
+  has "  anytls" "anytls://secret@203.0.113.24:443"
+done
+write_db others.json
+fetch
+check "fetch of Xray JSON succeeds" "$FETCH_RC" 0
+check "  every proxy outbound became a link" "$(grep -c '://' "$LINKS" 2>/dev/null)" 6
+has "  VLESS keeps the WebSocket host" "vless://$UUID@203.0.113.30:443?security=none&encryption=none&type=ws&path=%2Fv&host=v.example#"
+has "  VLESS keeps the HTTPUpgrade path" "&type=httpupgrade&path=%2Fu&host=u.example#"
+has "  a REALITY link over TCP keeps its former text" "vless://$UUID@203.0.113.35:443?security=reality&encryption=none&type=tcp&flow=xtls-rprx-vision&sni=r.example&pbk=KEY&fp=chrome&sid=01ab&headerType=none#"
+has "  VMess keeps the transport" "&type=ws&sni=m.example&path=%2Fm&host=m.example"
+has "  the Trojan password is escaped, the pin is kept" "trojan://p%40ss@203.0.113.32:443?security=tls&type=tcp&sni=t.example&pcs=abcd"
+parses "  VMess reads back" vmess 203.0.113.31
+parses "  Shadowsocks reads back" ss 203.0.113.33
+
+##########################################################################
 group "CORRUPT STREAM: gzip magic bytes, garbage behind them"
 ##########################################################################
 # gzip's exit status is neither 0 nor 141 here, so the response must be refused.
@@ -201,7 +259,7 @@ fetch
 END=$(cut -d. -f1 /proc/uptime)
 ELAPSED=$((END - START))
 check "fetch of a decompression bomb fails" "$FETCH_RC" 1
-contains "  it is reported as exceeding the size limit" "$FETCH_OUT" "limit"
+contains "  it is reported as exceeding the size limit" "$FETCH_OUT" "лимит"
 check "  nothing was written to the links file" "$(link_count)" 0
 printf '  (256 MiB bomb refused in %s s)\n' "$ELAPSED"
 if [ "$ELAPSED" -le 20 ]; then
@@ -286,7 +344,7 @@ if grep -q 'local fd = nil' "$INJECTED"; then
   INJ_OUT="$(lua "$INJECTED" fetch 1 2>&1)"
   INJ_RC=$?
   check "the injected create failure is reported, not crashed" "$INJ_RC" 1
-  contains "  it names the temp file as the problem" "$INJ_OUT" "private temp file"
+  contains "  it names the temp file as the problem" "$INJ_OUT" "временный файл"
   check "  and no working directory is left behind" "$(new_workdirs "$BASE/work.before3")" 0
 else
   # Better to say nothing was checked than to report a pass for a no-op.

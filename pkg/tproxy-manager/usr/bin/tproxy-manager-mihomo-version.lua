@@ -37,7 +37,15 @@ local cfg = {
   backup_dir = "/tmp/tproxy-manager-mihomo-backup",
   backup_file = "/tmp/tproxy-manager-mihomo-backup/mihomo.previous",
   backup_meta = "/tmp/tproxy-manager-mihomo-backup/mihomo.previous.version",
-  restart_service = "/etc/init.d/tproxy-manager-mihomo restart",
+  engine = { id = "mihomo", label = "Mihomo", service = "/etc/init.d/tproxy-manager-mihomo" },
+  -- The same choice as in the init script: the directory of fragments, else one file.
+  check = [[
+    . /usr/share/tproxy-manager/engines.conf
+    dir="$(uci -q get tproxy-manager.main.mihomo_profile_config_dir)"; dir="${dir:-$ENGINE_mihomo_config_dir}"
+    [ ! -d "$dir" ] || exec /usr/libexec/tproxy-manager/assemble-config mihomo --check
+    file="$(uci -q get tproxy-manager.main.mihomo_profile_assembled_file)"; file="${file:-$ENGINE_mihomo_assembled_file}"
+    SAFE_PATHS="${file%/*}" exec /usr/bin/mihomo -d "${file%/*}" -t -f "$file"
+  ]],
   asset_name = function(tag, arch)
     tag = tostring(tag or "")
     local a = arch_name(arch)

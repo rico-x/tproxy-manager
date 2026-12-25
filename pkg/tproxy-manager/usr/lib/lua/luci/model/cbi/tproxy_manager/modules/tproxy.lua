@@ -143,7 +143,9 @@ local function render(ctx)
       -- otherwise a plain confirmation. Passing this through engine_message()
       -- would compose "Xray installed: Xray installed."
       local out = params and params.out or ""
-      if out ~= "" then
+      if code == "background" then
+        set_info(out)
+      elseif out ~= "" then
         set_info(string.format(_("%s installed: %s"), engines.def(target).label, out))
       else
         set_info(string.format(_("%s installed."), engines.def(target).label))
@@ -292,12 +294,14 @@ local function render(ctx)
       rows[#rows + 1] = "</select>"
       rows[#rows + 1] = "<button class='cbi-button cbi-button-apply' name='_activate_proxy_engine' value='1'>" .. pcdata(_("Activate")) .. "</button>"
       rows[#rows + 1] = "</div>"
-      rows[#rows + 1] = "<div style='display:grid;grid-template-columns:8rem 1fr;gap:.25rem .7rem;margin-top:.55rem'>"
+      rows[#rows + 1] = "<div style='display:grid;grid-template-columns:minmax(6rem,11rem) minmax(0,1fr);gap:.25rem .7rem;margin-top:.55rem'>"
+      local statuses = {}
       for __, id in ipairs(engines.ORDER) do
         local st = engines.status(uci, PKG, id)
+        statuses[id] = st
         local def = engines.def(id)
         local active = (id == proxy_engine)
-        local badge = active and (" <span class='svc-badge ok'>ACTIVE</span>") or ""
+        local badge = active and (" <span class='svc-badge ok'>" .. pcdata(_("active engine")) .. "</span>") or ""
         local installed = st.installed and _("installed") or _("not installed")
         local running = st.running and _("running") or _("stopped")
         local enabled = st.enabled and _("enabled") or _("disabled")
@@ -393,7 +397,7 @@ local function render(ctx)
           )
         end
       end
-      local active_status = engines.status(uci, PKG, proxy_engine)
+      local active_status = statuses[proxy_engine] or engines.status(uci, PKG, proxy_engine)
       if not active_status.installed then
         rows[#rows + 1] = "<div style='margin-top:.55rem;color:var(--tpm-warn)'>" .. pcdata(_("Selected proxy engine binary is not installed.")) .. "</div>"
       end
@@ -408,27 +412,10 @@ local function render(ctx)
     local dv = top:option(DummyValue, "_pretitle_restart"); dv.rawhtml = true
     function dv.cfgvalue()
       return string.format([[
-<style>
-  .tpx-btn-slim{
-    display:inline-block !important;
-    padding:.25rem .6rem !important;
-    line-height:1.15 !important;
-    height:auto !important;
-    width:auto !important;
-    min-width:unset !important;
-    white-space:nowrap !important;
-  }
-  .tpx-btn-slim > span{
-    color:var(--tpm-ok);
-    font-weight:700;
-  }
-</style>
 <div class="inline-row" style="margin:.25rem 0 .25rem 0">
-  <button class="cbi-button cbi-button-reload tpx-btn-slim"
+  <button class="cbi-button cbi-button-reload"
           name="_tproxy_restart" value="1"
-          title="%s">
-    <span>%s</span>
-  </button>
+          title="%s">%s</button>
 </div>
 <script>
 (function(){
@@ -460,8 +447,8 @@ local function render(ctx)
              "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
              pcdata(combined_log()) .. "</pre>" ..
              "<div style='margin-top:.5rem'>" ..
-             "<button class='cbi-button cbi-button-action small-btn' style='margin-right:4px; padding:0; border:0' name='_refreshlog_tproxy' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove small-btn' style='padding:0; border:0' name='_clearlog_tproxy' value='1'>" .. _("Clear") .. "</button>" ..
+             "<button class='cbi-button cbi-button-action' name='_refreshlog_tproxy' value='1'>" .. _("Refresh") .. "</button> " ..
+             "<button class='cbi-button cbi-button-remove' name='_clearlog_tproxy' value='1'>" .. _("Clear") .. "</button>" ..
              "</div></div></details>"
     end
     -- Hidden POST buttons.
@@ -497,7 +484,7 @@ local function render(ctx)
           local nets = uci:get_list("firewall", secname, "network") or {}
           local devs = uci:get_list("firewall", secname, "device") or {}
           for __, d in ipairs(devs) do exclude[d] = true end
-          local nm = netm_init
+          local nm = netm_init()
           if nm then
             for __, n in ipairs(nets) do
               local iface = nm:get_interface(n)
@@ -527,10 +514,8 @@ local function render(ctx)
       local ipv6 = getu("ipv6_enabled")
       local buf = {}
       buf[#buf+1] = string.format(
-        "<div class='box'><div style='display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem'>"
-          .. "<label style='margin-right:.8rem'><input type='checkbox' name='tpx_ipv6_enabled' value='1' %s/> IPv6</label>"
-          .. "<strong>%s</strong></div>",
-        (ipv6=="1") and "checked" or "",
+        "<style>#cbi-tproxy_manager [id$='_ifaces']{display:flex;flex-wrap:wrap;gap:var(--tpm-2);margin-bottom:var(--tpm-2)}</style>"
+          .. "<div class='box'><div style='margin-bottom:.4rem'><strong>%s</strong></div>",
         pcdata(_("Interfaces"))
       )
 
@@ -543,6 +528,9 @@ local function render(ctx)
           )
         end
       end
+      buf[#buf+1] = string.format(
+        "<div style='margin-top:.4rem'><label><input type='checkbox' name='tpx_ipv6_enabled' value='1' %s/> IPv6</label></div>",
+        (ipv6=="1") and "checked" or "")
       buf[#buf+1] = "</div>"
       local out = {}
       out[#out+1] = "<div class='tpx-two'><div class='col'>"
@@ -801,8 +789,8 @@ local function render(ctx)
     if(bad.length){
       hint.style.color = 'var(--tpm-warn)';
       hint.innerHTML = (portsMode
-        ? ']] .. pcdata(_("Suspicious lines in ports file")) .. [[ ('+bad.length+'):<br><code style="white-space:pre-wrap">'+bad.slice(0,10).join('\\n')+(bad.length>10?'\\n…':'')+'</code><br>]] .. pcdata(_("Expected")) .. [[: <code>80</code>, <code>tcp:443</code>, <code>udp:53</code>, <code>both:123</code>, <code>1000-2000</code>, <code>udp:6000-7000</code>.'
-        : ']] .. pcdata(_("Suspicious lines")) .. [[ ('+bad.length+'):<br><code style="white-space:pre-wrap">'+bad.slice(0,10).join('\\n')+(bad.length>10?'\\n…':'')+'</code>');
+        ? ']] .. pcdata(_("Suspicious lines in ports file")) .. [[ ('+bad.length+'):<br><code style="white-space:pre-wrap">'+bad.slice(0,10).join('\n')+(bad.length>10?'\n…':'')+'</code><br>]] .. pcdata(_("Expected")) .. [[: <code>80</code>, <code>tcp:443</code>, <code>udp:53</code>, <code>both:123</code>, <code>1000-2000</code>, <code>udp:6000-7000</code>.'
+        : ']] .. pcdata(_("Suspicious lines")) .. [[ ('+bad.length+'):<br><code style="white-space:pre-wrap">'+bad.slice(0,10).join('\n')+(bad.length>10?'\n…':'')+'</code>');
       ta.style.outline = '2px solid var(--tpm-warn)';
     }else{
       hint.style.color = 'var(--tpm-muted)';
@@ -926,7 +914,7 @@ local function render(ctx)
 
       return ([[<div id="adv-wrap"><details>
         <summary><strong>%s</strong></summary>
-        <div style="display:grid;grid-template-columns:minmax(220px, 360px) 1fr;gap:.35rem .6rem;align-items:center">
+        <div class="tpm-grid" style="margin-top:var(--tpm-2)">
           <label>%s</label><input type="checkbox" name="tpx_log_enabled" value="1" %s>
 
           <label>nft_table</label><input type="text" name="tpx_nft_table" value="%s">

@@ -11,6 +11,10 @@ local utils = require "luci.model.cbi.tproxy_manager.utils"
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local share = require "tproxy_manager.subscription_share"
 local proxy_links = require "tproxy_manager.proxy_links"
+local xray_outbound = require "tproxy_manager.xray_outbound"
+local scan_progress = require "tproxy_manager.scan_progress"
+local messages = require "tproxy_manager.watchdog_messages"
+local fs = require "nixio.fs"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
 local pcdata = xml.pcdata
@@ -43,6 +47,30 @@ end
 local function parse_int(v, fallback)
   if not v or not tostring(v):match("^%d+$") then return fallback end
   return tonumber(v)
+end
+
+-- The timer is stored in seconds and edited in hours. Four decimals are enough for
+-- any whole number of seconds to come back unchanged. In the list a number stays
+-- on one line with its unit (no-break space).
+local function hours_from_seconds(v)
+  local text = string.format("%.4f", (tonumber(v) or 0) / 3600):gsub("0+$", ""):gsub("%.$", "")
+  return text
+end
+
+local function seconds_from_hours(v, fallback)
+  v = trim(v):gsub(",", ".")
+  if not (v:match("^%d+%.?%d*$") or v:match("^%.%d+$")) then return fallback end
+  return math.floor(tonumber(v) * 3600 + 0.5)
+end
+
+local function duration_text(v)
+  v = math.floor(tonumber(v) or 0)
+  local out = {}
+  local function add(n, unit) if n > 0 then out[#out + 1] = n .. "\194\160" .. unit end end
+  add(math.floor(v / 3600), _("h"))
+  add(math.floor(v % 3600 / 60), _("min"))
+  add(v % 60, _("sec"))
+  return #out > 0 and table.concat(out, " ") or "0 " .. _("h")
 end
 
 local function urldecode_component(s)
@@ -209,7 +237,7 @@ end
 
 local function source_badges(db, hash)
   local entries = subscription_source_entries_for_hash(db, hash)
-  if #entries == 0 then return "<span class='svc-badge'>local</span>", false end
+  if #entries == 0 then return "<span class='svc-badge'>" .. pcdata(_("local")) .. "</span>", false end
   local out = {}
   for __, source in ipairs(entries) do
     local class = source.excluded and "svc-badge" or "svc-badge ok"
@@ -297,7 +325,7 @@ end
 local function active_source_text(db, entry)
   if not entry then return "-" end
   local labels = subscription_sources_for_hash(db, entry.hash)
-  local source = #labels > 0 and table.concat(labels, ", ") or "local"
+  local source = #labels > 0 and table.concat(labels, ", ") or _("local")
   local comment = trim(entry.comment or "")
   local hash = tostring(entry.hash or "")
   local short_hash = hash ~= "" and hash:sub(1, 8) or "-"
@@ -426,17 +454,15 @@ local function outbound_value_signature(outbound)
   end
 
   if protocol == "vless" then
-    local vnext = type(settings.vnext) == "table" and settings.vnext[1] or nil
-    if type(vnext) ~= "table" then return nil end
-    local user = type(vnext.users) == "table" and vnext.users[1] or nil
-    user = type(user) == "table" and user or {}
+    local server = xray_outbound.endpoint(settings)
+    if not server then return nil end
     local reality = type(stream.realitySettings) == "table" and stream.realitySettings or {}
     local tls = type(stream.tlsSettings) == "table" and stream.tlsSettings or {}
     return {
       protocol = "vless",
-      address = trim(vnext.address or ""),
-      port = tostring(vnext.port or ""),
-      uuid = trim(user.id or ""),
+      address = trim(server.address or ""),
+      port = tostring(server.port or ""),
+      uuid = trim(server.id or ""),
       public_key = trim(reality.publicKey or ""),
       short_id = trim(reality.shortId or ""),
       server_name = trim(reality.serverName or tls.serverName or "")
@@ -469,7 +495,13 @@ local function find_active_entry(links, status)
   local outbound_file = trim(status.OUTBOUND_FILE or "")
   if outbound_file ~= "" then
     local config_text = read_file(outbound_file)
-    if config_text ~= "" then
+    -- sing-box holds the whole list there and names the link in use.
+    local selected = config_text:match('"default"%s*:%s*"tpm%-(%x+)"')
+    if selected then
+      for __, entry in ipairs(links or {}) do
+        if entry.hash == selected then return entry, "config" end
+      end
+    elseif config_text ~= "" then
       local active_sig = outbound_value_signature(first_proxy_outbound(config_text))
       if active_sig then
         for __, entry in ipairs(links or {}) do
@@ -579,7 +611,7 @@ local function collect_subscription_form(existing)
     enabled = http.formvalue("sub_enabled") and true or false,
     url = trim(http.formvalue("sub_url")),
     timeout = parse_int(http.formvalue("sub_timeout"), 30),
-    refresh_interval = parse_int(http.formvalue("sub_refresh_interval"), 10800),
+    refresh_interval = seconds_from_hours(http.formvalue("sub_refresh_hours"), tonumber(existing.refresh_interval) or 10800),
     headers = {
       ["User-Agent"] = trim(http.formvalue("sub_h_user_agent")),
       ["X-Device-Os"] = trim(http.formvalue("sub_h_device_os")),
@@ -697,7 +729,7 @@ local function render(ctx)
       set_err(nil)
       set_info(_("Happ capture enabled. Copy the link from the subscriptions block and open it from the phone.") .. "\n" .. out)
     else
-      set_err(out ~= "" and out or _("Failed to start Happ capture."))
+      set_err(out ~= "" and messages.subscription(out, _) or _("Failed to start Happ capture."))
     end
     helpers.redirect_watchdog()
     return m
@@ -707,9 +739,9 @@ local function render(ctx)
     local rc, out = run_subscription_command({ "capture-stop" })
     if rc == 0 then
       set_err(nil)
-      set_info(out ~= "" and out or _("Happ capture disabled."))
+      set_info(_("Happ capture disabled."))
     else
-      set_err(out ~= "" and out or _("Failed to stop Happ capture."))
+      set_err(out ~= "" and messages.subscription(out, _) or _("Failed to stop Happ capture."))
     end
     helpers.redirect_watchdog()
     return m
@@ -1225,11 +1257,11 @@ local function render(ctx)
         set_info(nil)
         if #failed > 0 then
           set_err(rollback_incomplete_message(_("Failed to delete the subscription."), failed, store) ..
-            (sync_out ~= "" and ("\n" .. sync_out) or ""))
+            (sync_out ~= "" and ("\n" .. messages.subscription(sync_out, _)) or ""))
         else
           utils.snapshot_discard(store)
           set_err(_("Failed to delete the subscription: the link list could not be resynchronised; the previous state was restored.") ..
-            (sync_out ~= "" and ("\n" .. sync_out) or ""))
+            (sync_out ~= "" and ("\n" .. messages.subscription(sync_out, _)) or ""))
         end
         return true
       end
@@ -1253,13 +1285,19 @@ local function render(ctx)
   if http.formvalue("_sub_fetch") then
     local id = trim(http.formvalue("_sub_fetch"))
     local rc, out = run_subscription_command({ "fetch", id })
-    if rc == 0 then set_info(out ~= "" and out or (_("Subscription updated:").." " .. id)) else set_err(out ~= "" and out or (_("Failed to update subscription:").." " .. id)) end
+    if rc == 0 then set_info(_("Subscription updated:").." " .. id .. (out ~= "" and (", " .. _("links:") .. " " .. out) or "")) else set_err(out ~= "" and messages.subscription(out, _) or (_("Failed to update subscription:").." " .. id)) end
     helpers.redirect_watchdog()
     return m
   end
 
   if http.formvalue("_sub_fetch_all") == "1" then
     local rc, out = run_subscription_command({ "fetch-all" })
+    local total, good, bad = out:match("(%d+)%D+(%d+)%D+(%d+)%s*$")
+    if total then
+      out = string.format(_("Subscriptions updated: %d, ok: %d, failed: %d"), tonumber(total), tonumber(good), tonumber(bad))
+    else
+      out = messages.subscription(out, _)
+    end
     if rc == 0 then set_info(out ~= "" and out or _("Subscriptions updated.")) else set_err(out ~= "" and out or _("Failed to update subscriptions.")) end
     helpers.redirect_watchdog()
     return m
@@ -1347,8 +1385,12 @@ local function render(ctx)
   end
 
   if http.formvalue("_watchdog_once") == "1" then
-    local rc, out = helpers.run_watchdog_command({ "once" })
-    if rc == 0 then set_info(out ~= "" and out or _("Watchdog check completed.")) else set_err(out ~= "" and out or _("Watchdog check failed.")) end
+    -- At the failure threshold this check goes on to a rotation.
+    local rc, out = helpers.run_watchdog_command_waiting({ "once" })
+    if not rc then
+      set_err(nil)
+      set_info(_("The check is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."))
+    elseif rc == 0 then set_info(out ~= "" and out or _("Watchdog check completed.")) else set_err(out ~= "" and out or _("Watchdog check failed.")) end
     helpers.redirect_watchdog()
     return m
   end
@@ -1366,8 +1408,19 @@ local function render(ctx)
     if rotate_mode == "random" or rotate_mode == "ordered" or rotate_mode == "fastest" then
       env.WATCHDOG_SELECTION_MODE = rotate_mode
     end
-    local rc, out = helpers.run_watchdog_command({ "test-rotate" }, env)
-    if rc == 0 then set_info(out ~= "" and out or _("Rotation completed.")) else set_err(out ~= "" and out or _("Rotation failed.")) end
+    if helpers.watchdog_command_running("test-rotate") then
+      set_info(nil)
+      set_err(_("Rotation is already running."))
+      helpers.redirect_watchdog()
+      return m
+    end
+    -- With every server down this tries the whole list, far beyond the 60 s
+    -- uhttpd gives a request.
+    local rc, out = helpers.run_watchdog_command_waiting({ "test-rotate" }, env)
+    if not rc then
+      set_err(nil)
+      set_info(_("Rotation is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."))
+    elseif rc == 0 then set_info(out ~= "" and out or _("Rotation completed.")) else set_err(out ~= "" and out or _("Rotation failed.")) end
     helpers.redirect_watchdog()
     return m
   end
@@ -1377,13 +1430,21 @@ local function render(ctx)
     -- realistic list it outlives uhttpd's 60 s CGI limit and the request died
     -- with "Bad Gateway" while the scan kept running invisibly. Each link's
     -- result is written to its own state file as it completes, which is what the
-    -- table below reads, so reloading the page shows the progress.
+    -- table below reads; the header polls the overall progress.
     if helpers.watchdog_command_running("check-all") then
       set_info(nil)
       set_err(_("A full link check is already running."))
     elseif helpers.run_watchdog_command_detached({ "check-all" }) then
       set_err(nil)
-      set_info(_("Full link check started in the background; reload the page to see results as they arrive."))
+      set_info(_("Full link check started in the background."))
+      -- The page polls only while a check runs, so it must not open before the
+      -- checker has announced itself.
+      local before = scan_progress.read(fs.readfile).last_ts
+      for __ = 1, 50 do
+        local p = scan_progress.read(fs.readfile)
+        if p.state == "running" or p.last_ts ~= before then break end
+        require("nixio").nanosleep(0, 100000000)
+      end
     else
       set_info(nil)
       set_err(_("Links check failed."))
@@ -1411,7 +1472,7 @@ local function render(ctx)
   if http.formvalue("_wd_exclude") then
     local hash = trim(http.formvalue("_wd_exclude"))
     local rc, out = run_subscription_command({ "exclude-link", hash })
-    if rc == 0 then set_info(out ~= "" and out or _("Link excluded from subscriptions.")) else set_err(out ~= "" and out or _("Failed to exclude link from subscriptions.")) end
+    if rc == 0 then set_info(_("Link excluded from subscriptions.")) else set_err(out ~= "" and messages.subscription(out, _) or _("Failed to exclude link from subscriptions.")) end
     helpers.redirect_watchdog()
     return m
   end
@@ -1419,7 +1480,7 @@ local function render(ctx)
   if http.formvalue("_wd_include") then
     local hash = trim(http.formvalue("_wd_include"))
     local rc, out = run_subscription_command({ "include-link", hash })
-    if rc == 0 then set_info(out ~= "" and out or _("Link returned to rotation.")) else set_err(out ~= "" and out or _("Failed to return link to rotation.")) end
+    if rc == 0 then set_info(_("Link returned to rotation.")) else set_err(out ~= "" and messages.subscription(out, _) or _("Failed to return link to rotation.")) end
     helpers.redirect_watchdog()
     return m
   end
@@ -1471,7 +1532,7 @@ local function render(ctx)
     local done = links_mutate(function(entries)
       local parsed = helpers.parse_link_line(trim(http.formvalue("wd_add_link")))
       if not parsed then
-        return nil, _("Added line must start with vless://, hysteria2:// or hy2://")
+        return nil, _("Added line must start with one of:") .. " " .. proxy_links.SCHEMES_TEXT
       end
       entries[#entries + 1] = { raw_link = parsed.raw_link }
       return _("Link added.")
@@ -1490,7 +1551,7 @@ local function render(ctx)
       elseif is_subscription_link(db, hash) then
         return nil, _("Subscription links cannot be edited directly. Exclude the link or edit the subscription.")
       elseif not parsed then
-        return nil, _("Link must start with vless://, hysteria2:// or hy2://")
+        return nil, _("Link must start with one of:") .. " " .. proxy_links.SCHEMES_TEXT
       end
       entries[idx].raw_link = parsed.raw_link
       return _("Link updated.")
@@ -1536,6 +1597,7 @@ local function render(ctx)
   local edit_sub = edit_sub_id ~= "" and find_subscription(sub_db, edit_sub_id) or nil
   local links = helpers.parse_links_file(links_path)
   links = merge_excluded_subscription_links(links, sub_db)
+  local countries = helpers.read_countries()
   local share_enabled = getu("watchdog_share_enabled", "0") == "1"
   -- Defaults to token auth so a config predating this option renders (and then
   -- saves) the safe mode rather than the public one.
@@ -1574,7 +1636,9 @@ local function render(ctx)
 <style>
 .wd-grid{display:grid;grid-template-columns:minmax(200px,320px) 1fr;gap:var(--tpm-1) var(--tpm-3);align-items:center;max-width:var(--tpm-measure-wide)}
 .wd-grid input[type="text"], .wd-grid input[type="number"], .wd-grid select{width:100%;min-width:0}
-.wd-table{width:100%;border-collapse:collapse;table-layout:fixed;word-break:break-word}
+.wd-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.wd-table td{overflow-wrap:anywhere}
+.wd-table th{overflow-wrap:normal;word-break:normal;hyphens:none}
 .wd-table th,.wd-table td{border:1px solid var(--tpm-line);padding:.35rem;vertical-align:top}
 .wd-table th{background:var(--tpm-surface);color:inherit}
 /* State is carried by a stripe plus a tint composed from the theme's own colour,
@@ -1583,22 +1647,39 @@ local function render(ctx)
 .wd-table tr.wd-active-row td:first-child{box-shadow:inset 3px 0 0 var(--tpm-ok)}
 .wd-table tr.wd-excluded-row td{background:var(--tpm-neutral-tint);color:var(--tpm-muted)}
 .wd-table tr.wd-excluded-row .wd-code{color:var(--tpm-muted)}
-.wd-table .actions .cbi-button{margin:0 var(--tpm-1) var(--tpm-1) 0}
+/* Not "actions": the theme paints that class as the button bar of a form. */
+.wd-actions .cbi-button{margin:0 1px var(--tpm-1) 0;padding:0 .5rem;font-size:.92em}
+.wd-country{white-space:nowrap}
+.wd-flag{font-family:"Twemoji Mozilla","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;margin-right:.3em}
 .wd-table .tpm-num{font-variant-numeric:tabular-nums}
+/* The link list scrolls inside its own pane, like the connection journal. */
+.wd-buttons{display:flex;flex-wrap:wrap;gap:var(--tpm-1)}
+.wd-buttons .cbi-button{margin:0}
+.wd-pane{max-height:min(60vh,36rem);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid var(--tpm-line);border-radius:.4rem}
+.wd-pane:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.wd-pane .wd-table{border-collapse:separate;border-spacing:0;margin:0}
+.wd-pane .wd-table th,.wd-pane .wd-table td{border:0;border-bottom:1px solid var(--tpm-line)}
+.wd-pane thead th{position:sticky;top:0;z-index:1}
+.wd-sort{margin:0 0 var(--tpm-2);color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
+.wd-sort select{width:auto}
+.wd-add{display:flex;flex-wrap:wrap;gap:var(--tpm-1) var(--tpm-2);align-items:center;margin-top:var(--tpm-2)}
+.wd-add input{flex:1 1 16rem;min-width:0;max-width:40rem}
+.wd-add span{color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
+.wd-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--tpm-2)}
+.wd-table .wd-summary{gap:0 var(--tpm-2);margin:0}
+.wd-summary > span,.wd-table .lbl{white-space:nowrap}
+.wd-table .wd-summary .n{font-size:1em}
+@media (min-width:761px){.wd-wide{min-width:58rem}}
+@media (max-width:760px){.wd-pane{padding:var(--tpm-1)}}
 .wd-code{font-family:var(--tpm-mono);font-size:var(--tpm-fs-code)}
-/* Status cell: the badge, then the timing on its own line, then the cooldown.
-   Inline after the badge the 8%-wide column broke the value away from its unit
-   ("OK · 700" / "ms"), which is what made the column look ragged. Each part is
-   unbreakable inside itself; the wrapping happens only between parts. */
-.wd-status{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem}
+/* Status cell: short parts, each unbreakable inside itself; wrapping happens only
+   between them. */
+.wd-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .35rem}
 .wd-speed{
   color:var(--tpm-muted);font-size:var(--tpm-fs-meta);
   white-space:nowrap;font-variant-numeric:tabular-nums;
 }
-/* Label, date and time each on their own line, none of them breakable: a date
-   split across lines is unreadable, and in a 8-10% wide column that is exactly
-   what happened. */
-.wd-cooldown{display:flex;flex-direction:column;color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
+.wd-cooldown{display:flex;flex-wrap:wrap;gap:0 .3rem;color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
 .wd-cooldown > span{white-space:nowrap}
 .wd-when{white-space:normal}
 .wd-when .d,.wd-when .t{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1606,7 +1687,7 @@ local function render(ctx)
 .wd-details{margin-top:var(--tpm-3)}
 .wd-details summary{cursor:pointer;font-weight:600}
 .wd-textarea{width:100%;max-width:100%;box-sizing:border-box;font-family:var(--tpm-mono);font-size:var(--tpm-fs-code)}
-.wd-active-badge{display:inline-block;margin-left:var(--tpm-1);padding:.05rem .32rem;border-radius:.3rem;background:var(--tpm-ok);color:var(--background-color-high,#fff);font-size:var(--tpm-fs-micro);font-weight:700}
+.wd-active-badge{display:inline-block;padding:0 .32rem;line-height:1.5;border-radius:.3rem;background:var(--tpm-ok);color:var(--background-color-high,#fff);font-size:var(--tpm-fs-micro);font-weight:700}
 .happ-decrypt-actions{margin-top:var(--tpm-3);display:flex;gap:var(--tpm-1);flex-wrap:wrap}
 .wd-subblock{border:1px solid var(--tpm-line);border-radius:.45rem;padding:var(--tpm-3);margin:var(--tpm-3) 0}
 .wd-subblock h4{margin-top:0}
@@ -1615,6 +1696,15 @@ local function render(ctx)
 .wd-share-url{display:flex;gap:var(--tpm-1);flex-wrap:wrap}
 .wd-share-url input{flex:1 1 16rem;min-width:0}
 .wd-share-url button{flex:0 0 auto;min-width:2.4rem;padding-left:.45rem;padding-right:.45rem}
+.wd-scan{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:center;margin-top:.4rem;font-variant-numeric:tabular-nums}
+.wd-scan[hidden]{display:none}
+.wd-scan progress{flex:0 1 14rem;height:.6rem;appearance:none;-webkit-appearance:none;border:0;border-radius:.3rem;overflow:hidden;background:var(--tpm-line)}
+.wd-scan progress::-webkit-progress-bar{background:var(--tpm-line)}
+.wd-scan progress::-webkit-progress-value{background:var(--tpm-ok)}
+.wd-scan progress::-moz-progress-bar{background:var(--tpm-ok)}
+.wd-scan .ok{color:var(--tpm-ok)}
+.wd-scan .bad{color:var(--tpm-bad)}
+.wd-scan .warn{color:var(--tpm-warn)}
 /* summary above the link list: the numbers exist in the watchdog state already */
 .wd-summary{display:flex;flex-wrap:wrap;gap:var(--tpm-1) var(--tpm-3);align-items:baseline;margin:0 0 var(--tpm-2)}
 .wd-summary .n{font-family:var(--tpm-mono);font-variant-numeric:tabular-nums;font-weight:700;font-size:1.15em}
@@ -1657,28 +1747,77 @@ local function render(ctx)
       end
       local scan_alive = tostring(scan_alive_num)
       local scan_total = tostring(#(links or {}))
+      -- Filled in here and refreshed by the script while a check is running.
+      local function progress_block()
+        local p = scan_progress.read(fs.readfile)
+        local html = scan_progress.html(p, _)
+        local block = string.format("<div class='wd-scan' id='wd-scan'%s>%s</div>", html == "" and " hidden" or "", html)
+        if p.state ~= "running" then return block end
+        return block .. string.format([[
+<div class="wd-scan" id="wd-scan-done" hidden><strong class="ok">%s</strong> <a href="%s">%s</a></div>
+<script>
+(function(){
+  var box = document.getElementById('wd-scan');
+  function poll(){
+    if (document.hidden) { setTimeout(poll, 3000); return; }
+    var x = new XMLHttpRequest();
+    x.open('GET', '%s?_=' + Date.now(), true);
+    x.timeout = 10000;
+    x.onloadend = function(){
+      var next = null;
+      try { if (x.status === 200) next = JSON.parse(x.responseText); } catch (e) {}
+      if (!next) { if (x.status !== 403) setTimeout(poll, 3000); return; }
+      box.innerHTML = next.html;
+      box.hidden = !next.html;
+      if (next.active) { setTimeout(poll, 3000); return; }
+      document.getElementById('wd-scan-last').textContent = next.last;
+      document.getElementById('wd-scan-result').textContent = next.result;
+      document.getElementById('wd-scan-done').hidden = !!next.html;
+    };
+    x.send();
+  }
+  setTimeout(poll, 1000);
+})();
+</script>]],
+          pcdata(_("Full link check completed.")),
+          pcdata(require("luci.dispatcher").build_url("admin", "network", "tproxy_manager") .. "?tab=watchdog"),
+          pcdata(_("Refresh the list")),
+          require("luci.dispatcher").build_url("admin", "network", "tproxy_manager_scan"))
+      end
+      local mode_note = ""
+      if status.SUBSCRIPTIONS_ONLY == "1" then
+        mode_note = "<div style='margin-top:.4rem'><em>" ..
+          pcdata(_("Subscriptions-only mode: the current connection is not checked or switched automatically.")) .. "</em></div>"
+      end
       return string.format([[
-<div class="box" style="max-width:960px">
-  <div class="inline-row" style="flex-wrap:wrap; gap:.8rem">
-    <span><strong>RUNNING:</strong> %s</span>
-    <span><strong>FAILCOUNT:</strong> %s</span>
-    <span><strong>LAST_HTTP_CODE:</strong> %s</span>
-    <span><strong>LAST_STATUS:</strong> %s</span>
-    <span><strong>LAST_TS:</strong> %s</span>
-    <span><strong>LAST_LINK_SCAN:</strong> %s</span>
-    <span><strong>SCAN_RESULT:</strong> %s (%s/%s)</span>
-    <span><strong>ACTIVE:</strong> %s</span>
+<div class="box" style="max-width:var(--tpm-measure-wide)">
+  <div class="inline-row" style="gap:.2rem .9rem">
+    <span title="RUNNING"><strong>%s:</strong> %s</span>
+    <span title="FAILCOUNT"><strong>%s:</strong> %s</span>
+    <span title="LAST_HTTP_CODE"><strong>%s:</strong> %s</span>
+    <span title="LAST_STATUS=%s"><strong>%s:</strong> %s</span>
+    <span title="LAST_TS"><strong>%s:</strong> %s</span>
+    <span title="LAST_LINK_SCAN"><strong>%s:</strong> <span id="wd-scan-last">%s</span></span>
+    <span title="SCAN_RESULT"><strong>%s:</strong> <span id="wd-scan-result">%s (%s/%s)</span></span>
+    <span title="ACTIVE"><strong>%s:</strong> %s</span>
   </div>
-  <div style="margin-top:.5rem">
+  %s
+  %s
+  <div class="wd-buttons" style="margin-top:.5rem">
     <button class="cbi-button cbi-button-apply" name="_watchdog_once" value="1">%s</button>
     <button class="cbi-button cbi-button-action" name="_watchdog_check_all" value="1">%s</button>
     <button class="cbi-button cbi-button-action" name="_watchdog_test_rotate" value="1">%s</button>
     <button class="cbi-button cbi-button-remove" name="_watchdog_reset" value="1">%s</button>
   </div>
 </div>]],
-        pcdata(running), pcdata(failcount), pcdata(code), pcdata(st), pcdata(ts),
-        pcdata(scan), pcdata(scan_status), pcdata(scan_alive), pcdata(scan_total),
-        pcdata(active),
+        pcdata(_("Running")), pcdata(running == "yes" and _("yes") or _("no")),
+        pcdata(_("Failures in a row")), pcdata(failcount),
+        pcdata(_("HTTP code")), pcdata(code),
+        pcdata(st), pcdata(_("Last result")), pcdata(scan_progress.status_text(st, _)),
+        pcdata(_("Checked at")), pcdata(ts),
+        pcdata(_("Last full link check")), pcdata(scan),
+        pcdata(_("Links working")), pcdata(scan_progress.status_text(scan_status, _)), pcdata(scan_alive), pcdata(scan_total),
+        pcdata(_("Active link")), pcdata(active), progress_block(), mode_note,
         pcdata(_("Check now")),
         pcdata(_("Check all links")),
         pcdata(_("Force rotation")),
@@ -1696,7 +1835,9 @@ local function render(ctx)
       local capture_token = getu("watchdog_happ_capture_token", "")
       local capture_until = tonumber(getu("watchdog_happ_capture_until", "0")) or 0
       local capture_port = getu("watchdog_happ_capture_port", "18088")
-      local cap_rc, cap_out = run_subscription_command({ "capture-status" })
+      -- Only tells whether the capture server is up, so not asked while it is off.
+      local cap_rc, cap_out = 1, ""
+      if capture_enabled then cap_rc, cap_out = run_subscription_command({ "capture-status" }) end
       local cap_status = cap_rc == 0 and helpers.parse_kv_text(cap_out) or {}
       local capture_running = cap_status.CAPTURE_RUNNING == "1"
       if cap_status.CAPTURE_TOKEN and cap_status.CAPTURE_TOKEN ~= "" then capture_token = cap_status.CAPTURE_TOKEN end
@@ -1734,9 +1875,9 @@ local function render(ctx)
   <label>%s</label><input type="number" min="1" max="65535" name="happ_capture_start_port" value="%s">
   <label>%s</label><input type="text" name="happ_capture_start_log" value="%s">
   <label>%s</label>
-  <div class="inline-row" style="gap:.4rem">
-    <input id="happ_capture_url" type="text" readonly value="%s" style="width:100%%" onclick="this.select()">
-    <button type="button" class="cbi-button cbi-button-action" title="%s" style="min-width:2.4rem;padding-left:.45rem;padding-right:.45rem" onclick="var e=document.getElementById('happ_capture_url');e.select();if(navigator.clipboard){navigator.clipboard.writeText(e.value);}else{document.execCommand('copy');}">📋</button>
+  <div class="wd-share-url">
+    <input id="happ_capture_url" type="text" readonly value="%s" onclick="this.select()">
+    <button type="button" class="cbi-button cbi-button-action" title="%s" onclick="var e=document.getElementById('happ_capture_url');e.select();if(navigator.clipboard){navigator.clipboard.writeText(e.value);}else{document.execCommand('copy');}">📋</button>
   </div>
 </div>
 <div style="margin-top:.6rem">
@@ -1799,29 +1940,30 @@ local function render(ctx)
         pcdata(happ_decrypt_output))
 
       rows[#rows + 1] = "<h4>" .. _("Subscription list") .. "</h4>"
-      rows[#rows + 1] = "<div class='tpm-tablewrap'><table class='wd-table tpm-cards'><thead><tr><th style='width:8%'>" .. _("Type") .. "</th><th style='width:6%'>ID</th><th style='width:16%'>" .. _("Name") .. "</th><th style='width:28%'>URL</th><th style='width:8%'>" .. _("Enabled") .. "</th><th style='width:10%'>" .. _("Timer") .. "</th><th style='width:12%'>" .. _("Status") .. "</th><th style='width:12%'>" .. _("Action") .. "</th></tr></thead><tbody>"
+      rows[#rows + 1] = "<div class='tpm-tablewrap'><table class='wd-table wd-wide tpm-cards'><thead><tr><th style='width:4rem'>" .. _("Type") .. "</th><th style='width:2.6rem'>ID</th><th style='width:15%'>" .. _("Name") .. "</th><th>URL</th><th style='width:5.8rem'>" .. _("Enabled") .. "</th><th style='width:6rem'>" .. _("Timer") .. "</th><th style='width:25%'>" .. _("Status") .. "</th><th style='width:10.8rem'>" .. _("Action") .. "</th></tr></thead><tbody>"
       if #sub_db.subscriptions == 0 then
         rows[#rows + 1] = "<tr><td colspan='8' style='color:var(--tpm-muted)'>" .. _("No subscriptions configured") .. "</td></tr>"
       end
+      local sub_counts = helpers.subscription_counts(links, sub_db)
       for __, sub in ipairs(sub_db.subscriptions) do
         local st = sub.last_status or "never"
-        local st_html = st == "ok" and "<span class='svc-badge ok'>OK</span>" or (st == "error" and "<span class='svc-badge err'>Error</span>" or "<span class='svc-badge'>never</span>")
+        local st_html = st == "ok" and "<span class='svc-badge ok'>OK</span>" or (st == "error" and "<span class='svc-badge err'>" .. pcdata(_("Error")) .. "</span>" or "<span class='svc-badge'>" .. pcdata(_("not updated yet")) .. "</span>")
         local is_active_sub = active_subscriptions[subscription_source_key(sub)] == true
         local row_class = is_active_sub and " class='wd-active-row'" or ""
         if is_active_sub then
-          st_html = st_html .. " <span class='wd-active-badge'>ACTIVE</span>"
+          st_html = st_html .. " <span class='wd-active-badge'>" .. pcdata(_("ACTIVE")) .. "</span>"
         end
-        local detail = sub.last_error and sub.last_error ~= "" and ("<div style='color:var(--tpm-bad)'>" .. pcdata(sub.last_error) .. "</div>") or ""
+        local detail = sub.last_error and sub.last_error ~= "" and ("<div style='color:var(--tpm-bad)'>" .. pcdata(messages.subscription(sub.last_error, _)) .. "</div>") or ""
         rows[#rows + 1] = string.format([[
 <tr%s>
   <td data-th="]] .. pcdata(_("Type")) .. [[">%s</td>
   <td data-th="ID" class="tpm-num">%s</td>
   <td data-th="]] .. pcdata(_("Name")) .. [[">%s</td>
-  <td data-th="URL" class="wd-code" title="%s">%s</td>
+  <td data-th="URL" class="wd-code" title="%s"><span class="wd-clamp">%s</span></td>
   <td data-th="]] .. pcdata(_("Enabled")) .. [[">%s</td>
-  <td data-th="]] .. pcdata(_("Timer")) .. [[" class="tpm-num">%s %s</td>
-  <td data-th="]] .. pcdata(_("Status")) .. [[">%s<div style="color:var(--tpm-muted)">links: %s<br>%s</div>%s</td>
-  <td class="actions">
+  <td data-th="]] .. pcdata(_("Timer")) .. [[" class="tpm-num">%s</td>
+  <td data-th="]] .. pcdata(_("Status")) .. [["><div class="wd-line">%s<span class="wd-speed">%s %s</span><span class="wd-speed">%s</span></div><div class="wd-summary">%s</div>%s</td>
+  <td class="wd-actions">
     <button class="cbi-button cbi-button-action" name="_sub_fetch" value="%s">%s</button>
     <button class="cbi-button cbi-button-action" name="_sub_edit_start" value="%s">%s</button>
     <button class="cbi-button cbi-button-remove" name="_sub_delete" value="%s" onclick="return confirm('%s')">%s</button>
@@ -1834,11 +1976,11 @@ local function render(ctx)
           pcdata(sub.url or ""),
           pcdata(sub.url or ""),
           subscription_enabled(sub) and _("yes") or _("no"),
-          pcdata(sub.refresh_interval or "0"),
-          pcdata(_("sec")),
+          pcdata(duration_text(sub.refresh_interval)),
           st_html,
-          pcdata(sub.last_count or "0"),
-          pcdata(sub.last_update_human or "-"),
+          pcdata(_("links:")), pcdata(sub.last_count or "0"),
+          pcdata(sub.last_update_human or ""),
+          helpers.counts_html(sub_counts[subscription_source_key(sub)], pcdata),
           detail,
           pcdata(sub.id or ""), pcdata(_("Update")),
           pcdata(sub.id or ""), pcdata(_("Edit")),
@@ -1858,7 +2000,7 @@ local function render(ctx)
       <label>%s</label><input type="checkbox" name="sub_enabled" value="1" %s>
       <label>%s</label><input type="text" name="sub_name" value="%s">
       <label>%s</label><input type="text" name="sub_url" value="%s">
-      <label>%s</label><input type="number" min="1" name="sub_refresh_interval" value="%s">
+      <label>%s</label><input type="number" min="0" step="any" name="sub_refresh_hours" value="%s">
       <label>%s</label><input type="number" min="1" name="sub_timeout" value="%s">
     </div>
     <details class="wd-details" open>
@@ -1895,8 +2037,8 @@ local function render(ctx)
         pcdata(form_sub.name or ""),
         pcdata(_("URL or Happ link")),
         pcdata(form_sub.url or ""),
-        pcdata(_("Refresh timer, sec")),
-        pcdata(form_sub.refresh_interval or "10800"),
+        pcdata(_("Refresh timer, hours")),
+        pcdata(hours_from_seconds(form_sub.refresh_interval or 10800)),
         pcdata(_("Request timeout, sec")),
         pcdata(form_sub.timeout or "30"),
         pcdata(h["User-Agent"] or ""),
@@ -1947,34 +2089,21 @@ local function render(ctx)
       -- links actually work". The three numbers come from the same per-link state
       -- files the table itself renders, so they cannot disagree with the rows.
       do
-        local n_ok, n_bad, n_excluded, n_unsupported = 0, 0, 0, 0
+        local counts = {}
         for __, entry in ipairs(links or {}) do
-          local st = entry.state and entry.state.LAST_STATUS or ""
-          if st == "alive" then n_ok = n_ok + 1
-          elseif st == "dead" then n_bad = n_bad + 1
-          elseif st == "unsupported" then n_unsupported = n_unsupported + 1 end
-          if entry.excluded then n_excluded = n_excluded + 1 end
-        end
-        local unsupported_html = ""
-        -- Only shown when it applies: a permanent "0 unsupported" would suggest
-        -- the active engine might be unable to run some protocol when it can.
-        if n_unsupported > 0 then
-          unsupported_html = string.format(
-            [[<span class="warn"><span class="n">%d</span> <span class="lbl">%s</span></span>]],
-            n_unsupported, pcdata(_("Unsupported")))
+          local class = entry.excluded and "excluded" or helpers.link_class(entry.state)
+          counts[class] = (counts[class] or 0) + 1
         end
         rows[#rows + 1] = string.format([[
 <div class="wd-summary">
-  <span class="ok"><span class="n">%d</span> <span class="lbl">OK</span></span>
-  <span class="bad"><span class="n">%d</span> <span class="lbl">Error</span></span>
   %s
-  <span><span class="n">%d</span> <span class="lbl">%s</span></span>
   <span class="lbl">%s: <span class="n">%d</span></span>
-</div>]], n_ok, n_bad, unsupported_html, n_excluded, pcdata(_("Excluded")), pcdata(_("Links total")), #(links or {}))
+</div>]], helpers.counts_html(counts, pcdata), pcdata(_("Links total")), #(links or {}))
       end
-      rows[#rows + 1] = "<div class='tpm-tablewrap'><table class='wd-table tpm-cards'><thead><tr><th style='width:8%'>" .. _("Source") .. "</th><th style='width:6%'>" .. _("Protocol") .. "</th><th style='width:6%'>" .. _("Shared") .. "</th><th style='width:12%'>" .. _("Comment") .. "</th><th style='width:28%'>" .. _("Proxy link") .. "</th><th style='width:8%'>" .. _("Status") .. "</th><th style='width:10%'>" .. _("Last check") .. "</th><th style='width:22%'>" .. _("Action") .. "</th></tr></thead><tbody>"
+      rows[#rows + 1] = "<div class='wd-sort'><label for='wd-sort'>" .. pcdata(_("Order")) .. "</label> <select id='wd-sort'><option value=''>" .. pcdata(_("as in the file")) .. "</option><option value='country'>" .. pcdata(_("by country, working first")) .. "</option></select></div>"
+      rows[#rows + 1] = "<div class='wd-pane' id='wd-links-pane' tabindex='0' role='region' aria-label='" .. pcdata(_("Proxy link list")) .. "'><table class='wd-table wd-wide tpm-cards'><thead><tr><th style='width:10%'>" .. _("Source") .. "</th><th style='width:5.2rem'>" .. _("Protocol") .. "</th><th style='width:4.2rem'>" .. _("Country") .. "</th><th style='width:5.2rem'>" .. _("Shared") .. "</th><th style='width:12%'>" .. _("Comment") .. "</th><th>" .. _("Proxy link") .. "</th><th style='width:7rem'>" .. _("Status") .. "</th><th style='width:6.2rem'>" .. _("Last check") .. "</th><th style='width:12.4rem'>" .. _("Action") .. "</th></tr></thead><tbody>"
       if #links == 0 then
-        rows[#rows + 1] = "<tr><td colspan='8' style='color:var(--tpm-muted)'>" .. _("Link list is empty") .. "</td></tr>"
+        rows[#rows + 1] = "<tr><td colspan='9' style='color:var(--tpm-muted)'>" .. _("Link list is empty") .. "</td></tr>"
       end
       for i, entry in ipairs(links) do
         local label, checked = helpers.status_label(entry, pcdata)
@@ -1988,26 +2117,31 @@ local function render(ctx)
           row_class = " class='wd-active-row'"
         end
         if is_excluded_link then
-          label = label .. " <span class='svc-badge'>" .. _("EXCLUDED") .. "</span>"
+          label = label .. "<span class='svc-badge'>" .. _("EXCLUDED") .. "</span>"
         elseif is_active_link then
-          label = label .. " <span class='wd-active-badge'>ACTIVE</span>"
+          label = label .. "<span class='wd-active-badge'>" .. pcdata(_("ACTIVE")) .. "</span>"
         end
+        local country = countries[entry.hash] or ""
+        local country_html = country ~= "" and "<span class='wd-country'>" .. pcdata(country) .. "</span>" or "—"
+        local works = not is_excluded_link and (entry.state or {}).LAST_STATUS == "alive"
+        row_class = row_class .. string.format(" data-country='%s' data-works='%d'", pcdata(country), works and 1 or 0)
         if edit_hash ~= "" and edit_hash == entry.hash and not has_subscription_source then
           rows[#rows + 1] = string.format([[
 <tr%s>
   <td>%s</td>
   <td><span class="svc-badge">%s</span></td>
+  <td>%s</td>
   <td style="text-align:center">%s</td>
   <td><input type="hidden" name="wd_edit_hash" value="%s"><div style="color:var(--tpm-muted)">%s</div></td>
   <td><input type="text" name="wd_edit_link" value="%s" style="width:100%%"></td>
   <td>%s</td>
   <td>%s</td>
-  <td class="actions">
+  <td class="wd-actions">
     <button class="cbi-button cbi-button-apply" name="_wd_edit_save" value="1">%s</button>
     <button class="cbi-button cbi-button-reset" name="_wd_edit_cancel" value="1">%s</button>
   </td>
 </tr>]],
-            row_class, source_html, pcdata(entry.protocol_label or "-"), share_checkbox(entry), pcdata(entry.hash), pcdata(entry.comment or "—"), pcdata(entry.raw_link or ""), label, helpers.when_html(checked, pcdata),
+            row_class, source_html, pcdata(entry.protocol_label or "-"), country_html, share_checkbox(entry), pcdata(entry.hash), pcdata(entry.comment or "—"), pcdata(entry.raw_link or ""), label, helpers.when_html(checked, pcdata),
             pcdata(_("Save")), pcdata(_("Cancel")))
         else
           local action_buttons
@@ -2052,18 +2186,20 @@ local function render(ctx)
 <tr%s>
   <td data-th="]] .. pcdata(_("Source")) .. [[">%s</td>
   <td data-th="]] .. pcdata(_("Protocol")) .. [["><span class="svc-badge">%s</span></td>
+  <td data-th="]] .. pcdata(_("Country")) .. [[">%s</td>
   <td data-th="]] .. pcdata(_("Shared")) .. [[" style="text-align:center">%s</td>
   <td data-th="]] .. pcdata(_("Comment")) .. [[">%s</td>
   <td data-th="]] .. pcdata(_("Proxy link")) .. [[" class="wd-code" title="%s"><span class="wd-clamp">%s</span></td>
   <td data-th="]] .. pcdata(_("Status")) .. [["><span class="wd-status">%s</span></td>
   <td data-th="]] .. pcdata(_("Last check")) .. [[" class="tpm-num wd-when">%s</td>
-  <td class="actions">
+  <td class="wd-actions">
 %s
   </td>
 </tr>]],
             row_class,
             source_html,
             pcdata(entry.protocol_label or "-"),
+            country_html,
             share_checkbox(entry),
             pcdata(entry.comment or "—"),
             pcdata(entry.raw_link or ""),
@@ -2073,17 +2209,90 @@ local function render(ctx)
             action_buttons)
         end
       end
-      rows[#rows + 1] = [[
-<tr>
-  <td><span class="svc-badge">local</span></td>
-  <td><span class="svc-badge">-</span></td>
-  <td style="color:var(--tpm-muted);text-align:center">—</td>
-  <td style="color:var(--tpm-muted)">]] .. pcdata(_("New link file line")) .. [[</td>
-  <td><input type="text" name="wd_add_link" placeholder="vless:// or hysteria2://..." style="width:100%"></td>
-  <td colspan="2" style="color:var(--tpm-muted)">]] .. pcdata(_("Comment will be taken from the part after # inside the link")) .. [[</td>
-  <td class="actions"><button class="cbi-button cbi-button-apply" name="_wd_add" value="1">]] .. pcdata(_("Add")) .. [[</button></td>
-</tr>]]
       rows[#rows + 1] = "</tbody></table></div>"
+      rows[#rows + 1] = [[
+<div class="wd-add">
+  <input type="text" name="wd_add_link" aria-label="]] .. pcdata(_("New link file line")) .. [[" placeholder="vless://, hysteria2://, vmess://, trojan://, ss://...">
+  <button class="cbi-button cbi-button-apply" name="_wd_add" value="1">]] .. pcdata(_("Add")) .. [[</button>
+  <span>]] .. pcdata(_("Comment will be taken from the part after # inside the link")) .. [[</span>
+</div>
+<script>
+// Every button reloads the page: put the list back where it was. The page itself
+// is put back only after buttons whose result is seen in the list; the others
+// report at the top.
+(function(){
+  var pane = document.getElementById('wd-links-pane'), key = 'tpm.watchdog.links', st = {};
+  var stay = false;
+  try { st = JSON.parse(sessionStorage.getItem(key)) || {}; sessionStorage.removeItem(key); } catch(e) {}
+  // Sorting is only a view: the order of the file, which the arrows change, stays.
+  var sort = document.getElementById('wd-sort'), body = pane.querySelector('tbody');
+  var rows = Array.prototype.slice.call(body.rows);
+  function show(){
+    var by = sort.value === 'country', list = rows.slice();
+    if (by) list.sort(function(a, b){
+      function k(r){ return (r.dataset.works === '1' ? '0' : '1') + (r.dataset.country || '~'); }
+      return k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : rows.indexOf(a) - rows.indexOf(b);
+    });
+    list.forEach(function(r){ body.appendChild(r); });
+    body.querySelectorAll('button[name^="_wd_move_"]').forEach(function(b){
+      if (b.dataset.off === undefined) b.dataset.off = b.disabled ? '1' : '';
+      b.disabled = by || b.dataset.off === '1';
+    });
+  }
+  try { sort.value = localStorage.getItem('tpm.watchdog.sort') || ''; } catch(e) {}
+  if (sort.value) show();
+  // A flag next to the country code, only where the browser draws one. Windows shows
+  // the two letters instead: twice as wide, and in the colour of the text.
+  var flags = {};
+  function has_flag(flag){
+    try {
+      var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+      c.width = 48; c.height = 24;
+      x.font = '16px "Twemoji Mozilla","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      x.textBaseline = 'top';
+      if (x.measureText(flag).width > 1.6 * x.measureText(flag.slice(0, 2)).width) return false;
+      var shots = ['#000', '#f00'].map(function(color){
+        x.clearRect(0, 0, 48, 24); x.fillStyle = color; x.fillText(flag, 2, 2);
+        return x.getImageData(0, 0, 48, 24).data;
+      });
+      var drawn = false;
+      for (var i = 0; i < shots[0].length; i++) {
+        if (Math.abs(shots[0][i] - shots[1][i]) > 40) return false;
+        if (i % 4 === 3 && shots[0][i] > 40) drawn = true;
+      }
+      return drawn;
+    } catch(e) { return false; }
+  }
+  body.querySelectorAll('.wd-country').forEach(function(el){
+    var code = el.textContent;
+    if (!(code in flags)) {
+      var flag = code.replace(/[A-Z]/g, function(l){ return '\uD83C' + String.fromCharCode(0xDDA5 + l.charCodeAt(0)); });
+      flags[code] = has_flag(flag) ? flag : '';
+    }
+    if (!flags[code]) return;
+    var mark = document.createElement('span');
+    mark.className = 'wd-flag'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = flags[code];
+    el.insertBefore(mark, el.firstChild);
+  });
+  sort.addEventListener('change', function(){
+    show(); pane.scrollTop = 0;
+    try { localStorage.setItem('tpm.watchdog.sort', sort.value); } catch(e) {}
+  });
+  if (st.top) pane.scrollTop = st.top;
+  if (typeof st.page === 'number') setTimeout(function(){ window.scrollTo(0, st.page); }, 0);
+  var edit = pane.querySelector('input[name="wd_edit_link"]');
+  if (edit && !st.top) pane.scrollTop = edit.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientHeight / 2;
+  pane.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('button');
+    stay = !!b && /^_wd_(move|edit)_/.test(b.name);
+  });
+  window.addEventListener('pagehide', function(){
+    var next = { top: pane.scrollTop };
+    if (stay) next.page = window.scrollY;
+    try { sessionStorage.setItem(key, JSON.stringify(next)); } catch(e) {}
+  });
+})();
+</script>]]
       rows[#rows + 1] = "<details class='wd-details'><summary>" .. _("LINKS_FILE editor") .. "</summary><div class='box editor-wrap editor-wide' style='margin-top:.5rem'>"
       rows[#rows + 1] = string.format("<div class='wd-grid'><label>LINKS_FILE</label><input type='text' name='watchdog_links_file' value='%s'></div>", pcdata(links_path))
       rows[#rows + 1] = "<div style='margin:.5rem 0;color:var(--tpm-muted)'>" .. _("For bulk paste: one proxy link per line. Empty lines and lines starting with # are allowed.") .. "</div>"
@@ -2234,12 +2443,16 @@ local function render(ctx)
     local dv = sec:option(DummyValue, "_watchdog_settings")
     dv.rawhtml = true
     function dv.cfgvalue()
+      local country_hint = pcdata(_("Links that answer on every address go first, among them those of the same country. The country is set by the link applied by hand."))
+      local check_url_hint = pcdata(_("One or several addresses separated by spaces. All answer: the link is used as usual. Some answer: low priority. None: the link is not used."))
+      local subs_only_hint = pcdata(_("Subscriptions and background link checks keep running on schedule, but the current connection is not checked and is never switched automatically."))
       return string.format([[
 <details class="wd-details">
   <summary>%s</summary>
   <div class="box" style="margin-top:.5rem">
     <div class="wd-grid">
-      <label>%s</label><input type="text" name="watchdog_check_url" value="%s">
+      <label title="%s">%s</label><input type="checkbox" name="watchdog_subscriptions_only" value="1" title="%s" %s>
+      <label title="%s">%s</label><input type="text" name="watchdog_check_url" title="%s" value="%s">
       <label>%s</label><input type="text" name="watchdog_proxy_url" value="%s">
       <label>%s</label><input type="number" min="1" name="watchdog_interval" value="%s">
       <label>%s</label><input type="number" min="1" name="watchdog_fail_threshold" value="%s">
@@ -2258,6 +2471,8 @@ local function render(ctx)
         <option value="random"%s>%s</option>
         <option value="fastest"%s>%s</option>
       </select>
+      <label>%s</label><input type="checkbox" name="watchdog_country_check" value="1" %s>
+      <label title="%s">%s</label><span><input type="checkbox" name="watchdog_prefer_country" value="1" title="%s" %s> %s</span>
       <label>%s</label><input type="checkbox" name="watchdog_exclude_dead" value="1" %s>
       <label>%s</label><input type="number" min="0" name="watchdog_dead_cooldown_hours" value="%s">
       <label>%s</label><input type="number" min="0" max="59" name="watchdog_dead_cooldown_minutes" value="%s">
@@ -2280,7 +2495,13 @@ local function render(ctx)
   </div>
 </details>]],
         pcdata(_("Watchdog settings")),
+        subs_only_hint,
+        pcdata(_("Only update subscriptions, do not switch")),
+        subs_only_hint,
+        getu("watchdog_subscriptions_only", "0") == "1" and "checked" or "",
+        check_url_hint,
         pcdata(_("Check URL")),
+        check_url_hint,
         pcdata(getu("watchdog_check_url", "https://ifconfig.me/ip")),
         pcdata(_("Proxy URL")),
         pcdata(getu("watchdog_proxy_url", "socks5h://127.0.0.1:10808")),
@@ -2312,6 +2533,13 @@ local function render(ctx)
         pcdata(_("random")),
         getu("watchdog_selection_mode", "random") == "fastest" and " selected" or "",
         pcdata(_("fastest")),
+        pcdata(_("Find out the exit country")),
+        getu("watchdog_country_check", "1") ~= "0" and "checked" or "",
+        country_hint,
+        pcdata(_("Prefer the same country when switching")),
+        country_hint,
+        getu("watchdog_prefer_country", "0") == "1" and "checked" or "",
+        pcdata(countries.home or ""),
         pcdata(_("Exclude dead links")),
         getu("watchdog_exclude_dead", "0") == "1" and "checked" or "",
         pcdata(_("Exclusion period: hours")),
@@ -2572,7 +2800,7 @@ local function render(ctx)
     local sec = m:section(SimpleSection)
     local dv = sec:option(DummyValue, "_watchdog_log")
     dv.rawhtml = true
-    -- The "check start: proxy=... url=..." line is written on EVERY tick of
+    -- The line with the proxy and the check URL is written on EVERY tick of
     -- the background check (every watchdog_interval, usually 60s) and makes
     -- up 90%+ of the log, drowning out the events that actually matter
     -- (batch-check results, subscription errors, etc.) in repeated noise.
@@ -2582,7 +2810,7 @@ local function render(ctx)
     local function render_log_lines(text)
       local out = {}
       for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-        if line:find("check start: proxy=", 1, true) then
+        if messages.is_heartbeat(line) then
           out[#out + 1] = "<span class='wd-log-heartbeat'>" .. pcdata(line) .. "</span>"
         elseif line ~= "" then
           out[#out + 1] = pcdata(line)

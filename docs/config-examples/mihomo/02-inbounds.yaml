@@ -3,7 +3,14 @@
 allow-lan: false
 bind-address: 127.0.0.1
 mixed-port: 10808
-tproxy-port: 61219
+# Не tproxy-port: он слушает только bind-address, и перехваченный IPv6 мимо него
+# попадает в сервисы самого роутера.
+listeners:
+  - name: tproxy-in
+    type: tproxy
+    listen: "::"
+    port: 61219
+    udp: true
 sniffer:
   enable: true
   sniff:

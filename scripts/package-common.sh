@@ -74,7 +74,7 @@ compile_luci_i18n() {
   local stage_dir="$2"
   local po_dir="$ROOT/po/tproxy-manager"
   local compiler="$ROOT/scripts/compile-luci-i18n.py"
-  local out_dir="$stage_dir/usr/lib/lua/luci/i18n"
+  local out_dir="$stage_dir/usr/share/tproxy-manager/i18n"
 
   [ -d "$po_dir" ] || return 0
   [ -f "$compiler" ] || {
@@ -82,12 +82,11 @@ compile_luci_i18n() {
     exit 1
   }
 
-  mkdir -p "$out_dir"
-
   for po_file in "$po_dir"/*.po; do
     [ -f "$po_file" ] || continue
     lang="$(basename "$po_file" .po)"
-    python3 "$compiler" "$po_file" "$out_dir/tproxy-manager.$lang.lmo"
+    mkdir -p "$out_dir/$lang"
+    python3 "$compiler" "$po_file" "$out_dir/$lang/tproxy-manager.tpm.lmo"
   done
 }
 

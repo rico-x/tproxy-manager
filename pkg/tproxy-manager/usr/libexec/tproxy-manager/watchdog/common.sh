@@ -2,16 +2,26 @@
 
 PKG="tproxy-manager"
 
+ENGINES_CONF="${TPM_ENGINES_CONF:-/usr/share/tproxy-manager/engines.conf}"
+[ -r "$ENGINES_CONF" ] || { echo "engine definitions not found: $ENGINES_CONF" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$ENGINES_CONF"
+
 STATE_FILE="/tmp/tproxy-manager-watchdog.state"
 LINK_STATE_DIR="/tmp/tproxy-manager-watchdog-links"
 LOCK_DIR="/tmp/tproxy-manager-watchdog.lock"
 SCAN_LOCK_DIR="/tmp/tproxy-manager-watchdog-scan.lock"
+SCAN_PROGRESS_FILE="/tmp/tproxy-manager-watchdog-scan.progress"
 LOG_FILE="/tmp/tproxy-manager-watchdog.log"
 LOG_TAG_DEFAULT="tproxy-manager-watchdog"
+# The log lives in tmpfs, so an unbounded one eats the router's RAM.
+LOG_MAX_BYTES="${LOG_MAX_BYTES:-524288}"
 
 PROXY_ENGINE_DEFAULT="xray"
 CHECK_URL_DEFAULT="https://ifconfig.me/ip"
-PROXY_URL_DEFAULT="socks5h://127.0.0.1:10808"
+# Answers with "loc=DE" for the address the request came from.
+COUNTRY_URL_DEFAULT="https://www.cloudflare.com/cdn-cgi/trace"
+PROXY_URL_DEFAULT="$ENGINE_xray_proxy_url"
 INTERVAL_DEFAULT="60"
 FAIL_THRESHOLD_DEFAULT="3"
 CONNECT_TIMEOUT_DEFAULT="15"
@@ -34,21 +44,20 @@ MIHOMO_TEST_TEMPLATE_FILE_DEFAULT="/etc/tproxy-manager/watchdog-mihomo-test-conf
 MIHOMO_BATCH_TEST_TEMPLATE_FILE_DEFAULT="/etc/tproxy-manager/watchdog-mihomo-batch-test-config.template.yaml"
 SINGBOX_TEST_TEMPLATE_FILE_DEFAULT="/etc/tproxy-manager/watchdog-singbox-test-config.template.jsonc"
 SINGBOX_BATCH_TEST_TEMPLATE_FILE_DEFAULT="/etc/tproxy-manager/watchdog-singbox-batch-test-config.template.jsonc"
-OUTBOUND_FILE_DEFAULT="/etc/xray/04_outbounds.json"
+OUTBOUND_FILE_DEFAULT="$ENGINE_xray_outbound_file"
 VLESS2JSON_DEFAULT="/usr/bin/vless2json.sh"
 PROXY2MIHOMO_DEFAULT="/usr/bin/proxy2mihomo.lua"
 PROXY2SINGBOX_DEFAULT="/usr/bin/proxy2singbox.lua"
-ENGINE_PROBE_INFO="${ENGINE_PROBE_INFO:-/usr/libexec/tproxy-manager/engine-probe-info}"
-SERVICE_PATH_DEFAULT="/etc/init.d/xray"
+SERVICE_PATH_DEFAULT="$ENGINE_xray_service_path"
 RESTART_CMD_DEFAULT="restart"
-TEST_COMMAND_DEFAULT="/usr/bin/xray -c {config}"
-TPROXY_PORT_DEFAULT="61219"
-MIHOMO_CONFIG_FILE_DEFAULT="/etc/mihomo/tproxy-manager.yaml"
-MIHOMO_PROVIDER_FILE_DEFAULT="/etc/mihomo/tproxy-manager-proxies.yaml"
-MIHOMO_CONFIG_DIR_DEFAULT="/etc/mihomo/tproxy-manager.d"
-SINGBOX_CONFIG_FILE_DEFAULT="/etc/sing-box/tproxy-manager.json"
-SINGBOX_OUTBOUNDS_FILE_DEFAULT="/etc/sing-box/tproxy-manager-outbounds.json"
-SINGBOX_CONFIG_DIR_DEFAULT="/etc/sing-box/tproxy-manager.d"
+TEST_COMMAND_DEFAULT="$ENGINE_xray_test_command"
+TPROXY_PORT_DEFAULT="$ENGINE_xray_tproxy_port"
+MIHOMO_CONFIG_FILE_DEFAULT="$ENGINE_mihomo_config_file"
+MIHOMO_PROVIDER_FILE_DEFAULT="$ENGINE_mihomo_managed_provider_file"
+MIHOMO_CONFIG_DIR_DEFAULT="$ENGINE_mihomo_config_dir"
+SINGBOX_CONFIG_FILE_DEFAULT="$ENGINE_singbox_config_file"
+SINGBOX_OUTBOUNDS_FILE_DEFAULT="$ENGINE_singbox_managed_outbounds_file"
+SINGBOX_CONFIG_DIR_DEFAULT="$ENGINE_singbox_config_dir"
 SELECTION_MODE_DEFAULT="random"
 EXCLUDE_DEAD_DEFAULT="0"
 COOLDOWN_HOURS_DEFAULT="0"
@@ -80,12 +89,74 @@ usage() {
 EOF
 }
 
+# Keep the newest half. The file is rewritten in place rather than replaced:
+# engines and converters may still be appending to the same open file.
+rotate_log() {
+    log_size="$(wc -c < "$LOG_FILE" 2>/dev/null)" || return 0
+    [ "${log_size:-0}" -gt "$LOG_MAX_BYTES" ] || return 0
+    log_tail="$(mktemp /tmp/tproxy-manager-watchdog-log.XXXXXX 2>/dev/null)" || return 0
+    if tail -c "$((LOG_MAX_BYTES / 2))" "$LOG_FILE" > "$log_tail" 2>/dev/null; then
+        sed 1d "$log_tail" > "$LOG_FILE"
+    fi
+    rm -f "$log_tail"
+}
+
 log_msg() {
     msg="$*"
+    rotate_log
     ts="$(now_human)"
     printf '%s %s\n' "$ts" "$msg" >> "$LOG_FILE" 2>/dev/null || true
     logger -t "$LOG_TAG" "$msg" 2>/dev/null || true
     printf '%s\n' "$msg"
+}
+
+# The converters are separate tools and speak English; the log is in Russian.
+converter_text() {
+    sed -e 's/^skipping link: /ссылка пропущена: /' \
+        -e 's/^unsupported-port: [0-9]* /ссылка пропущена: /' \
+        -e 's/^vless2json: //' \
+        -e 's/^no supported proxy links found.*/поддерживаемых ссылок нет/' \
+        -e 's/^no valid proxy links found/правильных ссылок нет/' \
+        -e 's/unsupported sing-box VLESS transport: /sing-box не поддерживает транспорт VLESS: /' \
+        -e 's/VLESS encryption needs Xray \(.*\) or newer/для шифрования VLESS нужен Xray \1 или новее/' \
+        -e 's/VLESS encryption is not supported/шифрование VLESS не поддерживается/' \
+        -e 's/invalid encryption value/неверное значение encryption/' \
+        -e 's/v2ray-plugin mode /режим v2ray-plugin /' \
+        -e 's/Shadowsocks plugin /плагин Shadowsocks /' \
+        -e 's/ transport \([^ ]* is not supported\)/ с транспортом \1/' \
+        -e 's/ with an HTTP header / с HTTP-заголовком /' \
+        -e 's/ without TLS / без TLS /' -e 's/ over TLS / поверх TLS /' \
+        -e 's/ is not supported by / не поддерживается в /' \
+        -e 's/TUIC v4 is not supported/TUIC v4 не поддерживается/' \
+        -e 's/ is not supported/ не поддерживается/' \
+        -e 's/only TLS is supported/поддерживается только TLS/' \
+        -e 's/XTLS is obsolete/XTLS устарел/' \
+        -e 's/unsupported cipher /неподдерживаемый шифр /' \
+        -e 's/unsupported scheme/неподдерживаемый протокол/' \
+        -e 's/unknown security /неизвестное значение security /' \
+        -e 's/missing password/нет пароля/' -e 's/missing credentials/нет учётных данных/' \
+        -e 's/missing userinfo or host/нет учётных данных или адреса/' -e 's/missing host/нет адреса/' \
+        -e 's/invalid proxy link: /неверная ссылка: /' \
+        -e 's/invalid vless link/неверная ссылка VLESS/' -e 's/invalid hysteria2 link/неверная ссылка Hysteria2/' \
+        -e 's/invalid link/неверная ссылка/' \
+        -e 's/invalid server address/неверный адрес сервера/' \
+        -e 's/invalid host:port/неверные адрес и порт/' -e 's/invalid port/неверный порт/' \
+        -e 's/invalid UUID/неверный UUID/' -e 's/invalid key for /неверный ключ для /' \
+        -e 's/invalid credentials/неверные учётные данные/' \
+        -e 's/invalid REALITY public key/неверный открытый ключ REALITY/' \
+        -e 's/invalid REALITY short id/неверный short id REALITY/' \
+        -e 's/invalid sing-box outbound template /неверный шаблон outbound sing-box /' \
+        -e 's/template is not valid JSON.JSONC/шаблон не является правильным JSON\/JSONC/' \
+        -e 's/cannot read template /не удалось прочитать шаблон /' \
+        -e 's/cannot read ports file /не удалось прочитать список портов /' \
+        -e 's/unable to read template file: /не удалось прочитать шаблон: /' \
+        -e 's/unable to read links file/не удалось прочитать файл ссылок/' "$@"
+}
+
+# Appends what a converter said to the log.
+converter_log() {
+    [ -s "$1" ] && converter_text "$1" >> "$LOG_FILE"
+    return 0
 }
 
 trim_text() {
@@ -142,24 +213,19 @@ uci_get() {
     uci -q get "$PKG.main.$key" 2>/dev/null || true
 }
 
-# Ask the engine definitions how the active engine wants to be probed, instead of
-# guessing from a stored command. tproxy_manager.engines is the only description
-# of an engine in the package; keeping a second copy here is exactly how the
-# probe came to run Xray whatever was active.
+# engine_field VAR id field: one value of engines.conf. The id must be one of
+# $ENGINES: it becomes part of a variable name.
+engine_field() {
+    eval "$1=\"\${ENGINE_$2_$3-}\""
+}
+
+# How the active engine wants to be probed, from engines.conf and from the
+# engine's own profile, instead of guessing from a stored command.
 #
 # Sets PROBE_KIND, PROBE_LOG_NAME, PROBE_CONFIG_EXT, PROBE_PROTOCOLS,
-# PROBE_BATCH, PROBE_TEST_COMMAND, PROBE_ENGINE, PROBE_LABEL, PROBE_BINARY, plus
+# PROBE_BATCH, PROBE_TEST_COMMAND, PROBE_ENGINE, PROBE_LABEL, plus
 # PROBE_ENGINE_UNKNOWN when the configured engine is not one we know.
 load_probe_descriptor() {
-    PROBE_ENGINE=""
-    PROBE_LABEL=""
-    PROBE_KIND=""
-    PROBE_LOG_NAME=""
-    PROBE_CONFIG_EXT=""
-    PROBE_PROTOCOLS=""
-    PROBE_BATCH=""
-    PROBE_TEST_COMMAND=""
-    PROBE_BINARY=""
     PROBE_ENGINE_UNKNOWN=""
     # Both always defined. A caller may load the descriptor without having read
     # UCI first -- the suites do exactly that -- and under `set -u` reading an
@@ -167,51 +233,26 @@ load_probe_descriptor() {
     TEST_COMMAND="${TEST_COMMAND:-}"
     TEST_COMMAND_STALE="${TEST_COMMAND_STALE:-}"
 
-    if [ -x "$ENGINE_PROBE_INFO" ]; then
-        probe_info="$("$ENGINE_PROBE_INFO" "$PROXY_ENGINE" 2>/dev/null)"
-        if [ -n "$probe_info" ]; then
-            eval "$probe_info"
-        else
+    case " $ENGINES " in
+        *" $PROXY_ENGINE "*) : ;;
+        *)
+            # An engine nobody can describe is reported, not quietly turned into
+            # Xray. Probing every link with the wrong engine marks them all dead,
+            # which reads exactly like every server being down.
             PROBE_ENGINE_UNKNOWN="$PROXY_ENGINE"
-        fi
-    fi
-
-    # Without the helper (a partial install, or a stripped image) the watchdog has
-    # to keep working, so the three engines we ship are described here as well.
-    # This is a fallback, not a second source of truth: it only fills in what the
-    # helper did not answer.
-    if [ -z "$PROBE_KIND" ]; then
-        case "$PROXY_ENGINE" in
-            xray)
-                PROBE_KIND="template"; PROBE_LOG_NAME="xray-test.log"; PROBE_CONFIG_EXT="json"
-                PROBE_TEST_COMMAND="${PROBE_TEST_COMMAND:-$TEST_COMMAND_DEFAULT}"
-                ;;
-            mihomo)
-                PROBE_KIND="mihomo"; PROBE_LOG_NAME="mihomo-test.log"; PROBE_CONFIG_EXT="yaml"
-                PROBE_TEST_COMMAND="${PROBE_TEST_COMMAND:-/usr/bin/mihomo -f {config}}"
-                ;;
-            singbox)
-                PROBE_KIND="singbox"; PROBE_LOG_NAME="singbox-test.log"; PROBE_CONFIG_EXT="json"
-                PROBE_TEST_COMMAND="${PROBE_TEST_COMMAND:-/usr/bin/sing-box run -c {config}}"
-                ;;
-            *)
-                # An engine nobody can describe is reported, not quietly turned into
-                # Xray. Probing every link with the wrong engine marks them all dead,
-                # which reads exactly like every server being down.
-                PROBE_ENGINE_UNKNOWN="$PROXY_ENGINE"
-                PROXY_ENGINE="$PROXY_ENGINE_DEFAULT"
-                PROBE_KIND="template"; PROBE_LOG_NAME="xray-test.log"; PROBE_CONFIG_EXT="json"
-                PROBE_TEST_COMMAND="${PROBE_TEST_COMMAND:-$TEST_COMMAND_DEFAULT}"
-                ;;
-        esac
-        PROBE_ENGINE="$PROXY_ENGINE"
-    fi
-    [ -n "$PROBE_LABEL" ] || PROBE_LABEL="$PROBE_ENGINE"
-    # Deliberately outside the fallback: an empty PROBE_PROTOCOLS would make
-    # engine_supports_protocol() refuse every link, and the whole list would come
-    # back "unsupported" from one missing line of helper output.
-    [ -n "$PROBE_PROTOCOLS" ] || PROBE_PROTOCOLS="vless hy2"
-    [ -n "$PROBE_BATCH" ] || PROBE_BATCH="1"
+            PROXY_ENGINE="$PROXY_ENGINE_DEFAULT"
+            ;;
+    esac
+    PROBE_ENGINE="$PROXY_ENGINE"
+    engine_field PROBE_LABEL "$PROBE_ENGINE" label
+    engine_field PROBE_KIND "$PROBE_ENGINE" probe_kind
+    engine_field PROBE_LOG_NAME "$PROBE_ENGINE" probe_log
+    engine_field PROBE_CONFIG_EXT "$PROBE_ENGINE" probe_ext
+    engine_field PROBE_PROTOCOLS "$PROBE_ENGINE" protocols
+    engine_field PROBE_BATCH "$PROBE_ENGINE" probe_batch
+    # The profile is what the user may have edited, so it wins over the default.
+    cfg_get PROBE_TEST_COMMAND "${PROBE_ENGINE}_profile_test_command"
+    [ -n "$PROBE_TEST_COMMAND" ] || engine_field PROBE_TEST_COMMAND "$PROBE_ENGINE" test_command
 
     # The stored command can fall out of step with the active engine: a fresh
     # install that is not on Xray, a restored backup, a hand edit, or saving the
@@ -241,61 +282,97 @@ engine_supports_protocol() {
     return 1
 }
 
+# cfg_load / cfg_get VAR key: one `uci show` for the whole section instead of one
+# `uci get` process per option. A value is taken as is only when it is a plain
+# single-line string; a list or a value with a quote or a line break is left to uci.
+cfg_load() {
+    CFG_LOADED=0
+    _cfg_dump="$(uci -q show "$PKG.main" 2>/dev/null || true)"
+    # Split by the shell itself: `read` takes one system call per byte here.
+    _cfg_ifs="$IFS"; IFS='
+'; set -f
+    for _cfg_line in $_cfg_dump; do
+        case "$_cfg_line" in "$PKG.main."*=*) ;; *) continue ;; esac
+        _cfg_line="${_cfg_line#"$PKG.main."}"
+        _cfg_key="${_cfg_line%%=*}"
+        case "$_cfg_key" in ''|*[!A-Za-z0-9_]*) continue ;; esac
+        _cfg_v="${_cfg_line#*=}"
+        case "$_cfg_v" in
+            \'*\'*\') _cfg_v="'" ;;
+            \'*\') _cfg_v="${_cfg_v#\'}"; _cfg_v="${_cfg_v%\'}" ;;
+            *) _cfg_v="'" ;;
+        esac
+        eval "CFG_$_cfg_key=\$_cfg_v"
+        CFG_LOADED=1
+    done
+    set +f; IFS="$_cfg_ifs"
+}
+
+cfg_get() {
+    eval "_cfg_v=\"\${CFG_$2-}\""
+    [ "$_cfg_v" != "'" ] || _cfg_v="$(uci -q get "$PKG.main.$2" 2>/dev/null || true)"
+    eval "$1=\$_cfg_v"
+}
+
 load_config() {
-    PROXY_ENGINE="$(uci_get proxy_engine)"
-    CHECK_URL="$(uci_get watchdog_check_url)"
-    PROXY_URL="$(uci_get watchdog_proxy_url)"
-    INTERVAL="$(uci_get watchdog_interval)"
-    FAIL_THRESHOLD="$(uci_get watchdog_fail_threshold)"
-    CONNECT_TIMEOUT="$(uci_get watchdog_connect_timeout)"
-    MAX_TIME="$(uci_get watchdog_max_time)"
-    LINKS_FILE="$(uci_get watchdog_links_file)"
-    TEMPLATE_FILE="$(uci_get watchdog_template_file)"
-    TEST_TEMPLATE_FILE="$(uci_get watchdog_test_template_file)"
-    BATCH_TEST_TEMPLATE_FILE="$(uci_get watchdog_batch_test_template_file)"
-    XRAY_HY2_TEMPLATE_FILE="$(uci_get watchdog_hysteria_template_file)"
-    XRAY_HY2_TEST_TEMPLATE_FILE="$(uci_get watchdog_hysteria_test_template_file)"
-    XRAY_HY2_BATCH_TEST_TEMPLATE_FILE="$(uci_get watchdog_hysteria_batch_test_template_file)"
-    MIHOMO_VLESS_OUTBOUND_TEMPLATE_FILE="$(uci_get watchdog_mihomo_vless_outbound_template_file)"
-    MIHOMO_HY2_OUTBOUND_TEMPLATE_FILE="$(uci_get watchdog_mihomo_hysteria_outbound_template_file)"
-    SINGBOX_VLESS_OUTBOUND_TEMPLATE_FILE="$(uci_get watchdog_singbox_vless_outbound_template_file)"
-    SINGBOX_HY2_OUTBOUND_TEMPLATE_FILE="$(uci_get watchdog_singbox_hysteria_outbound_template_file)"
-    MIHOMO_TEST_TEMPLATE_FILE="$(uci_get watchdog_mihomo_test_template_file)"
-    MIHOMO_BATCH_TEST_TEMPLATE_FILE="$(uci_get watchdog_mihomo_batch_test_template_file)"
-    SINGBOX_TEST_TEMPLATE_FILE="$(uci_get watchdog_singbox_test_template_file)"
-    SINGBOX_BATCH_TEST_TEMPLATE_FILE="$(uci_get watchdog_singbox_batch_test_template_file)"
-    OUTBOUND_FILE="$(uci_get watchdog_outbound_file)"
-    VLESS2JSON="$(uci_get watchdog_vless2json)"
-    PROXY2MIHOMO="$(uci_get watchdog_proxy2mihomo)"
-    PROXY2SINGBOX="$(uci_get watchdog_proxy2singbox)"
-    SERVICE_PATH="$(uci_get watchdog_service_path)"
-    RESTART_CMD="$(uci_get watchdog_restart_cmd)"
-    TEST_COMMAND="$(uci_get watchdog_test_command)"
-    TPROXY_PORT="$(uci_get tproxy_port)"
-    MIHOMO_CONFIG_FILE="$(uci_get mihomo_profile_config_file)"
-    MIHOMO_PROVIDER_FILE="$(uci_get mihomo_profile_managed_provider_file)"
-    MIHOMO_CONFIG_DIR="$(uci_get mihomo_profile_config_dir)"
-    SINGBOX_CONFIG_FILE="$(uci_get singbox_profile_config_file)"
-    SINGBOX_OUTBOUNDS_FILE="$(uci_get singbox_profile_managed_outbounds_file)"
-    SINGBOX_CONFIG_DIR="$(uci_get singbox_profile_config_dir)"
-    SELECTION_MODE="$(uci_get watchdog_selection_mode)"
+    cfg_load
+    cfg_get PROXY_ENGINE proxy_engine
+    cfg_get CHECK_URL watchdog_check_url
+    cfg_get PROXY_URL watchdog_proxy_url
+    cfg_get INTERVAL watchdog_interval
+    cfg_get FAIL_THRESHOLD watchdog_fail_threshold
+    cfg_get CONNECT_TIMEOUT watchdog_connect_timeout
+    cfg_get MAX_TIME watchdog_max_time
+    cfg_get LINKS_FILE watchdog_links_file
+    cfg_get TEMPLATE_FILE watchdog_template_file
+    cfg_get TEST_TEMPLATE_FILE watchdog_test_template_file
+    cfg_get BATCH_TEST_TEMPLATE_FILE watchdog_batch_test_template_file
+    cfg_get XRAY_HY2_TEMPLATE_FILE watchdog_hysteria_template_file
+    cfg_get XRAY_HY2_TEST_TEMPLATE_FILE watchdog_hysteria_test_template_file
+    cfg_get XRAY_HY2_BATCH_TEST_TEMPLATE_FILE watchdog_hysteria_batch_test_template_file
+    cfg_get MIHOMO_VLESS_OUTBOUND_TEMPLATE_FILE watchdog_mihomo_vless_outbound_template_file
+    cfg_get MIHOMO_HY2_OUTBOUND_TEMPLATE_FILE watchdog_mihomo_hysteria_outbound_template_file
+    cfg_get SINGBOX_VLESS_OUTBOUND_TEMPLATE_FILE watchdog_singbox_vless_outbound_template_file
+    cfg_get SINGBOX_HY2_OUTBOUND_TEMPLATE_FILE watchdog_singbox_hysteria_outbound_template_file
+    cfg_get MIHOMO_TEST_TEMPLATE_FILE watchdog_mihomo_test_template_file
+    cfg_get MIHOMO_BATCH_TEST_TEMPLATE_FILE watchdog_mihomo_batch_test_template_file
+    cfg_get SINGBOX_TEST_TEMPLATE_FILE watchdog_singbox_test_template_file
+    cfg_get SINGBOX_BATCH_TEST_TEMPLATE_FILE watchdog_singbox_batch_test_template_file
+    cfg_get OUTBOUND_FILE watchdog_outbound_file
+    cfg_get VLESS2JSON watchdog_vless2json
+    cfg_get PROXY2MIHOMO watchdog_proxy2mihomo
+    cfg_get PROXY2SINGBOX watchdog_proxy2singbox
+    cfg_get SERVICE_PATH watchdog_service_path
+    cfg_get RESTART_CMD watchdog_restart_cmd
+    cfg_get TEST_COMMAND watchdog_test_command
+    cfg_get TPROXY_PORT tproxy_port
+    cfg_get MIHOMO_CONFIG_FILE mihomo_profile_config_file
+    cfg_get MIHOMO_PROVIDER_FILE mihomo_profile_managed_provider_file
+    cfg_get MIHOMO_CONFIG_DIR mihomo_profile_config_dir
+    cfg_get SINGBOX_CONFIG_FILE singbox_profile_config_file
+    cfg_get SINGBOX_OUTBOUNDS_FILE singbox_profile_managed_outbounds_file
+    cfg_get SINGBOX_CONFIG_DIR singbox_profile_config_dir
+    cfg_get SELECTION_MODE watchdog_selection_mode
     if [ -n "${WATCHDOG_SELECTION_MODE:-}" ]; then
         SELECTION_MODE="$WATCHDOG_SELECTION_MODE"
     fi
-    EXCLUDE_DEAD="$(uci_get watchdog_exclude_dead)"
-    COOLDOWN_HOURS="$(uci_get watchdog_dead_cooldown_hours)"
-    COOLDOWN_MINUTES="$(uci_get watchdog_dead_cooldown_minutes)"
-    TEST_PORT="$(uci_get watchdog_test_port)"
-    BACKGROUND_CHECK_ENABLED="$(uci_get watchdog_background_check_enabled)"
-    BACKGROUND_CHECK_INTERVAL="$(uci_get watchdog_background_check_interval)"
-    BATCH_CHECK_ENABLED="$(uci_get watchdog_batch_check_enabled)"
-    BATCH_CHECK_PORT_START="$(uci_get watchdog_batch_check_port_start)"
-    BATCH_CHECK_BATCH_SIZE="$(uci_get watchdog_batch_check_batch_size)"
-    BATCH_CHECK_CONCURRENCY="$(uci_get watchdog_batch_check_concurrency)"
-    BATCH_CHECK_FALLBACK="$(uci_get watchdog_batch_check_fallback)"
-    MIHOMO_MANAGED_FILE="$(uci_get mihomo_profile_managed_file)"
-    SINGBOX_MANAGED_FILE="$(uci_get singbox_profile_managed_file)"
-    LOG_TAG="$(uci_get watchdog_log_tag)"
+    cfg_get EXCLUDE_DEAD watchdog_exclude_dead
+    cfg_get COUNTRY_CHECK watchdog_country_check
+    cfg_get PREFER_COUNTRY watchdog_prefer_country
+    cfg_get COUNTRY_URL watchdog_country_url
+    cfg_get COOLDOWN_HOURS watchdog_dead_cooldown_hours
+    cfg_get COOLDOWN_MINUTES watchdog_dead_cooldown_minutes
+    cfg_get TEST_PORT watchdog_test_port
+    cfg_get BACKGROUND_CHECK_ENABLED watchdog_background_check_enabled
+    cfg_get BACKGROUND_CHECK_INTERVAL watchdog_background_check_interval
+    cfg_get BATCH_CHECK_ENABLED watchdog_batch_check_enabled
+    cfg_get BATCH_CHECK_PORT_START watchdog_batch_check_port_start
+    cfg_get BATCH_CHECK_BATCH_SIZE watchdog_batch_check_batch_size
+    cfg_get BATCH_CHECK_CONCURRENCY watchdog_batch_check_concurrency
+    cfg_get BATCH_CHECK_FALLBACK watchdog_batch_check_fallback
+    cfg_get MIHOMO_MANAGED_FILE mihomo_profile_managed_file
+    cfg_get SINGBOX_MANAGED_FILE singbox_profile_managed_file
+    cfg_get LOG_TAG watchdog_log_tag
 
     [ -n "$PROXY_ENGINE" ] || PROXY_ENGINE="$PROXY_ENGINE_DEFAULT"
     case "$PROXY_ENGINE" in
@@ -303,6 +380,11 @@ load_config() {
     esac
     load_probe_descriptor
     [ -n "$CHECK_URL" ] || CHECK_URL="$CHECK_URL_DEFAULT"
+    # shellcheck disable=SC2086
+    case "$CHECK_URL" in
+        *[[:space:]]*) CHECK_URL="$(printf '%s\n' $CHECK_URL | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = " " }')" ;;
+    esac
+    [ -n "$COUNTRY_URL" ] || COUNTRY_URL="$COUNTRY_URL_DEFAULT"
     [ -n "$PROXY_URL" ] || PROXY_URL="$PROXY_URL_DEFAULT"
     [ -n "$LINKS_FILE" ] || LINKS_FILE="$LINKS_FILE_DEFAULT"
     [ -n "$TEMPLATE_FILE" ] || TEMPLATE_FILE="$TEMPLATE_FILE_DEFAULT"
@@ -338,18 +420,18 @@ load_config() {
     [ -n "$SINGBOX_MANAGED_FILE" ] || SINGBOX_MANAGED_FILE="$SINGBOX_OUTBOUNDS_FILE"
     [ -n "$LOG_TAG" ] || LOG_TAG="$LOG_TAG_DEFAULT"
 
-    INTERVAL="$(require_number_or_default "$INTERVAL" "$INTERVAL_DEFAULT")"
-    FAIL_THRESHOLD="$(require_number_or_default "$FAIL_THRESHOLD" "$FAIL_THRESHOLD_DEFAULT")"
-    CONNECT_TIMEOUT="$(require_number_or_default "$CONNECT_TIMEOUT" "$CONNECT_TIMEOUT_DEFAULT")"
-    MAX_TIME="$(require_number_or_default "$MAX_TIME" "$MAX_TIME_DEFAULT")"
-    TPROXY_PORT="$(require_number_or_default "$TPROXY_PORT" "$TPROXY_PORT_DEFAULT")"
-    COOLDOWN_HOURS="$(require_number_or_default "$COOLDOWN_HOURS" "$COOLDOWN_HOURS_DEFAULT")"
-    COOLDOWN_MINUTES="$(require_number_or_default "$COOLDOWN_MINUTES" "$COOLDOWN_MINUTES_DEFAULT")"
-    TEST_PORT="$(require_number_or_default "$TEST_PORT" "$TEST_PORT_DEFAULT")"
-    BACKGROUND_CHECK_INTERVAL="$(require_number_or_default "$BACKGROUND_CHECK_INTERVAL" "$BACKGROUND_CHECK_INTERVAL_DEFAULT")"
-    BATCH_CHECK_PORT_START="$(require_number_or_default "$BATCH_CHECK_PORT_START" "$BATCH_CHECK_PORT_START_DEFAULT")"
-    BATCH_CHECK_BATCH_SIZE="$(require_number_or_default "$BATCH_CHECK_BATCH_SIZE" "$BATCH_CHECK_BATCH_SIZE_DEFAULT")"
-    BATCH_CHECK_CONCURRENCY="$(require_number_or_default "$BATCH_CHECK_CONCURRENCY" "$BATCH_CHECK_CONCURRENCY_DEFAULT")"
+    validate_number "$INTERVAL" || INTERVAL="$INTERVAL_DEFAULT"
+    validate_number "$FAIL_THRESHOLD" || FAIL_THRESHOLD="$FAIL_THRESHOLD_DEFAULT"
+    validate_number "$CONNECT_TIMEOUT" || CONNECT_TIMEOUT="$CONNECT_TIMEOUT_DEFAULT"
+    validate_number "$MAX_TIME" || MAX_TIME="$MAX_TIME_DEFAULT"
+    validate_number "$TPROXY_PORT" || TPROXY_PORT="$TPROXY_PORT_DEFAULT"
+    validate_number "$COOLDOWN_HOURS" || COOLDOWN_HOURS="$COOLDOWN_HOURS_DEFAULT"
+    validate_number "$COOLDOWN_MINUTES" || COOLDOWN_MINUTES="$COOLDOWN_MINUTES_DEFAULT"
+    validate_number "$TEST_PORT" || TEST_PORT="$TEST_PORT_DEFAULT"
+    validate_number "$BACKGROUND_CHECK_INTERVAL" || BACKGROUND_CHECK_INTERVAL="$BACKGROUND_CHECK_INTERVAL_DEFAULT"
+    validate_number "$BATCH_CHECK_PORT_START" || BATCH_CHECK_PORT_START="$BATCH_CHECK_PORT_START_DEFAULT"
+    validate_number "$BATCH_CHECK_BATCH_SIZE" || BATCH_CHECK_BATCH_SIZE="$BATCH_CHECK_BATCH_SIZE_DEFAULT"
+    validate_number "$BATCH_CHECK_CONCURRENCY" || BATCH_CHECK_CONCURRENCY="$BATCH_CHECK_CONCURRENCY_DEFAULT"
 
     [ "$INTERVAL" -ge 1 ] || INTERVAL="$INTERVAL_DEFAULT"
     [ "$FAIL_THRESHOLD" -ge 1 ] || FAIL_THRESHOLD="$FAIL_THRESHOLD_DEFAULT"
@@ -410,20 +492,63 @@ state_get() {
     fi
 }
 
+# check-all runs in the background under its own lock and writes the same file
+# as the main loop, so every read-modify-write holds this short lock. A holder
+# only copies a few lines; one that is still there after five seconds is dead.
+state_lock() {
+    state_waited=0
+    while ! mkdir "$STATE_FILE.lock" 2>/dev/null; do
+        state_waited=$((state_waited + 1))
+        # Take the stale lock over instead of waiting for ever.
+        [ "$state_waited" -le 5 ] || return 0
+        sleep 1
+    done
+}
+
+state_unlock() {
+    rmdir "$STATE_FILE.lock" 2>/dev/null || true
+}
+
 state_snapshot() {
-    OVERALL_FAILCOUNT="$(state_get FAILCOUNT)"
+    OVERALL_FAILCOUNT=""
+    OVERALL_ROTATE_FAILS=""
+    OVERALL_NEXT_ROTATE_TS=""
+    OVERALL_LAST_HTTP_CODE=""
+    OVERALL_LAST_STATUS=""
+    OVERALL_LAST_TS=""
+    OVERALL_LAST_HUMAN=""
+    OVERALL_LAST_SUCCESS_HASH=""
+    OVERALL_LAST_APPLIED_HASH=""
+    OVERALL_LAST_LINK_SCAN_TS=""
+    OVERALL_LAST_LINK_SCAN_HUMAN=""
+    OVERALL_LAST_LINK_SCAN_STATUS=""
+    OVERALL_LAST_LINK_SCAN_ALIVE=""
+    OVERALL_LAST_LINK_SCAN_TOTAL=""
+    # One pass over the file; the last line of a key wins, as with state_get.
+    if [ -f "$STATE_FILE" ]; then
+        while IFS= read -r state_line || [ -n "$state_line" ]; do
+            state_value="${state_line#*=}"
+            case "$state_line" in
+                FAILCOUNT=*) OVERALL_FAILCOUNT="$state_value" ;;
+                ROTATE_FAILS=*) OVERALL_ROTATE_FAILS="$state_value" ;;
+                NEXT_ROTATE_TS=*) OVERALL_NEXT_ROTATE_TS="$state_value" ;;
+                LAST_HTTP_CODE=*) OVERALL_LAST_HTTP_CODE="$state_value" ;;
+                LAST_STATUS=*) OVERALL_LAST_STATUS="$state_value" ;;
+                LAST_TS=*) OVERALL_LAST_TS="$state_value" ;;
+                LAST_TS_HUMAN=*) OVERALL_LAST_HUMAN="$state_value" ;;
+                LAST_SUCCESS_HASH=*) OVERALL_LAST_SUCCESS_HASH="$state_value" ;;
+                LAST_APPLIED_HASH=*) OVERALL_LAST_APPLIED_HASH="$state_value" ;;
+                LAST_LINK_SCAN_TS=*) OVERALL_LAST_LINK_SCAN_TS="$state_value" ;;
+                LAST_LINK_SCAN_HUMAN=*) OVERALL_LAST_LINK_SCAN_HUMAN="$state_value" ;;
+                LAST_LINK_SCAN_STATUS=*) OVERALL_LAST_LINK_SCAN_STATUS="$state_value" ;;
+                LAST_LINK_SCAN_ALIVE=*) OVERALL_LAST_LINK_SCAN_ALIVE="$state_value" ;;
+                LAST_LINK_SCAN_TOTAL=*) OVERALL_LAST_LINK_SCAN_TOTAL="$state_value" ;;
+            esac
+        done < "$STATE_FILE"
+    fi
     validate_number "$OVERALL_FAILCOUNT" || OVERALL_FAILCOUNT=0
-    OVERALL_LAST_HTTP_CODE="$(state_get LAST_HTTP_CODE)"
-    OVERALL_LAST_STATUS="$(state_get LAST_STATUS)"
-    OVERALL_LAST_TS="$(state_get LAST_TS)"
-    OVERALL_LAST_HUMAN="$(state_get LAST_TS_HUMAN)"
-    OVERALL_LAST_SUCCESS_HASH="$(state_get LAST_SUCCESS_HASH)"
-    OVERALL_LAST_APPLIED_HASH="$(state_get LAST_APPLIED_HASH)"
-    OVERALL_LAST_LINK_SCAN_TS="$(state_get LAST_LINK_SCAN_TS)"
-    OVERALL_LAST_LINK_SCAN_HUMAN="$(state_get LAST_LINK_SCAN_HUMAN)"
-    OVERALL_LAST_LINK_SCAN_STATUS="$(state_get LAST_LINK_SCAN_STATUS)"
-    OVERALL_LAST_LINK_SCAN_ALIVE="$(state_get LAST_LINK_SCAN_ALIVE)"
-    OVERALL_LAST_LINK_SCAN_TOTAL="$(state_get LAST_LINK_SCAN_TOTAL)"
+    validate_number "$OVERALL_ROTATE_FAILS" || OVERALL_ROTATE_FAILS=0
+    validate_number "$OVERALL_NEXT_ROTATE_TS" || OVERALL_NEXT_ROTATE_TS=0
 
     [ -n "$OVERALL_LAST_HTTP_CODE" ] || OVERALL_LAST_HTTP_CODE="-"
     [ -n "$OVERALL_LAST_STATUS" ] || OVERALL_LAST_STATUS="-"
@@ -437,8 +562,11 @@ state_snapshot() {
 }
 
 state_write() {
-    cat > "$STATE_FILE" <<EOF
+    state_tmp="$STATE_FILE.tmp.$$"
+    cat > "$state_tmp" <<EOF
 FAILCOUNT=$OVERALL_FAILCOUNT
+ROTATE_FAILS=$OVERALL_ROTATE_FAILS
+NEXT_ROTATE_TS=$OVERALL_NEXT_ROTATE_TS
 LAST_HTTP_CODE=$OVERALL_LAST_HTTP_CODE
 LAST_STATUS=$OVERALL_LAST_STATUS
 LAST_TS=$OVERALL_LAST_TS
@@ -451,41 +579,52 @@ LAST_LINK_SCAN_STATUS=$OVERALL_LAST_LINK_SCAN_STATUS
 LAST_LINK_SCAN_ALIVE=$OVERALL_LAST_LINK_SCAN_ALIVE
 LAST_LINK_SCAN_TOTAL=$OVERALL_LAST_LINK_SCAN_TOTAL
 EOF
+    # Renamed into place so a reader never sees a half-written file.
+    mv -f "$state_tmp" "$STATE_FILE"
 }
 
 set_failcount() {
+    state_lock
     state_snapshot
     OVERALL_FAILCOUNT="$1"
     state_write
+    state_unlock
 }
 
 set_last_result() {
     code="$1"
     status="$2"
+    state_lock
     state_snapshot
     OVERALL_LAST_HTTP_CODE="$code"
     OVERALL_LAST_STATUS="$status"
     OVERALL_LAST_TS="$(now_ts)"
     OVERALL_LAST_HUMAN="$(now_human)"
     state_write
+    state_unlock
 }
 
 set_last_success_hash() {
+    state_lock
     state_snapshot
     OVERALL_LAST_SUCCESS_HASH="$1"
     state_write
+    state_unlock
 }
 
 set_last_applied_hash() {
+    state_lock
     state_snapshot
     OVERALL_LAST_APPLIED_HASH="$1"
     state_write
+    state_unlock
 }
 
 set_last_link_scan() {
     status="$1"
     alive="$2"
     total="$3"
+    state_lock
     state_snapshot
     OVERALL_LAST_LINK_SCAN_TS="$(now_ts)"
     OVERALL_LAST_LINK_SCAN_HUMAN="$(now_human)"
@@ -493,6 +632,7 @@ set_last_link_scan() {
     OVERALL_LAST_LINK_SCAN_ALIVE="$alive"
     OVERALL_LAST_LINK_SCAN_TOTAL="$total"
     state_write
+    state_unlock
 }
 
 read_failcount() {
@@ -501,9 +641,49 @@ read_failcount() {
 }
 
 reset_failcount() {
+    state_lock
     state_snapshot
     OVERALL_FAILCOUNT=0
+    OVERALL_ROTATE_FAILS=0
+    OVERALL_NEXT_ROTATE_TS=0
     state_write
+    state_unlock
+}
+
+# A failed rotation has just walked the whole list. Repeating that on every cycle
+# keeps the router busy for nothing, so the pause doubles from one interval up to
+# ten minutes. The active proxy is still checked every cycle, and a success there
+# clears the pause.
+ROTATE_BACKOFF_MAX="${ROTATE_BACKOFF_MAX:-600}"
+
+note_rotate_failure() {
+    state_lock
+    state_snapshot
+    OVERALL_ROTATE_FAILS=$((OVERALL_ROTATE_FAILS + 1))
+    backoff="$INTERVAL"
+    step=1
+    while [ "$step" -lt "$OVERALL_ROTATE_FAILS" ] && [ "$backoff" -lt "$ROTATE_BACKOFF_MAX" ]; do
+        backoff=$((backoff * 2))
+        step=$((step + 1))
+    done
+    if [ "$backoff" -gt "$ROTATE_BACKOFF_MAX" ]; then
+        backoff="$ROTATE_BACKOFF_MAX"
+        [ "$backoff" -ge "$INTERVAL" ] || backoff="$INTERVAL"
+    fi
+    OVERALL_NEXT_ROTATE_TS=$(($(now_ts) + backoff))
+    state_write
+    state_unlock
+    log_msg "следующая попытка ротации не раньше чем через ${backoff}s"
+}
+
+rotate_backoff_left() {
+    state_snapshot
+    left=$((OVERALL_NEXT_ROTATE_TS - $(now_ts)))
+    # A clock stepped backwards (NTP after boot) must not freeze rotation.
+    if [ "$left" -le 0 ] || [ "$left" -gt $((ROTATE_BACKOFF_MAX + INTERVAL)) ]; then
+        left=0
+    fi
+    printf '%s\n' "$left"
 }
 
 read_last_success_hash() {
@@ -534,6 +714,7 @@ write_link_state() {
     cooldown_human="$7"
     request_ms="${8:-0}"
     request_text="${9:-}"
+    urls="${10:-}"
     validate_number "$request_ms" || request_ms=0
     [ -n "$request_text" ] || request_text="-"
     cat > "$(link_state_file "$hash")" <<EOF
@@ -547,6 +728,44 @@ LAST_REQUEST_TIME_TEXT=$request_text
 COOLDOWN_UNTIL_TS=$cooldown_ts
 COOLDOWN_UNTIL_HUMAN=$cooldown_human
 EOF
+    [ -z "$urls" ] || printf 'LAST_URLS=%s\nLAST_URLS_FAILED=%s\n' "$urls" "${11:-}" >> "$(link_state_file "$hash")"
+}
+
+# Progress of a full check, for LuCI. Shell builtins and one line in tmpfs only:
+# this runs for every link, and a process each would slow the check down.
+# Outside a full check SCAN_ACTIVE is empty and nothing is written.
+SCAN_ACTIVE=""
+
+scan_progress_write() {
+    [ -n "$SCAN_ACTIVE" ] || return 0
+    printf '%s %s %s %s %s %s\n' "$SCAN_TOTAL" $((SCAN_OK + SCAN_FAILED + SCAN_UNSUPPORTED)) \
+        "$SCAN_OK" "$SCAN_FAILED" "$SCAN_UNSUPPORTED" "$SCAN_NOW" > "$SCAN_PROGRESS_FILE"
+}
+
+scan_progress_start() { # <total>
+    SCAN_ACTIVE=1
+    SCAN_TOTAL="$1"; SCAN_OK=0; SCAN_FAILED=0; SCAN_UNSUPPORTED=0; SCAN_NOW=0
+    scan_progress_write
+}
+
+scan_progress_now() { # <links being checked>
+    SCAN_NOW="$1"
+    scan_progress_write
+}
+
+scan_progress_note() { # <ok|failed|unsupported> [count]
+    [ -n "$SCAN_ACTIVE" ] || return 0
+    case "$1" in
+        ok) SCAN_OK=$((SCAN_OK + ${2:-1})) ;;
+        unsupported) SCAN_UNSUPPORTED=$((SCAN_UNSUPPORTED + ${2:-1})) ;;
+        *) SCAN_FAILED=$((SCAN_FAILED + ${2:-1})) ;;
+    esac
+    scan_progress_write
+}
+
+scan_progress_end() {
+    SCAN_ACTIVE=""
+    rm -f "$SCAN_PROGRESS_FILE"
 }
 
 mark_link_alive() {
@@ -556,7 +775,7 @@ mark_link_alive() {
     request_text="${4:-}"
     ts="$(now_ts)"
     human="$(now_human)"
-    write_link_state "$hash" "alive" "$code" "$ts" "$human" "0" "-" "$request_ms" "$request_text"
+    write_link_state "$hash" "alive" "$code" "$ts" "$human" "0" "-" "$request_ms" "$request_text" "${5:-}" "${6:-}"
 }
 
 mark_link_dead() {
@@ -590,6 +809,7 @@ mark_link_unsupported() {
         *" "*) text="$reason" ;;
         *) text="$reason не поддерживается ядром ${PROBE_LABEL:-$PROXY_ENGINE}" ;;
     esac
+    LINK_UNSUPPORTED=1
     write_link_state "$hash" "unsupported" "000" "$ts" "$human" "0" "-" "0" "$text"
 }
 
@@ -631,7 +851,7 @@ acquire_lock_dir() {
         rmdir "$lock_dir" 2>/dev/null || true
         if mkdir "$lock_dir" 2>/dev/null; then
             printf '%s\n' "$$" > "$lock_dir/pid" 2>/dev/null || true
-            log_msg "обнаружен stale lock, выполнено восстановление"
+            log_msg "снята блокировка, оставшаяся от завершённого процесса"
             return 0
         fi
     fi

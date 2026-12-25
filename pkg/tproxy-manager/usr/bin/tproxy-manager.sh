@@ -80,6 +80,13 @@ STATE_FILE="${STATE_FILE:-/var/run/tproxy-manager.state}"
 # висеть навсегда. Имеет приоритет над основным при чтении.
 RECOVERY_FILE="${STATE_FILE}.recovery"
 
+# Отпечаток LAN на момент последнего применения и отметка "start не состоялся,
+# потому что интерфейса ещё нет". По ним команда refresh решает, нужно ли
+# что-то делать; без них она ничего не трогает.
+LAN_SIG_FILE="${STATE_FILE}.lan"
+PENDING_FILE="${STATE_FILE}.pending"
+PROC_NET="${PROC_NET:-/proc/net}"
+
 # Временные файлы одного запуска лежат в ПРИВАТНОМ каталоге 0700, а не прямо
 # в /tmp по путям с $$. Прежняя схема была уязвима: PID предсказуем, /tmp имеет
 # режим 1777, поэтому локальный пользователь заранее создавал симлинк по
@@ -330,7 +337,7 @@ preflight(){
 # usage: краткая справка по CLI
 usage(){
   cat <<EOF
-Usage: $0 [-q] {start|stop|restart|status|diag} [bypass|only]
+Usage: $0 [-q] {start|stop|restart|refresh|status|diag} [bypass|only]
 Flags:
   -q, --quiet      Quiet mode.
 
@@ -353,7 +360,7 @@ parse_args(){
   while [ $# -gt 0 ]; do
     case "$1" in
       -q|--quiet) QUIET=1; shift ;;
-      start|stop|restart|status|diag) CMD="$1"; shift; case "${1:-}" in bypass|only) MODE_ARG="$1"; shift ;; esac ;;
+      start|stop|restart|status|diag|refresh) CMD="$1"; shift; case "${1:-}" in bypass|only) MODE_ARG="$1"; shift ;; esac ;;
       bypass|only) MODE_ARG="$1"; shift ;;
       *) usage; exit 1 ;;
     esac
@@ -363,48 +370,80 @@ parse_args(){
 }
 
 # ===== UCI =====
+# cfg_load / cfg_get VAR key: one `uci show` for the whole section instead of one
+# `uci get` process per option. A value is taken as is only when it is a plain
+# single-line string; a list or a value with a quote or a line break is left to uci.
+cfg_load() {
+  CFG_LOADED=0
+  _cfg_dump="$(uci -q show "tproxy-manager.main" 2>/dev/null || true)"
+  # Split by the shell itself: `read` takes one system call per byte here.
+  _cfg_ifs="$IFS"; IFS='
+'; set -f
+  for _cfg_line in $_cfg_dump; do
+    case "$_cfg_line" in "tproxy-manager.main."*=*) ;; *) continue ;; esac
+    _cfg_line="${_cfg_line#"tproxy-manager.main."}"
+    _cfg_key="${_cfg_line%%=*}"
+    case "$_cfg_key" in ''|*[!A-Za-z0-9_]*) continue ;; esac
+    _cfg_v="${_cfg_line#*=}"
+    case "$_cfg_v" in
+      \'*\'*\') _cfg_v="'" ;;
+      \'*\') _cfg_v="${_cfg_v#\'}"; _cfg_v="${_cfg_v%\'}" ;;
+      *) _cfg_v="'" ;;
+    esac
+    eval "CFG_$_cfg_key=\$_cfg_v"
+    CFG_LOADED=1
+  done
+  set +f; IFS="$_cfg_ifs"
+}
+
+cfg_get() {
+  eval "_cfg_v=\"\${CFG_$2-}\""
+  [ "$_cfg_v" != "'" ] || _cfg_v="$(uci -q get "tproxy-manager.main.$2" 2>/dev/null || true)"
+  eval "$1=\$_cfg_v"
+}
+
 # load_uci: подстановка конфигурации из UCI (если есть секция tproxy-manager.main)
 load_uci(){
-  u_table="$(uci -q get tproxy-manager.main.nft_table 2>/dev/null || echo "")"
-  u_ifaces="$(uci -q get tproxy-manager.main.ifaces 2>/dev/null || echo "")"
-  u_log="$(uci -q get tproxy-manager.main.log_enabled 2>/dev/null || echo "")"
-  u_ipv6="$(uci -q get tproxy-manager.main.ipv6_enabled 2>/dev/null || echo "")"
+  cfg_get u_table nft_table
+  cfg_get u_ifaces ifaces
+  cfg_get u_log log_enabled
+  cfg_get u_ipv6 ipv6_enabled
   [ -n "$u_table" ]  && NFT_TABLE="$u_table"
   [ -n "$u_ifaces" ] && LAN_IFACES="$u_ifaces"
   case "$u_log" in 0|1) LOG_ENABLED="$u_log" ;; esac
   case "$u_ipv6" in 0|1) IPV6_ENABLED="$u_ipv6" ;; esac
 
-  u_tport="$(uci -q get tproxy-manager.main.tproxy_port 2>/dev/null || echo "")"
-  u_tport_tcp="$(uci -q get tproxy-manager.main.tproxy_port_tcp 2>/dev/null || echo "")"
-  u_tport_udp="$(uci -q get tproxy-manager.main.tproxy_port_udp 2>/dev/null || echo "")"
+  cfg_get u_tport tproxy_port
+  cfg_get u_tport_tcp tproxy_port_tcp
+  cfg_get u_tport_udp tproxy_port_udp
   if [ -n "$u_tport" ]; then TPORT_TCP="$u_tport"; TPORT_UDP="$u_tport"; fi
   [ -n "$u_tport_tcp" ] && TPORT_TCP="$u_tport_tcp"
   [ -n "$u_tport_udp" ] && TPORT_UDP="$u_tport_udp"
 
-  u_fwmark_tcp="$(uci -q get tproxy-manager.main.fwmark_tcp 2>/dev/null || echo "")"
-  u_fwmark_udp="$(uci -q get tproxy-manager.main.fwmark_udp 2>/dev/null || echo "")"
-  u_rttab_tcp="$(uci -q get tproxy-manager.main.rttab_tcp 2>/dev/null || echo "")"
-  u_rttab_udp="$(uci -q get tproxy-manager.main.rttab_udp 2>/dev/null || echo "")"
+  cfg_get u_fwmark_tcp fwmark_tcp
+  cfg_get u_fwmark_udp fwmark_udp
+  cfg_get u_rttab_tcp rttab_tcp
+  cfg_get u_rttab_udp rttab_udp
   [ -n "$u_fwmark_tcp" ] && FWMARK_TCP="$u_fwmark_tcp"
   [ -n "$u_fwmark_udp" ] && FWMARK_UDP="$u_fwmark_udp"
   [ -n "$u_rttab_tcp" ] && RTTAB_TCP="$u_rttab_tcp"
   [ -n "$u_rttab_udp" ] && RTTAB_UDP="$u_rttab_udp"
 
-  u_mode="$(uci -q get tproxy-manager.main.port_mode 2>/dev/null || echo "")"
-  u_ports_file="$(uci -q get tproxy-manager.main.ports_file 2>/dev/null || echo "")"
+  cfg_get u_mode port_mode
+  cfg_get u_ports_file ports_file
   case "$u_mode" in bypass|only) PORT_MODE_DEFAULT="$u_mode" ;; esac
   [ -n "$u_ports_file" ] && BYPASS_PORTS_FILE="$u_ports_file"
 
-  u_bypass_v4="$(uci -q get tproxy-manager.main.bypass_v4_file 2>/dev/null || echo "")"
-  u_bypass_v6="$(uci -q get tproxy-manager.main.bypass_v6_file 2>/dev/null || echo "")"
+  cfg_get u_bypass_v4 bypass_v4_file
+  cfg_get u_bypass_v6 bypass_v6_file
   [ -n "$u_bypass_v4" ] && BYPASS_V4_FILE="$u_bypass_v4"
   [ -n "$u_bypass_v6" ] && BYPASS_V6_FILE="$u_bypass_v6"
 
-  u_srcmode="$(uci -q get tproxy-manager.main.src_mode 2>/dev/null || echo "")"
-  u_src_only4="$(uci -q get tproxy-manager.main.src_only_v4_file 2>/dev/null || echo "")"
-  u_src_only6="$(uci -q get tproxy-manager.main.src_only_v6_file 2>/dev/null || echo "")"
-  u_src_byp4="$(uci -q get tproxy-manager.main.src_bypass_v4_file 2>/dev/null || echo "")"
-  u_src_byp6="$(uci -q get tproxy-manager.main.src_bypass_v6_file 2>/dev/null || echo "")"
+  cfg_get u_srcmode src_mode
+  cfg_get u_src_only4 src_only_v4_file
+  cfg_get u_src_only6 src_only_v6_file
+  cfg_get u_src_byp4 src_bypass_v4_file
+  cfg_get u_src_byp6 src_bypass_v6_file
   case "$u_srcmode" in off|only|bypass) SRC_MODE="$u_srcmode" ;; esac
   [ -n "$u_src_only4" ] && SRC_ONLY_V4_FILE="$u_src_only4"
   [ -n "$u_src_only6" ] && SRC_ONLY_V6_FILE="$u_src_only6"
@@ -554,6 +593,19 @@ collect_direct6(){
   for i in $LAN_IFACES; do
     ip -6 -o route show scope link dev "$i" 2>/dev/null | awk '{print $1}'
   done | grep -vE '^(default|::/0|fe80::/64)$' | sort -u || true
+}
+
+# lan_signature: отпечаток адресов и on-link маршрутов LAN, попавших в nft-сеты.
+lan_signature(){
+  { echo "$LAN_IFACES"; detect_lan4_all | sort -u; detect_lan6_all | sort -u; collect_direct4; collect_direct6; } | md5sum | awk '{print $1}'
+}
+
+# port_listening PORT: есть ли в системе TCP-сокет в состоянии LISTEN на порту.
+# Читаем /proc напрямую: ss есть не везде.
+port_listening(){
+  _hex="$(printf '%04X' "$1" 2>/dev/null)" || return 1
+  cat "$PROC_NET/tcp" "$PROC_NET/tcp6" 2>/dev/null \
+    | awk -v p=":$_hex" '$4 == "0A" && substr($2, length($2) - 4) == p { f = 1 } END { exit(f ? 0 : 1) }'
 }
 
 # join_commas: преобразует список в формат "a, b, c"
@@ -1515,7 +1567,12 @@ start(){
   validate_marks     # (п.4)
   validate_tports    # (п.8)
   # Полная проверка входных данных ДО любых изменений сети.
-  validate_ifaces  || exit 1
+  if ! validate_ifaces; then
+    # Интерфейс может подняться позже (wg0, tun0): hotplug повторит запуск.
+    echo "$MODE" > "$PENDING_FILE" 2>/dev/null || true
+    log "start postponed until the LAN interfaces appear: $LAN_IFACES"
+    exit 1
+  fi
   validate_all_lists || { say "aborting: fix the list files above and retry"; exit 1; }
   # ВАЖНО: здесь НЕТ remove_nft. Раньше таблица сносилась прямо тут, до
   # сборки и проверки нового конфига, поэтому любая ошибка валидации в
@@ -1540,6 +1597,9 @@ start(){
   # Сначала собираем и ПРОВЕРЯЕМ nft-конфиг — до единого изменения в сети.
   # Раньше правила уже добавлялись, и невалидный конфиг приходилось
   # откатывать; теперь при ошибке валидации сеть вообще не трогается.
+  # Снимаем отпечаток ДО сборки: изменение во время применения вызовет лишний
+  # refresh, а не потеряется.
+  _lan_sig="$(lan_signature)"
   if ! apply_nft "$MODE" || ! check_nft; then
     say "nft config is invalid - no network changes were made"
     rules_cleanup
@@ -1562,6 +1622,11 @@ start(){
     exit 1
   fi
   remove_iprules_delta
+  rm -f "$PENDING_FILE" 2>/dev/null || true
+  echo "$_lan_sig $MODE" > "$LAN_SIG_FILE" 2>/dev/null || true
+  # Только предупреждение: при загрузке ядро прокси стартует позже этого скрипта.
+  port_listening "$TPORT_TCP" || \
+    log "warning: nothing listens on TPROXY port $TPORT_TCP yet; intercepted LAN traffic has no way out until the proxy engine starts"
   # Не удалившиеся stale-объекты дописываем в state, чтобы следующий
   # start/stop попробовал их снова.
   if [ -s "$STALE_LEFT" ]; then
@@ -1598,6 +1663,7 @@ start(){
 stop(){
   lock_acquire || exit 1
   rundir_init
+  rm -f "$PENDING_FILE" "$LAN_SIG_FILE" 2>/dev/null || true
   # Снимаем фактически применённые значения ДО любого удаления: после
   # teardown state может быть уже переписан, а UCI мог измениться — писать
   # в state текущий UCI вместо реально применённых объектов означало бы
@@ -1699,10 +1765,33 @@ stop(){
 # restart: прокси к start с текущим режимом
 restart(){ start "${1:-$PORT_MODE_DEFAULT}"; }
 
+# refresh: вызывается из hotplug при изменении интерфейсов. Выключенный перехват
+# не включает: действует, только если таблица активна и адреса LAN изменились
+# (новый IPv6-префикс) либо предыдущий start ждал интерфейс.
+refresh(){
+  _r_mode=""
+  if [ -f "$PENDING_FILE" ]; then
+    validate_ifaces >/dev/null 2>&1 || return 0
+    _r_mode="$(cat "$PENDING_FILE" 2>/dev/null || true)"
+  elif has_prerouting_chain; then
+    _r_old=""
+    [ -f "$LAN_SIG_FILE" ] && read -r _r_old _r_mode < "$LAN_SIG_FILE" || true
+    # Интерфейс пропал временно: прежние правила полезнее неудачного запуска.
+    validate_ifaces >/dev/null 2>&1 || return 0
+    [ "$(lan_signature)" != "$_r_old" ] || return 0
+  else
+    return 0
+  fi
+  case "$_r_mode" in bypass|only) ;; *) _r_mode="$PORT_MODE_DEFAULT" ;; esac
+  log "LAN addresses changed, re-applying TPROXY rules"
+  start "$_r_mode"
+}
+
 # ===== MAIN =====
 # Загрузка UCI-конфига (если есть точная секция tproxy-manager.main) — без grep по всему uci show
 if command -v uci >/dev/null 2>&1; then
-  if uci -q show tproxy-manager.main >/dev/null 2>&1; then
+  cfg_load
+  if [ "$CFG_LOADED" = 1 ]; then
     load_uci
   fi
 fi
@@ -1716,4 +1805,5 @@ case "$SET_CMD" in
   restart) restart "$SET_MODE" ;;
   status)  status ;;
   diag)    diag ;;
+  refresh) refresh ;;
 esac

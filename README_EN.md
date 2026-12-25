@@ -20,7 +20,7 @@ Main features:
 - JSON/JSONC and YAML editors with server-side validation before saving.
 - Configurable `geoip.dat` and `geosite.dat` download sources.
 - Cron-based GEO database updates.
-- Built-in converters for generating Xray, Mihomo, and sing-box configs from VLESS and Hysteria 2 links.
+- Built-in converters for generating Xray, Mihomo, and sing-box configs from VLESS, Hysteria 2, VMess, Trojan, Shadowsocks, TUIC, and AnyTLS links.
 - One-click Mihomo/sing-box engine install straight from the `TPROXY` tab, no manual binary download needed.
 - One-click backup export and restore, with a per-module diff preview before anything is applied.
 - Watchdog for subscriptions, batch link checks, dead-link exclusion, and automatic rotation.
@@ -116,7 +116,9 @@ The package post-install script:
 - Creates `/etc/tproxy-manager/geo-sources.conf` if it is missing or empty.
 - Copies Watchdog templates to `/etc/tproxy-manager` if they do not exist.
 - Marks init scripts and helper scripts in `/usr/bin` executable.
-- Enables and starts `/etc/init.d/tproxy-manager`.
+- On a first install, enables and starts `/etc/init.d/tproxy-manager` only if a proxy engine is already listening on the TPROXY port. Otherwise interception stays off and the installer says how to enable it.
+- On an upgrade, keeps the current state: enabled interception is re-applied by the new version, disabled interception stays disabled.
+- On an upgrade, restarts Watchdog if it is running, so that it uses the new code.
 - Does not enable or start Watchdog unless the user explicitly does it.
 
 The default GEO source file contains:
@@ -146,11 +148,39 @@ uci commit xray
 
 If your Xray installation has no UCI wrapper, configure an equivalent `datadir` in the daemon config or init script.
 
+### Removing the package
+
+Removal stops and disables TPROXY, Watchdog, and the `tproxy-manager-mihomo` / `tproxy-manager-sing-box` services. `/etc/sysctl.d/66-tproxy-manager.conf` and `99-bbr.conf` are deleted if the package created them; values already loaded stay in effect until a reboot. Settings under `/etc/tproxy-manager`, `/etc/mihomo` and `/etc/sing-box` are left in place.
+
+### Going back to 26.8.13
+
+Version 26.8.13 does not know the Xray 26.12.22 configuration, several addresses in `CHECK_URL`, protocols other than VLESS and Hysteria 2, or the connection journal. The order matters:
+
+1. On the `XRAY` tab install Xray 26.11.9 while the new package is still in place: it converts the file with the active link to the former format. With Xray 26.12.22 the old version treats every link as dead.
+2. On the `WATCHDOG` tab apply a VLESS or Hysteria 2 link. The old version skips the other protocols.
+3. Stop the journal, leave one check address, install the old package and restart Watchdog:
+
+```sh
+/usr/libexec/tproxy-manager/journal stop
+uci set tproxy-manager.main.watchdog_check_url='https://ifconfig.me/ip'
+uci commit tproxy-manager
+# install the 26.8.13 package
+/etc/init.d/tproxy-manager-watchdog restart
+```
+
+The `subscriptions only` mode does not exist in 26.8.13: a running Watchdog switches links again. Installing 26.8.13 also turns TPROXY interception on, even if it was off.
+
+### Firmware upgrade
+
+A `sysupgrade` that keeps settings preserves `/etc/tproxy-manager`, `/etc/xray/*.json`, the profiles and fragments under `/etc/mihomo` and `/etc/sing-box`, and the GEO updater script. The list is in `/lib/upgrade/keep.d/tproxy-manager`.
+
+The package itself, the engine binaries and the GEO databases are not preserved. After the upgrade, install the package and the engine, download the GEO databases, and check that interception is enabled.
+
 ## LuCI Tabs
 
 ![Navigation](docs/screenshots/placeholder-navigation.png)
 
-The `TPROXY`, `GEO updates`, and `WATCHDOG` tabs are always available. The active proxy engine tab is selected on the `TPROXY` tab through the `Active proxy engine` block.
+The `TPROXY`, `GEO updates`, `WATCHDOG`, and `Connection journal` tabs are always available. The active proxy engine tab is selected on the `TPROXY` tab through the `Active proxy engine` block.
 
 Available tabs:
 
@@ -160,6 +190,7 @@ Available tabs:
 - `SING-BOX` when sing-box is active
 - `GEO updates`
 - `WATCHDOG`
+- `Connection journal`
 
 The default active engine is Xray. The Watchdog service is not started by default until the user enables it explicitly.
 
@@ -197,6 +228,8 @@ Main list files:
 
 The embedded editor can modify these files directly from LuCI. Source lists also support quick IP insertion from active DHCP leases.
 
+When the IPv6 prefix changes or a new LAN interface appears, the rules are re-applied automatically (`/etc/hotplug.d/iface/95-tproxy-manager`). This never turns on interception that is off.
+
 The `Active proxy engine` block shows the state of all three daemons: installed/not installed, running/stopped, and autostart enabled/disabled. If an engine (Mihomo or sing-box) is not installed yet, an `Install` button appears next to its name; it downloads the latest GitHub release and installs the binary without leaving the tab. The release is downloaded and extracted in a temporary `/tmp` directory - only the binary itself is copied to the router's disk, the rest of the archive (GEO databases, licenses, etc.) is discarded. Activating an engine saves the current engine profile, applies the selected profile to TPROXY and Watchdog, stops the two inactive proxy daemons, starts the selected daemon if its binary exists, and restarts `tproxy-manager` / `tproxy-manager-watchdog`.
 
 ## Backup / Restore
@@ -209,9 +242,12 @@ The `Export backup` button downloads a single `.tar.gz` archive containing:
 
 - the full package UCI config (`/etc/config/tproxy-manager`);
 - all 7 TPROXY list files (ports, bypass v4/v6, src only/bypass v4/v6);
-- the active engines' configs: `/etc/xray/*.json`, `/etc/mihomo/*.yaml`, `/etc/sing-box/*.json`;
-- the Watchdog subscription database, `watchdog.links`, and the sharing profile;
+- the configs of all three engines: `/etc/xray/*.json`, `/etc/mihomo/*.yaml`, `/etc/sing-box/*.json`;
+- the role fragments from `/etc/mihomo/tproxy-manager.d` and `/etc/sing-box/tproxy-manager.d`, including your own proxies and rules;
+- the Watchdog subscription database, `watchdog.links`, the sharing profile, and the Watchdog templates;
 - GEO source definitions and the GEO update cron line.
+
+Archives made by 26.8.13 and older contain no fragments or templates: make a new backup after upgrading. A restore never deletes files that are missing from the archive.
 
 The archive is built in `/tmp` and removed from the router right after it is streamed to the browser.
 
@@ -256,7 +292,29 @@ The `XRAY` tab provides basic Xray maintenance:
 - JSONC validation before saving.
 - Full configuration validation through `xray -test -format json -confdir /etc/xray`.
 - Xray version view with the current binary version, latest stable GitHub release, router architecture asset, one-click update, and rollback.
+- The release list is downloaded only by the `Refresh versions` button and kept in `/tmp` until a reboot; opening the tab never contacts GitHub. The Mihomo and sing-box tabs work the same way.
 - The release is downloaded and extracted in `/tmp`; only the `xray` binary is copied to disk, the rest of the archive is discarded.
+
+Xray 26.12.22 rejects the former outbound form (`settings.vnext` of VLESS and VMess, `settings.servers` of Trojan and Shadowsocks). The package handles it:
+
+- applied links are written in the form the installed Xray accepts, the template needs no change. The same goes for the `block` outbound: 26.12.22 gets `freedom` with a `firewall` rule instead of the deprecated `blackhole`;
+- an update or rollback from this tab converts the file the Watchdog writes the link to (`04_outbounds.json`, on older installs possibly `03_outbounds.json`), and the former one is kept next to it with a `.previous` extension;
+- if the new version rejects your other files in `/etc/xray`, it is not installed and the reason is shown. Replace `vnext` in them with the flat form, see [docs/config-examples/xray](docs/config-examples/xray/03-outbounds-user.json).
+
+Before an update or a rollback the new version checks the whole config directory. If the former version accepts it and the new one does not, nothing changes and the page shows the reason. After the swap the config is checked again, Xray is restarted, and the package waits up to 60 seconds for the new process to accept connections. On any error the former binary and file come back, Xray is started on them again, and the page shows the reason. While Xray is stopped, a config that was already broken does not block the change, but the message warns about it. If Xray is running and the config on disk is already broken, the version is not changed: Xray would not come up after the restart.
+
+If Xray was updated with `opkg` or `apk`, run `/usr/bin/tproxy-manager-xray-version.lua convert` or apply a link again. Details: [docs/en/vless2json.md](docs/en/vless2json.md#vless-form-and-the-xray-version).
+
+### Changing the engine version
+
+Xray, Mihomo and sing-box follow the same rules:
+
+- an engine that was running has to start and accept connections after the swap. Otherwise the former version comes back and the engine is started on it;
+- a running engine is left alone if its present version could no longer start with the configuration on disk, for example after edits made for the new version: there would be nothing to go back to. Fix the configuration or stop the engine, then the version can be changed;
+- if the engine was not running and does not start after the swap either, the new version stays and the message says so. An inactive engine is not started;
+- the Watchdog is held off during the swap, so that it does not test links without an engine. If it is busy checking or switching for more than a minute, the version is not changed;
+- a second version change does not begin until the first one has ended;
+- the page waits up to 45 seconds for the result. A longer change goes on in the background, and its result is written to the system log with the `tproxy-manager` tag.
 
 ## MIHOMO
 
@@ -264,8 +322,9 @@ The `XRAY` tab provides basic Xray maintenance:
 
 The `MIHOMO` tab edits the active profile. A fresh install uses YAML fragments
 under `/etc/mihomo/tproxy-manager.d`; on upgrade an existing monolithic profile
-is preserved and the editor keeps using it under `/etc/mihomo` until an explicit
-migration.
+is preserved and the editor keeps using it under `/etc/mihomo` until the first
+link is applied. The package then moves to the directory, see
+[docs/en/config-layout.md](docs/en/config-layout.md).
 
 It provides:
 
@@ -276,14 +335,17 @@ It provides:
 - Mihomo version manager through GitHub Releases `MetaCubeX/mihomo`; the release is downloaded and extracted in `/tmp`, only the binary is copied to disk.
 - Managed config generation from the shared Watchdog link list.
 
+The TPROXY port is defined in `listeners` with the `::` address, not with the `tproxy-port` key. That key follows `bind-address`, which is `127.0.0.1`, so intercepted IPv6 reached the router's own services instead of Mihomo. On a package upgrade, a `02-inbounds.yaml` you have not changed (ports aside) and the package's own `tproxy-manager.yaml` are converted, and the previous file is kept with a `.pre-ipv6` extension. Restart Mihomo afterwards. In an edited `02-inbounds.yaml` replace the key by hand, see [docs/config-examples/mihomo](docs/config-examples/mihomo/02-inbounds.yaml).
+
 ## SING-BOX
 
 ![SING-BOX](docs/screenshots/placeholder-singbox.png)
 
 The `SING-BOX` tab edits the active profile. A fresh install uses JSON fragments
 under `/etc/sing-box/tproxy-manager.d`; on upgrade an existing monolithic profile
-is preserved and the editor keeps using it under `/etc/sing-box` until an
-explicit migration.
+is preserved and the editor keeps using it under `/etc/sing-box` until the first
+link is applied. The package then moves to the directory, see
+[docs/en/config-layout.md](docs/en/config-layout.md).
 
 It provides:
 
@@ -294,6 +356,8 @@ It provides:
 - JSONC editor validation and server-side validation of a shadow directory through `sing-box check -C` before saving.
 - sing-box version manager through GitHub Releases `SagerNet/sing-box`; the release is downloaded and extracted in `/tmp`, only the binary is copied to disk.
 - Managed outbounds fragment `/etc/sing-box/tproxy-manager.d/04-outbounds-managed.json`.
+
+The shipped configuration targets sing-box 1.11 and newer. sing-box 1.13 removed the inbound `sniff` and `sniff_override_destination` fields in favour of the `{ "action": "sniff" }` rule. On a package upgrade, a `02-inbounds.json` you have not changed (ports aside) is converted and the previous file is kept as `02-inbounds.json.pre-1.13`. An edited file is left as is and a warning goes to the system log: replace the fields by hand.
 
 ## GEO Updates
 
@@ -311,6 +375,8 @@ Each source contains:
 - `url`
 - `dest`
 
+A new file replaces the old one only after a complete download. If the source publishes `<url>.sha256sum`, the digest must match; otherwise only the size is checked. On failure the old database stays and the reason goes to the system log. An updater script generated by 26.8.13 or older gets these checks once the source list is saved again.
+
 Invalid JSON/JSONC is rejected server-side and never overwrites the existing source list with an empty config.
 
 After the first update, make sure the proxy daemon uses `/usr/share/tproxy-manager/` as its GEO directory.
@@ -325,7 +391,16 @@ Watchdog is a separate LuCI tab and a separate OpenWrt service:
 - `/usr/bin/tproxy-manager-watchdog.sh`
 - `/usr/bin/tproxy-manager-subscriptions.lua`
 
-It checks the active proxy through `CHECK_URL`. If the check fails repeatedly, Watchdog selects another proxy link, probes it with a test instance, generates an outbound config, and restarts the configured managed service.
+It checks the active proxy through `CHECK_URL`. If the check fails repeatedly, Watchdog selects another proxy link, probes it with a test instance, generates an outbound config, and applies it: inside the running engine when it can, by restarting the configured managed service otherwise, see [Changing the server without restarting the engine](#changing-the-server-without-restarting-the-engine). This can be turned off with `Only update subscriptions, do not switch`, see [Updating subscriptions without switching](#updating-subscriptions-without-switching).
+
+How it decides:
+
+- a `200` or `204` answer counts as success;
+- `CHECK_URL` accepts several addresses separated by spaces, for example `https://ifconfig.me/ip https://www.gstatic.com/generate_204`, see [Several check addresses](#several-check-addresses). The active proxy is considered working if at least one of them answers;
+- if the router itself has no internet access, rotation is not started and the result is "the router has no internet access" (`WAN_DOWN`);
+- if no link in the list works, the next attempt is postponed: the pause grows from one check interval to 10 minutes and is cleared as soon as the active proxy answers;
+- after a restart the engine must reopen its local proxy port within 30 seconds, otherwise the previous config is restored;
+- if a link was applied but the live proxy did not answer the check, the result is "link applied, but the proxy does not answer" (`APPLIED_UNVERIFIED` instead of `APPLIED`).
 
 The status line shows:
 
@@ -334,7 +409,10 @@ The status line shows:
 - last HTTP code;
 - last check status;
 - last check timestamp;
-- active subscription/source when the current config matches a known link.
+- active subscription/source when the current config matches a known link;
+- time and result of the last full link check.
+
+While a full link check runs, the header shows how many links are checked, being checked now and queued, with the interim number of working and failed links. The counters refresh every 3 seconds without reloading the page, also for a background check if the tab is opened during it. An interrupted check is marked as such. The progress is kept in `/tmp/tproxy-manager-watchdog-scan.progress`, never on flash.
 
 ### Subscriptions
 
@@ -345,11 +423,11 @@ Watchdog can update the proxy list from subscriptions while preserving local lin
 Supported subscription behavior:
 
 - Happ subscriptions can use a regular `https://` URL or an encrypted `happ://crypt*` URL.
-- Raw text responses are scanned for `vless://`, `hysteria2://`, and `hy2://` links.
+- Raw text responses are scanned for links of the [supported protocols](#supported-protocols).
 - Base64 responses are decoded and scanned.
-- Xray-like JSON responses are parsed and VLESS/Hysteria outbounds are converted to normal shareable links.
+- Xray-like JSON responses are parsed and VLESS, Hysteria, VMess, Trojan, and Shadowsocks outbounds are converted to normal shareable links.
 
-Each subscription has its own refresh timer. When a subscription changes, Watchdog updates the subscription database and synchronizes the final `watchdog.links` file. Local links are not removed.
+Each subscription has its own refresh timer, set in hours; fractions such as `1.5` work. When a subscription changes, Watchdog updates the subscription database and synchronizes the final `watchdog.links` file. Local links are not removed.
 
 Source labels in the link table:
 
@@ -357,6 +435,44 @@ Source labels in the link table:
 - `happ N`: link from Happ subscription `N`.
 
 Subscription links are not edited directly. They can be checked, applied, excluded from rotation, moved, or restored.
+
+`Force rotation` and `Check now` try servers one by one. If there is no result within 20 seconds, the page opens anyway and the search goes on in the background: the outcome is shown in the Watchdog log and under `Last result` ("switched to another link", `ROTATED`, or "no working link found", `ROTATE_FAILED`).
+
+The Watchdog log, including subscription updates, is in Russian whatever the LuCI language is. What the engines and curl say is logged as is, in English.
+
+#### Updating subscriptions without switching
+
+`Only update subscriptions, do not switch` in the `Watchdog settings` block (`watchdog_subscriptions_only=1`, default `0`) keeps the subscription list current without touching the active connection:
+
+- subscriptions are updated on their own timers, and the background link check runs on its own;
+- the current connection is not checked or switched automatically;
+- `Check now` performs the check but does not start a rotation when the failure threshold is reached;
+- manual `Apply` and `Force rotation` keep working.
+
+The Watchdog service must be running and each subscription needs a refresh timer. The background link check is enabled separately. Saving in LuCI applies the option at once; after a console `uci commit`, the running service picks it up on its next tick.
+
+#### Changing the server without restarting the engine
+
+When the engine is already running, Watchdog changes the server through its API. New connections are accepted all along and direct connections are not dropped.
+
+| Engine | Change without a restart | Open connections through the proxy |
+|---|---|---|
+| Mihomo | yes, with the role directory layout | kept |
+| sing-box | yes, with the role directory layout | kept |
+| Xray 26.5.3 – 26.12.21 | yes, for a manual apply and a forced rotation | kept |
+| Xray 26.12.22 and newer | yes | closed by Xray itself |
+| Xray older than 26.5.3 | no, restart | closed |
+
+- When the server is changed because it failed, the connections through it are closed: they would hang until their own timeouts otherwise. Xray older than 26.12.22 cannot do that and is restarted in this case.
+- On any API error, or when the proxy does not answer after the change, the link is applied the former way, with a restart.
+- A restart also happens when other files in the engine's config directory changed after it started, otherwise those edits would not take effect.
+- The first link applied after a package upgrade needs a restart: the engine has to start with the API enabled.
+- The chosen server is written to the managed file and stays in use after the engine or the router restarts.
+- sing-box cannot add servers while running, so its managed file holds every link from `watchdog.links` and a `proxy` selector. A link added to the list later needs a restart the first time it is applied. 500 links take about 4 MB of memory.
+
+The API is not reachable from the LAN: Xray listens on the abstract unix socket `@tproxy-manager-xray`, Mihomo on a socket in a root-only directory, sing-box on `127.0.0.1:9091` with a random secret (the address comes from `singbox_profile_controller`, only `127.x.x.x` is accepted). The Xray socket is open to any process on the router itself. If your own files already configure `api` (Xray), `clash_api` (sing-box) or `external-controller-unix` (Mihomo), the package leaves them alone and applies links with a restart.
+
+To turn it off: `uci set tproxy-manager.main.watchdog_hot_switch=0; uci commit tproxy-manager`.
 
 ### Shared Router Subscription
 
@@ -464,11 +580,72 @@ Selection modes:
 
 For `fastest`, enable background link checks or run `Check all links` periodically so Watchdog has fresh request-time data.
 
+### Link List
+
+The list scrolls in its own pane and the table header stays in place. The scroll position is kept after a button in the list is pressed.
+
+The subscription list shows how many links of each subscription are `OK` and how many are `Error` after the last check. Links with a partial answer, unchecked links, links the engine does not support and excluded links are shown separately, only when there are any.
+
+### Several Check Addresses
+
+A check site can break by itself, and then every proxy looks dead. The `Check URL` field therefore accepts several addresses separated by spaces. They are requested at the same time.
+
+| Answered | Link status | Choice during rotation |
+|---|---|---|
+| all addresses | `OK` | as usual, by the selection mode |
+| some addresses | `OK 1/2`, the tooltip names the silent ones | after links that answered on every address |
+| none | `Error` | not applied |
+
+- A link is always checked again before it is applied. A link that had no answers last time is tried last and is applied only if it answers now. `Exclude dead links` removes it from rotation for the configured period.
+- If three checked links answer on some addresses only, the search stops and the first of them is applied: the check site itself is probably down. If none of them can be applied, the search goes on with the remaining links. With a preferred country the three links are counted apart for it and for the rest: a site may be out of reach from one country only.
+- A partial answer of the active proxy is not a failure and does not start a rotation. The silent addresses are written to the log.
+- An address that stays silent for three checks in a row while others answer gets at most 5 seconds instead of `Max request time`. The first answer restores the full time.
+- The link's response time is the average over the addresses that answered.
+
+With a single address everything works as before.
+
+### Exit Country
+
+While checking a link, Watchdog learns the country it goes out from: `https://www.cloudflare.com/cdn-cgi/trace` is requested through the same temporary proxy together with the `Check URL`. If that address is already among the check URLs, there is no second request. If the country cannot be learned, the link status does not change and the last known country stays. The answer gets 5 seconds, or 2 seconds after three misses in a row.
+
+- The country is shown in the `Country` column as a flag and a code. Where the browser draws no flags, such as Chrome and Edge on Windows, only the code is left. The `Order` list above the table sorts it by country, working links first. This is only a view: the order in the file stays, and the move arrows are disabled while it is on.
+- `Find out the exit country` is on by default. Turning it off removes the extra request.
+- `Prefer the same country when switching` is off by default. When on, a rotation tries links in this order:
+  1. answered on every address, same country;
+  2. answered on every address, another or unknown country;
+  3. answered on some addresses, same country;
+  4. answered on some addresses, another or unknown country;
+  5. no answers last time.
+
+  Inside a group the selection mode applies.
+- The country is set by the link applied by hand and is shown next to the option. Automatic switching does not change it: if a rotation had to leave the country, the next one looks for it again. If no country is set, the one of the current link is used. The return happens at the next rotation; a working connection is not switched for it.
+- Countries are kept in `/etc/tproxy-manager/watchdog.countries` and survive a reboot. Another address that answers with `loc=XX` can be set through UCI: `watchdog_country_url`.
+
 ### Templates
 
 ![Watchdog outbounds template](docs/screenshots/placeholder-watchdog-outbounds-template.png)
 
-The editor exposes six user-owned outbound templates, VLESS and Hysteria 2 for each engine:
+#### Supported protocols
+
+| Protocol | Xray | Mihomo | sing-box |
+| --- | --- | --- | --- |
+| VLESS, Hysteria 2 | yes | yes | yes |
+| VLESS encryption (`encryption=mlkem768x25519plus…`) | since 25.8.29 | yes | no |
+| VMess | TCP, WS, HTTPUpgrade, gRPC, XHTTP | TCP, WS, HTTPUpgrade, gRPC, H2 | TCP, WS, HTTPUpgrade, gRPC, H2 |
+| Trojan | TCP, WS, HTTPUpgrade, gRPC, XHTTP | TCP, WS, HTTPUpgrade, gRPC | TCP, WS, HTTPUpgrade, gRPC, H2 |
+| Shadowsocks (AEAD and 2022) | yes, no plugins | yes, `obfs-local` and `v2ray-plugin` | yes, `obfs-local` and `v2ray-plugin` |
+| TUIC v5 | no | yes | yes |
+| AnyTLS | no | yes | yes |
+
+A link the active engine cannot run is marked unsupported with the reason and does not disturb the check of the others. It can be checked again after switching the engine. The name of a `vmess://` link comes from its `ps` field.
+
+- Xray 26 calls VMess, Trojan, and Shadowsocks deprecated and logs a warning, but they work.
+- Xray 26 cannot skip certificate verification (`allowInsecure`). A link to a server with a self-signed certificate works there only with `pcs=`, the SHA-256 of the certificate. Mihomo and sing-box accept `allowInsecure=1`.
+- ShadowsocksR, Hysteria 1, TUIC v4, Shadowsocks stream ciphers (`rc4-md5`, `aes-*-cfb`), and the mKCP and QUIC transports are not supported.
+
+#### Outbound templates
+
+VMess, Trojan, Shadowsocks, TUIC, and AnyTLS outbounds are built from the link as a whole and have no user templates. The editor exposes six user-owned outbound templates, VLESS and Hysteria 2 for each engine:
 
 - `/etc/tproxy-manager/watchdog-outbound.template.jsonc`
 - `/etc/tproxy-manager/watchdog-hysteria-outbound.template.jsonc`
@@ -489,6 +666,44 @@ The default converter is:
 
 Template placeholders are documented in [docs/en/vless2json.md](docs/en/vless2json.md).
 
+## Connection Journal
+
+A debugging tab: it shows what the router and the proxy engine did with every connection of a chosen client or to a chosen address.
+
+Filter:
+
+- source: an IP, a CIDR subnet or a MAC. The arrow to the right of the field opens the list of active DHCP leases: the chosen client's IPv4 is put into the field. To see the client's IPv6 too, enter its MAC;
+- destination: an IP, a CIDR subnet or a domain. The domain is resolved through the router's DNS when the journal starts, so addresses the client got from another DNS may be missed;
+- destination port, optional.
+
+At least a source or a destination is required. `New connections` records the first packet of each connection, `Every packet` records all of them.
+
+Each row shows two decisions: the router's (`nftables` rules) and the engine's (Xray, Mihomo or sing-box routing). The journal scrolls in its own pane with new rows on top; when it is scrolled down, the visible rows stay in place. The buttons above it filter the rows by group:
+
+| Group | Contents |
+| --- | --- |
+| `Through proxy` | handed to the engine, which used a proxy outbound |
+| `Direct: router` | not intercepted by the TPROXY rules; the reason is shown: an exclusion list, a port, an interface and so on |
+| `Direct: proxy engine` | handed to the engine, which chose a direct outbound |
+| `Blocked: router` | rejected by the firewall (the rule is shown), or nothing listens on the TPROXY port |
+| `Blocked: proxy engine` | the engine chose a blocking outbound |
+| `No engine decision` | handed to the engine, but its log has no record |
+
+Below the journal is `Traffic by resource`: how many connections went to each resource, and how many of them went through the proxy, went directly, were blocked or have no engine decision. The router's and the engine's decisions are added up here. `By domain` joins the hosts of one domain (`rr3.googlevideo.com` and `rr5.googlevideo.com`), `By host` lists them separately. Choosing a resource leaves only its connections in the journal.
+
+It counts connections, not HTTP requests or volume: one connection can carry many requests. Domains are known only from the engine log, so traffic the router sent directly or blocked is listed by IP address.
+
+`Detailed proxy engine log` is needed to see the engine's decisions. The engine restarts with a detailed log when the journal starts and once more when it stops; open connections drop. The user's configuration files are not changed. Without this option the engine log is used as configured: at the `error` level it contains no decisions.
+
+Limits:
+
+- the journal stops by itself after the chosen time (15 minutes by default, 240 at most) and does not survive a reboot;
+- records are kept in RAM, the latest 1000–2000 per level, and the table shows up to 500 rows. The traffic summary covers every stored record; their period is shown above it. They stay readable after the stop until the next start or reboot. `Clear journal` erases the records and the traffic summary; a running journal goes on with the same filter;
+- the router marks at most 40 packets per second (bursts up to 80); the rest are not recorded;
+- the router's own traffic is not shown, only traffic passing through it.
+
+While the journal is off, its `nft` table, its processes and its changes to the engine start-up do not exist.
+
 ## Useful Paths
 
 | Component | Path |
@@ -503,12 +718,17 @@ Template placeholders are documented in [docs/en/vless2json.md](docs/en/vless2js
 | Mihomo version helper | `/usr/bin/tproxy-manager-mihomo-version.lua` |
 | sing-box version helper | `/usr/bin/tproxy-manager-singbox-version.lua` |
 | Watchdog libs | `/usr/libexec/tproxy-manager/watchdog/*` |
+| Connection journal | `/usr/libexec/tproxy-manager/journal`, `/etc/init.d/tproxy-manager-journal` |
+| Journal records (RAM) | `/var/run/tproxy-manager-journal` |
 | Link converter | `/usr/bin/vless2json.sh` |
 | Mihomo converter | `/usr/bin/proxy2mihomo.lua` |
 | sing-box converter | `/usr/bin/proxy2singbox.lua` |
 | GEO updater | `/usr/bin/tproxy-manager-geo-update.sh` |
+| Verified GEO download | `/usr/libexec/tproxy-manager/geo-fetch` |
+| Rule refresh on address changes | `/etc/hotplug.d/iface/95-tproxy-manager` |
 | Main config | `/etc/config/tproxy-manager` |
 | Watchdog links | `/etc/tproxy-manager/watchdog.links` |
+| Link exit countries | `/etc/tproxy-manager/watchdog.countries` |
 | Watchdog subscriptions DB | `/etc/tproxy-manager/watchdog-subscriptions.json` |
 | Watchdog shared subscription profile | `/etc/tproxy-manager/watchdog-share.json` |
 | GEO data directory | `/usr/share/tproxy-manager` |
@@ -535,10 +755,24 @@ Build only `.apk`:
 ./scripts/build-apk.sh pkg/tproxy-manager dist/25.12 2026.01.01-r1 ./.apk-tools/apk.static
 ```
 
+Get `ipkg-build`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/openwrt/openwrt/49e8f532989c342fff44c1c558f8182585673833/scripts/ipkg-build -o ipkg-build
+echo "60714afe9b93fd0d3ecfd2fcef7839928b1a99e826ae30e2e3c0e24f1efde474  ipkg-build" | sha256sum -c -
+chmod +x ipkg-build
+```
+
+Get `apk.static` (uses Docker and an `alpine:3.24.1` image pinned by digest):
+
+```sh
+./scripts/fetch-apk-static.sh ./.apk-tools/apk.static
+```
+
 The build also compiles the bundled Russian LuCI translation catalog into:
 
 ```txt
-/usr/lib/lua/luci/i18n/tproxy-manager.ru.lmo
+/usr/share/tproxy-manager/i18n/ru/tproxy-manager.tpm.lmo
 ```
 
 ## Tests
@@ -551,7 +785,17 @@ bash scripts/smoke-local.sh
 
 It covers Lua and shell syntax, shellcheck, the absence of hardcoded Russian strings in `usr/lib/lua/luci/**`, translation-catalog compilation, payload hygiene, JSON/JSONC template validity, and diff whitespace.
 
-The functional suites need `nixio` and the LuCI Lua tree, so they run on a router. The runner stages the working tree into a separate directory on the device and executes the suites against it, so the installed package is never overwritten:
+The functional suites need `nixio` and the LuCI Lua tree. They can run in an OpenWrt container (requires Linux x86_64, Docker and the `nft_tproxy` kernel module):
+
+```sh
+scripts/fetch-test-engines.sh .test-engines
+ENGINES_DIR=.test-engines scripts/test-in-container.sh openwrt/rootfs:x86_64-24.10.8
+ENGINES_DIR=.test-engines scripts/test-in-container.sh openwrt/rootfs:x86_64-25.12.7
+```
+
+The first script downloads pinned Xray, Mihomo and sing-box versions. GitHub Actions does the same for every pull request and for `main` (`.github/workflows/tests.yml`).
+
+On a real router, the runner stages the working tree into a separate directory and executes the suites against it, so the installed package is never overwritten:
 
 ```sh
 scripts/test-on-device.sh root@192.168.1.1 -p 22
@@ -561,12 +805,40 @@ Suites in `tests/`:
 
 | Suite | What it covers |
 | --- | --- |
-| `rollback-faults.lua` | the rollback subsystem: read faults, `MANIFEST`/`KEEP`/`STAGE` write faults, `chmod` faults, byte and mode restoration, sweeping abandoned copies, a process killed between two writes, owner identity, UCI staging |
-| `tproxy-state.sh` | the TPROXY delta model: fwmark normalisation, route-table aliases, desired vs recorded rule sets, a table shared by TCP and UDP, the state-file value filter |
-| `hardening-faults.sh` | bounded gzip decompression, list validators, raw-capture TTL, refusing to write into a directory, fail-closed sharing, private temp directories, the lifecycle lock |
-| `backup-cycle.lua` | the end-to-end export -> extract -> diff -> apply cycle, directory-name entropy, absence of leaks |
+| `backup-cycle.lua` | the end-to-end export -> extract -> diff -> apply cycle, backup contents and allowed paths, directory-name entropy, absence of leaks |
+| `config-assembly.sh` | assembling fragment profiles and checking them with the real engines |
+| `config-bootstrap.sh` | seeding the initial fragments, keeping an existing profile |
+| `config-examples.sh` | the examples in `docs/config-examples`: roles, ports, engine checks |
+| `connection-journal.lua` | the connection journal: filter validation, the `nft` rules, parsing of the trace and of the three engine logs, grouping |
+| `engine-autostart.lua` | engine autostart: exactly one engine armed |
+| `engine-cache-store.lua` | the store of downloaded engine versions |
+| `engine-change.sh` | changing the Mihomo and sing-box version: the start check, the former version coming back, holding the Watchdog off, refusing a second change |
+| `engine-probe-routing.sh` | how links are probed for each engine |
+| `hardening-faults.sh` | bounded gzip decompression, list validators, raw-capture TTL, fail-closed sharing, private temp directories, the lifecycle lock |
+| `carry-listeners.lua` | ports and access carried over from a single-file profile: YAML spellings, refusing unclear ones, removed sing-box fields |
+| `managed-apply-atomic.sh` | validating the managed fragment before replacing it; the move from a single file: a copy of the profile, ports and access carried over |
+| `mihomo-proxy-names.sh` | unique names and value quoting for Mihomo |
+| `outbound-templates.sh` | user outbound templates |
+| `rollback-faults.lua` | the rollback subsystem: read, write and `chmod` faults, byte and mode restoration, abandoned copies, UCI staging |
+| `stabilization.sh` | the sing-box migration, Watchdog state and rotation pause, engine restart verification, GEO downloads, the `refresh` command |
+| `subscription-fetch.sh` | subscription downloads, including compressed and corrupt ones |
+| `tproxy-state.sh` | the TPROXY delta model: fwmark normalisation, route-table aliases, desired vs recorded rule sets |
+| `watchdog-subscriptions-only.sh` | the subscriptions-only mode: the active connection is neither probed nor switched |
+| `proxy-protocols.sh` | VMess, Trojan, Shadowsocks, TUIC and AnyTLS links: parsing, generation and the full check through real engines and servers |
+| `vless-transports.sh` | VLESS links over WebSocket, HTTPUpgrade, gRPC, XHTTP, TLS and with encryption: generation, traffic and the link written to `03_outbounds.json` |
+| `xray-outbound-shape.sh` | the VLESS outbound form for Xray 25.1.30, 26.11.9 and 26.12.22, config conversion on update and rollback, the binary and the file coming back after an error or a failed Xray start |
+| `config-loading.sh` | reading Watchdog and TPROXY settings in one request: values match `uci get`, including quotes, lists and line breaks |
+| `hot-switch.sh` | changing the server without a restart, with the real engines, also between protocols and with the old `03_outbounds.json`: what happens to open connections, the fallback to a restart, the API not being reachable from the LAN |
+| `translations.lua` | the package finds its texts in a catalog of its own, the journal gets its first data with the page |
+| `watchdog-check-urls.sh` | several check addresses: link status, rotation order, behaviour when a check site is down, exit country and its priority |
+| `scan-progress.sh` | progress of a full check: the checker's counters and what LuCI shows, an interrupted check included |
+| `watchdog-link-counts.lua` | link counts of a subscription by state |
+| `watchdog-long-commands.lua` | a long Watchdog command does not hold the page and finishes in the background |
 
-The suites are safe to run against a live router: each works inside its own temp directory, leaves the package configuration alone, and invokes no `ip`, `nft` or service command. The one exception is `backup-cycle.lua`, which applies a backup of the router's own current configuration (writing back identical bytes) and skips the apply step if the diff turns out to be non-empty.
+The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:
+
+- `hardening-faults.sh` calls the real `tproxy-manager.sh start`, which applies the TPROXY rules. If interception was off on the router, run `/etc/init.d/tproxy-manager stop` afterwards;
+- `backup-cycle.lua` applies a backup of the router's own current configuration, writing back identical bytes, and skips that step if the diff is non-empty.
 
 ## Post-Install Recommendations
 
@@ -599,7 +871,7 @@ The package includes:
 /usr/bin/setup-bbr.sh
 ```
 
-`postinst` runs them once and does not fail package installation if they cannot apply every setting. After kernel upgrades, firmware changes, or manual sysctl edits, you can run them again:
+`postinst` runs them on the first install only and does not fail the installation if they cannot apply every setting. If you delete the files they created, a package upgrade does not bring them back. After kernel upgrades, firmware changes, or manual sysctl edits, you can run them again:
 
 ```sh
 /usr/bin/optimize-sysctl.sh
@@ -636,6 +908,8 @@ Main service:
 /etc/init.d/tproxy-manager diag
 logread | grep -i tproxy
 ```
+
+To see where a client's traffic goes, use the [`Connection journal`](#connection-journal) tab.
 
 Watchdog:
 

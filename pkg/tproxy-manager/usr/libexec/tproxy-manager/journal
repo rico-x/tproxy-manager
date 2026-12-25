@@ -1,0 +1,256 @@
+#!/bin/sh
+# Журнал подключений: включение, выключение и процессы, которые его ведут.
+#
+# Пока журнал выключен, от него не остаётся ничего: ни nft-таблицы, ни процессов,
+# ни изменений в конфиге ядра, ни автозапуска.
+#
+# Usage: journal start|stop|clear|status|cleanup
+#   start читает фильтр из TPJ_SRC, TPJ_DST, TPJ_PORT, TPJ_MODE (new|all),
+#   TPJ_MINUTES и TPJ_ENGINE (1 — включить подробный лог ядра, ядро
+#   перезапускается). При ошибке печатает ERROR=<код>.
+#
+# Пути в командах удаления записаны целиком, без переменных в последнем
+# компоненте: пустая переменная не должна превращать удаление во что-то большее.
+
+set -u
+
+RUN="/var/run/tproxy-manager-journal"
+SELF="/usr/libexec/tproxy-manager/journal"
+WORKER="/usr/libexec/tproxy-manager/journal-worker"
+INIT="/etc/init.d/tproxy-manager-journal"
+TABLE="tproxy_mgr_journal"
+# Не внутри каталога журнала: этот путь записан в конфиг Xray, и если питание
+# пропадёт при включённом журнале, Xray должен суметь открыть файл и без него.
+XRAY_LOG="/var/run/tproxy-manager-journal-xray.log"
+
+umask 077
+
+log() { logger -t tproxy-manager-journal -- "$*"; }
+conf() { v="$(uci -q get "tproxy-manager.main.$1")" || v=""; printf '%s' "${v:-$2}"; }
+sess() { sed -n "s/^$1=//p" "$RUN/session" 2>/dev/null | head -n1; }
+fail() { echo "ERROR=$1"; log "start failed: $1"; }
+
+lock() {
+  exec 9>/var/run/tproxy-manager-journal.lock
+  flock 9
+}
+
+active() { [ "$(sess ACTIVE)" = 1 ]; }
+
+engine_vars() {
+  . /usr/share/tproxy-manager/engines.conf
+  ENGINE="$(conf proxy_engine xray)"
+  ENGINE_FILES=""
+  case "$ENGINE" in
+    mihomo)
+      SERVICE="$(conf mihomo_profile_service_path "$ENGINE_mihomo_service_path")"
+      ENGINE_DIR="$(conf mihomo_profile_config_dir "$ENGINE_mihomo_config_dir")"
+      ENGINE_FILES="$(conf mihomo_profile_managed_provider_file "$ENGINE_mihomo_managed_provider_file")" ;;
+    singbox|sing-box)
+      ENGINE=singbox
+      SERVICE="$(conf singbox_profile_service_path "$ENGINE_singbox_service_path")"
+      ENGINE_DIR="$(conf singbox_profile_config_dir "$ENGINE_singbox_config_dir")" ;;
+    *)
+      ENGINE=xray
+      SERVICE="$(conf xray_profile_service_path "$ENGINE_xray_service_path")"
+      ENGINE_DIR="$(uci -q get xray.config.confdir)" || ENGINE_DIR=""
+      [ -n "$ENGINE_DIR" ] || ENGINE_DIR="$(conf xray_profile_config_dir "$ENGINE_xray_config_dir")" ;;
+  esac
+}
+
+service_running() {
+  [ -x "$1" ] || return 1
+  case "$("$1" status 2>/dev/null)" in
+    *"not running"*|*inactive*|*"no instances"*) return 1 ;;
+    *running*) return 0 ;;
+  esac
+  return 1
+}
+
+# Ядро, не принявшее конфиг, procd перезапускает по кругу, и в отдельный момент
+# оно выглядит работающим. Поэтому нужен один и тот же PID несколько секунд.
+service_settled() {
+  _name="${1##*/}"; _same=0; _last=""; _n=0
+  while [ "$_n" -lt 15 ]; do
+    _pid="$(ubus call service list "{\"name\":\"$_name\"}" 2>/dev/null | sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' | head -n1)"
+    if [ -n "$_pid" ] && [ "$_pid" = "$_last" ]; then _same=$((_same+1)); else _same=0; fi
+    [ "$_same" -ge 3 ] && return 0
+    _last="$_pid"; _n=$((_n+1)); sleep 1
+  done
+  return 1
+}
+
+remove_overrides() {
+  rm -f /etc/xray/zz-tproxy-manager-journal.json
+  _dir="$(uci -q get xray.config.confdir)" || _dir=""
+  [ -z "$_dir" ] || rm -f "$_dir/zz-tproxy-manager-journal.json"
+  rm -f /var/run/tproxy-manager-journal/sing-box.json \
+        /var/run/tproxy-manager-journal/sing-box.log \
+        /var/run/tproxy-manager-journal/mihomo.on \
+        /var/run/tproxy-manager-journal/mihomo.yaml \
+        /var/run/tproxy-manager-journal-xray.log
+}
+
+# engine_on: подробный лог активного ядра. Файлы пользователя не меняются: Xray
+# и sing-box получают ещё один фрагмент конфига, Mihomo — копию собранного файла.
+# Итог — ENGINE_DETAIL, ENGINE_LOG и ENGINE_NOTE.
+engine_on() {
+  ENGINE_DETAIL=0; ENGINE_LOG=""; ENGINE_NOTE=""
+  service_running "$SERVICE" || { ENGINE_NOTE=stopped; return 0; }
+  remove_overrides
+  case "$ENGINE" in
+    xray)
+      { [ "$SERVICE" = /etc/init.d/xray ] && [ -n "$(uci -q get xray.config.confdir)" ] && [ -d "$ENGINE_DIR" ]; } \
+        || { ENGINE_NOTE=unsupported; return 0; }
+      : > "$XRAY_LOG"
+      printf '{ "log": { "access": "%s", "error": "%s", "loglevel": "info", "dnsLog": false } }\n' \
+        "$XRAY_LOG" "$XRAY_LOG" > "$ENGINE_DIR/zz-tproxy-manager-journal.json" \
+        || { remove_overrides; ENGINE_NOTE=failed; return 0; }
+      _assets="$(uci -q get xray.config.datadir)" || _assets=/usr/share/xray
+      if ! XRAY_LOCATION_ASSET="$_assets" xray run -test -format json -confdir "$ENGINE_DIR" >/dev/null 2>&1; then
+        remove_overrides; ENGINE_NOTE=failed; return 0
+      fi
+      ENGINE_LOG="$XRAY_LOG" ;;
+    singbox)
+      [ "$SERVICE" = /etc/init.d/tproxy-manager-sing-box ] || { ENGINE_NOTE=unsupported; return 0; }
+      ENGINE_LOG="$RUN/sing-box.log"; : > "$ENGINE_LOG"
+      printf '{ "log": { "disabled": false, "level": "debug", "output": "%s", "timestamp": true } }\n' \
+        "$ENGINE_LOG" > "$RUN/sing-box.json" ;;
+    mihomo)
+      [ "$SERVICE" = /etc/init.d/tproxy-manager-mihomo ] || { ENGINE_NOTE=unsupported; return 0; }
+      : > "$RUN/mihomo.on" ;;
+  esac
+  "$SERVICE" restart >/dev/null 2>&1 9>&-
+  if service_settled "$SERVICE"; then
+    ENGINE_DETAIL=1
+    return 0
+  fi
+  log "$ENGINE did not come up with the detailed log, reverting"
+  remove_overrides
+  "$SERVICE" restart >/dev/null 2>&1 9>&-
+  ENGINE_LOG=""; ENGINE_NOTE=failed
+}
+
+engine_off() {
+  [ "$(sess ENGINE_DETAIL)" = 1 ] || return 0
+  _svc="$(sess SERVICE)"
+  remove_overrides
+  # Остановленное ядро не запускаем: его могли выключить, пока шёл журнал.
+  if service_running "$_svc"; then "$_svc" restart >/dev/null 2>&1 9>&-; fi
+  return 0
+}
+
+teardown() {
+  nft delete table inet "$TABLE" 2>/dev/null
+  [ "${1:-}" = keep-engine ] || engine_off
+  [ -f "$RUN/session" ] && sed -i 's/^ACTIVE=.*/ACTIVE=0/' "$RUN/session"
+  "$INIT" disable >/dev/null 2>&1
+  # Последним: вызов из таймера останавливает и сам таймер.
+  "$INIT" stop >/dev/null 2>&1 9>&-
+  return 0
+}
+
+start() {
+  lock
+  { mkdir -p "$RUN" && chmod 0700 "$RUN"; } || { fail write; return 1; }
+  engine_vars
+  if ! "$WORKER" prepare > "$RUN/session.new"; then
+    _err="$(sed -n 's/^ERROR=//p' "$RUN/session.new" | head -n1)"
+    fail "${_err:-failed}"; return 1
+  fi
+  nft --check -f "$RUN/observer.nft" >/dev/null 2>&1 || { fail nft; return 1; }
+
+  _reuse=0
+  if active; then
+    if [ "${TPJ_ENGINE:-0}" = 1 ] && [ "$(sess ENGINE_DETAIL)" = 1 ] && [ "$(sess ENGINE)" = "$ENGINE" ] \
+      && service_running "$SERVICE"; then
+      _reuse=1; ENGINE_DETAIL=1; ENGINE_LOG="$(sess ENGINE_LOG)"; ENGINE_NOTE=""
+      teardown keep-engine
+    else
+      teardown
+    fi
+  fi
+  if [ "$_reuse" = 0 ]; then
+    if [ "${TPJ_ENGINE:-0}" = 1 ]; then
+      # Автозапуск ставится ДО правки лога ядра: если питание пропадёт посреди
+      # журнала, при загрузке cleanup уберёт правку раньше старта ядра.
+      "$INIT" enable >/dev/null 2>&1
+      engine_on
+    else
+      ENGINE_DETAIL=0; ENGINE_LOG=""; ENGINE_NOTE=passive
+    fi
+  fi
+  if [ "$ENGINE_DETAIL" = 1 ]; then "$INIT" enable >/dev/null 2>&1; else "$INIT" disable >/dev/null 2>&1; fi
+
+  : > "$RUN/router.tsv"; : > "$RUN/engine.tsv"
+  {
+    echo ACTIVE=1
+    cat "$RUN/session.new"
+    echo "ENGINE=$ENGINE"; echo "SERVICE=$SERVICE"
+    echo "ENGINE_DIR=$ENGINE_DIR"; echo "ENGINE_FILES=$ENGINE_FILES"
+    echo "ENGINE_DETAIL=$ENGINE_DETAIL"; echo "ENGINE_LOG=$ENGINE_LOG"; echo "ENGINE_NOTE=$ENGINE_NOTE"
+    echo "NFT_TABLE=$(conf nft_table tp_mgr)"
+    echo "MARK_TCP=$(conf fwmark_tcp 0x1)"; echo "MARK_UDP=$(conf fwmark_udp 0x2)"
+  } > "$RUN/session"
+
+  "$INIT" start >/dev/null 2>&1 9>&-
+  if ! nft -f "$RUN/observer.nft" >/dev/null 2>&1; then
+    teardown; fail nft; return 1
+  fi
+  log "started: src=$(sess SRC) dst=$(sess DST) port=$(sess PORT) minutes=$(sess MINUTES) engine_detail=$ENGINE_DETAIL"
+  echo OK
+}
+
+stop() {
+  trap '' TERM
+  lock
+  if active; then
+    log "stopped"
+    teardown
+  fi
+  return 0
+}
+
+# Записи стираются на месте: процессы журнала держат файлы открытыми на дозапись
+# и продолжают писать, фильтр и время остановки не меняются.
+clear_events() {
+  lock
+  for _f in router.tsv engine.tsv; do
+    [ ! -f "$RUN/$_f" ] || : > "$RUN/$_f" || return 1
+  done
+  return 0
+}
+
+run_router() {
+  active || return 0
+  rm -f /var/run/tproxy-manager-journal/trace.fifo
+  mkfifo "$RUN/trace.fifo" || return 1
+  "$WORKER" router < "$RUN/trace.fifo" & _w=$!
+  ( while sleep 1; do echo TICK; done ) > "$RUN/trace.fifo" & _t=$!
+  nft monitor trace > "$RUN/trace.fifo" 2>/dev/null & _n=$!
+  trap 'kill $_n $_t $_w 2>/dev/null; exit 0' TERM INT
+  wait $_n
+  kill $_t $_w 2>/dev/null
+  return 1
+}
+
+run_timer() {
+  while active; do
+    _left=$(( $(sess UNTIL) - $(date +%s) ))
+    [ "$_left" -gt 0 ] || { log "time limit reached"; stop; return 0; }
+    [ "$_left" -gt 20 ] && _left=20
+    sleep "$_left"
+  done
+}
+
+case "${1:-}" in
+  start)      start ;;
+  stop)       stop ;;
+  clear)      clear_events ;;
+  status)     if active; then echo running; else echo inactive; fi ;;
+  # Загрузка роутера: журнал её не переживает, ядро ещё не запущено.
+  cleanup)    remove_overrides; "$INIT" disable >/dev/null 2>&1 ;;
+  run-router) run_router ;;
+  run-timer)  run_timer ;;
+  *) echo "usage: $SELF start|stop|clear|status|cleanup" >&2; exit 2 ;;
+esac

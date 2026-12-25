@@ -29,28 +29,70 @@ function M.scheme(raw_link)
   return scheme and scheme:lower() or ""
 end
 
+-- Keep in step with valid_link() and link_protocol() in watchdog/links.sh.
+local PROTOCOLS = {
+  vless = "vless", hysteria2 = "hy2", hy2 = "hy2",
+  vmess = "vmess", trojan = "trojan", ss = "ss", tuic = "tuic", anytls = "anytls",
+}
+local LABELS = {
+  vless = "VLESS", hy2 = "HY2", vmess = "VMess", trojan = "Trojan", ss = "SS", tuic = "TUIC", anytls = "AnyTLS",
+}
+
+M.SCHEMES_TEXT = "vless://, hysteria2://, hy2://, vmess://, trojan://, ss://, tuic://, anytls://"
+
 function M.is_supported(raw_link)
-  local scheme = M.scheme(raw_link)
-  return scheme == "vless" or scheme == "hysteria2" or scheme == "hy2"
+  return PROTOCOLS[M.scheme(raw_link)] ~= nil
 end
 
 function M.protocol(raw_link)
-  local scheme = M.scheme(raw_link)
-  if scheme == "hysteria2" or scheme == "hy2" then return "hy2" end
-  if scheme == "vless" then return "vless" end
-  return ""
+  return PROTOCOLS[M.scheme(raw_link)] or ""
 end
 
 function M.protocol_label(raw_link)
-  local proto = M.protocol(raw_link)
-  if proto == "hy2" then return "HY2" end
-  if proto == "vless" then return "VLESS" end
-  return "-"
+  return LABELS[M.protocol(raw_link)] or "-"
 end
 
+-- Link -> md5, kept for the life of the process: one page asks for every link
+-- several times, and each answer used to cost three processes.
+local hashes = {}
+
 function M.hash(raw_link)
+  raw_link = tostring(raw_link or "")
+  if hashes[raw_link] then return hashes[raw_link] end
   local out = sys.exec("printf %s " .. shellescape(raw_link) .. " | md5sum 2>/dev/null | awk '{print $1}'") or ""
-  return trim(out):match("^[0-9a-fA-F]+$") and trim(out):lower() or ""
+  local hash = trim(out):match("^[0-9a-fA-F]+$") and trim(out):lower() or ""
+  if hash ~= "" then hashes[raw_link] = hash end
+  return hash
+end
+
+-- prime_hashes: hash every link of a list file with one md5sum run. Purely an
+-- optimisation: whatever it does not cover, hash() computes one by one.
+function M.prime_hashes(text)
+  local pending, seen = {}, {}
+  for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    local value = trim(line)
+    if value ~= "" and not value:match("^#") then
+      local link = M.split_link_comment(value)
+      if M.is_supported(link) and not hashes[link] and not seen[link] then
+        seen[link] = true
+        pending[#pending + 1] = link
+      end
+    end
+  end
+  if #pending < 2 then return end
+
+  local fs = require "nixio.fs"
+  local utils = require "luci.model.cbi.tproxy_manager.utils"
+  local dir = utils.private_tmpdir("/tmp/links")
+  if not dir then return end
+  for i, link in ipairs(pending) do
+    if not fs.writefile(dir .. "/" .. i, link) then pending[i] = false end
+  end
+  local out = sys.exec("cd " .. shellescape(dir) .. " && md5sum * 2>/dev/null; rm -rf " .. shellescape(dir)) or ""
+  for hash, index in out:gmatch("(%x+)%s+%*?(%d+)\n") do
+    local link = pending[tonumber(index)]
+    if link and #hash == 32 then hashes[link] = hash:lower() end
+  end
 end
 
 function M.split_link_comment(line)
@@ -67,6 +109,10 @@ function M.display_comment(raw_link, external_comment)
   local fragment = tostring(raw_link or ""):match("#(.*)$") or ""
   local comment = trim(external_comment)
   if comment == "" then comment = trim(urldecode_component(fragment)) end
+  -- A vmess link keeps its name inside the base64 body.
+  if comment == "" and M.scheme(raw_link) == "vmess" then
+    comment = require("tproxy_manager.proxy_uri").remark(raw_link) or ""
+  end
   return comment
 end
 

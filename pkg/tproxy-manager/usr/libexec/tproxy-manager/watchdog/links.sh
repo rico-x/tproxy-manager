@@ -27,6 +27,7 @@ valid_link() {
         vless://*) return 0 ;;
         hysteria2://*) return 0 ;;
         hy2://*) return 0 ;;
+        vmess://*|trojan://*|ss://*|tuic://*|anytls://*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -35,9 +36,13 @@ link_protocol() {
     case "$1" in
         hysteria2://*|hy2://*) printf '%s\n' "hy2" ;;
         vless://*) printf '%s\n' "vless" ;;
+        vmess://*|trojan://*|ss://*|tuic://*|anytls://*) printf '%s\n' "${1%%://*}" ;;
         *) printf '%s\n' "unknown" ;;
     esac
 }
+
+# Protocols whose outbound the converter builds as a whole; not user-editable.
+XRAY_GENERIC_TEMPLATE_FILE="${XRAY_GENERIC_TEMPLATE_FILE:-/usr/share/tproxy-manager/watchdog-generic-outbound.template.jsonc}"
 
 # The Xray templates below are per PROTOCOL because Xray carries Hysteria 2 as a
 # stream transport, so its outbound looks nothing like a VLESS one. Mihomo and
@@ -46,6 +51,7 @@ link_protocol() {
 outbound_template_for_link() {
     case "$(link_protocol "$1")" in
         hy2) printf '%s\n' "$XRAY_HY2_TEMPLATE_FILE" ;;
+        vmess|trojan|ss|tuic|anytls) printf '%s\n' "$XRAY_GENERIC_TEMPLATE_FILE" ;;
         *) printf '%s\n' "$TEMPLATE_FILE" ;;
     esac
 }
@@ -172,7 +178,7 @@ reorder_fastest() {
         sort -n "$fastest_file" | cut -f2-
         cat "$rest_file"
     else
-        log_msg "режим fastest: нет alive-ссылок с временем проверки, fallback на ordered"
+        log_msg "режим fastest: нет рабочих ссылок с измеренным временем, выбор по порядку"
         reorder_ordered "$input_file"
     fi
 
@@ -197,6 +203,87 @@ build_candidate_file() {
         printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$filtered_file"
     done < "$temp_file"
     mv "$filtered_file" "$temp_file"
+}
+
+# Keeps the order chosen by the selection mode inside each group. With a country to
+# stay in, its links go first among equals; an unknown country counts as another.
+split_candidates() { # <ordered> <full> <partial> <dead> [country]
+    : > "$2"; : > "$3"; : > "$4"
+    awk -F '\t' -v dir="$LINK_STATE_DIR" -v full="$2" -v part="$3" -v none="$4" -v home="${5:-}" -v countries="$COUNTRY_FILE" '
+        BEGIN {
+            if (home != "") while ((getline line < countries) > 0) { split(line, c, " "); same[c[1]] = (c[2] == home) }
+        }
+        {
+            file = dir "/" $1 ".state"; dead = 0; partial = 0
+            while ((getline line < file) > 0) {
+                if (line == "LAST_STATUS=dead") dead = 1
+                if (line ~ /^LAST_URLS_FAILED=./) partial = 1
+            }
+            close(file)
+            group = (dead ? 4 : partial ? 2 : 0) + (same[$1] ? 0 : 1)
+            text[group] = text[group] $0 "\n"
+        }
+        END {
+            printf "%s%s", text[0], text[1] > full
+            printf "%s%s", text[2], text[3] > part
+            printf "%s%s", text[4], text[5] > none
+        }
+    ' "$1"
+}
+
+apply_first_working() {
+    while IFS="$(printf '\t')" read -r hash link comment lineno; do
+        [ -n "$hash" ] || continue
+        if apply_link_runtime "$hash" "$link"; then
+            log_msg "выбрана и применена ссылка $hash"
+            return 0
+        fi
+        cleanup_test_instance
+    done < "$1"
+    return 1
+}
+
+# Applies the first link that answers on every address; the others that work go to
+# <deferred>. If the check site itself is down, no link does, so the search stops
+# after a few of them and leaves the links it did not try in <untried>. The country
+# to stay in and the rest are counted apart: a site may be out of reach from one
+# country only.
+ROTATE_PARTIAL_LIMIT=3
+apply_first_full() { # <candidates> <deferred> <untried>
+    : > "$2"; : > "$3"
+    partial_home=0
+    partial_other=0
+    while IFS="$(printf '\t')" read -r hash link comment lineno; do
+        [ -n "$hash" ] || continue
+        candidate_home=0
+        [ -z "$HOME_COUNTRY" ] || [ "$(country_of "$hash")" != "$HOME_COUNTRY" ] || candidate_home=1
+        if [ "$candidate_home" -eq 1 ]; then
+            candidate_partial="$partial_home"
+        else
+            candidate_partial="$partial_other"
+        fi
+        if [ "$candidate_partial" -ge "$ROTATE_PARTIAL_LIMIT" ]; then
+            printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$3"
+            continue
+        fi
+        APPLY_FULL_ONLY=1
+        apply_link_runtime "$hash" "$link"
+        apply_rc=$?
+        APPLY_FULL_ONLY=0
+        if [ "$apply_rc" -eq 0 ]; then
+            log_msg "выбрана и применена ссылка $hash"
+            return 0
+        fi
+        cleanup_test_instance
+        [ "$apply_rc" -eq 4 ] || continue
+        printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$2"
+        if [ "$candidate_home" -eq 1 ]; then
+            partial_home=$((partial_home + 1))
+        else
+            partial_other=$((partial_other + 1))
+        fi
+    done < "$1"
+    return 1
 }
 
 rotate_candidates() {
@@ -227,17 +314,34 @@ rotate_candidates() {
             ;;
     esac
 
-    while IFS="$(printf '\t')" read -r hash link comment lineno; do
-        [ -n "$hash" ] || continue
-        if apply_link_runtime "$hash" "$link"; then
-            rm -f "$temp_file" "$ordered_file"
-            log_msg "выбрана и применена ссылка $hash"
-            return 0
-        fi
-        cleanup_test_instance
-    done < "$ordered_file"
+    rotated=1
+    ensure_home_country
+    if check_urls_many || [ -n "$HOME_COUNTRY" ]; then
+        # Links that answered on some of the check addresses only are tried after
+        # the others, links without a single answer come last.
+        [ -z "$HOME_COUNTRY" ] || log_msg "предпочитается страна выхода $HOME_COUNTRY"
+        split_candidates "$ordered_file" "$ordered_file.full" "$ordered_file.known" "$ordered_file.dead" "$HOME_COUNTRY"
+        while ! apply_first_full "$ordered_file.full" "$ordered_file.partial" "$ordered_file.untried"; do
+            # The links just put off join the partial ones known before.
+            cat "$ordered_file.partial" "$ordered_file.known" > "$ordered_file"
+            : > "$ordered_file.known"
+            split_candidates "$ordered_file" "$ordered_file.full" "$ordered_file.partial" "$ordered_file.late" "$HOME_COUNTRY"
+            cat "$ordered_file.full" "$ordered_file.partial" "$ordered_file.late" > "$ordered_file"
+            apply_first_working "$ordered_file" && break
+            # None of them could be applied: go on with the links not tried yet.
+            if [ ! -s "$ordered_file.untried" ]; then
+                apply_first_working "$ordered_file.dead" || rotated=0
+                break
+            fi
+            mv "$ordered_file.untried" "$ordered_file.full"
+        done
+        rm -f "$ordered_file".*
+    else
+        apply_first_working "$ordered_file" || rotated=0
+    fi
 
     rm -f "$temp_file" "$ordered_file"
+    [ "$rotated" -eq 1 ] && return 0
     log_msg "не удалось найти рабочую ссылку для ротации"
     return 1
 }

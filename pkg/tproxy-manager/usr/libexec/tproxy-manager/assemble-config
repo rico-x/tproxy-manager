@@ -42,13 +42,14 @@ esac
 CONFIG_DIR="${TPM_CONFIG_DIR_OVERRIDE:-$(uci_get "${ENGINE}_profile_config_dir")}"
 ASSEMBLED="${TPM_ASSEMBLED_OVERRIDE:-$(uci_get "${ENGINE}_profile_assembled_file")}"
 
-case "$ENGINE" in
-    xray)    : "${CONFIG_DIR:=/etc/xray}" ;;
-    mihomo)  : "${CONFIG_DIR:=/etc/mihomo/tproxy-manager.d}"
-             : "${ASSEMBLED:=/etc/mihomo/tproxy-manager.yaml}" ;;
-    singbox) : "${CONFIG_DIR:=/etc/sing-box/tproxy-manager.d}" ;;
+# shellcheck source=/dev/null
+. "${TPM_ENGINES_CONF:-/usr/share/tproxy-manager/engines.conf}"
+case " $ENGINES " in
+    *" $ENGINE "*) : ;;
     *) log "неизвестное ядро: $ENGINE"; exit 2 ;;
 esac
+[ -n "$CONFIG_DIR" ] || eval "CONFIG_DIR=\"\$ENGINE_${ENGINE}_config_dir\""
+[ -n "$ASSEMBLED" ] || eval "ASSEMBLED=\"\${ENGINE_${ENGINE}_assembled_file-}\""
 
 [ -d "$CONFIG_DIR" ] || { log "каталог конфигов отсутствует: $CONFIG_DIR"; exit 1; }
 
@@ -101,6 +102,11 @@ cleanup() { rm -f "$tmp"; }
 trap cleanup EXIT HUP INT TERM
 {
     printf '# Собран из %s скриптом assemble-config. Правьте фрагменты, не этот файл.\n' "$CONFIG_DIR"
+    # Через этот сокет пакет меняет сервер без перезапуска, см. hot-switch.
+    if [ "$(uci_get watchdog_hot_switch)" != "0" ] \
+        && ! grep -qE '^external-controller-unix:' "$CONFIG_DIR"/*.yaml; then
+        printf 'external-controller-unix: /var/run/tproxy-manager-mihomo/api.sock\n'
+    fi
     cat "$CONFIG_DIR"/*.yaml
 } > "$tmp" || { rm -f "$tmp"; log "не удалось записать $tmp"; exit 1; }
 
@@ -143,7 +149,7 @@ bin="$(command -v mihomo 2>/dev/null || true)"
 workdir="${TPM_MIHOMO_WORKDIR_OVERRIDE:-${ASSEMBLED%/*}}"
 [ -x "$bin" ] || { log "не найден исполняемый файл mihomo"; exit 1; }
 if ! out="$("$bin" -d "$workdir" -t -f "$tmp" 2>&1)"; then
-    log "ошибка: собранный конфиг отвергнут mihomo: $(printf '%s' "$out" | grep -v 'level=info' | tail -1)"
+    log "ошибка: собранный конфиг отвергнут mihomo: $(printf '%s' "$out" | grep -v -e 'level=info' -e 'test failed$' | tail -1)"
     exit 1
 fi
 

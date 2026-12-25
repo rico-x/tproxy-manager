@@ -48,7 +48,11 @@ compile_luci_i18n "$PKG_DIR" "$BUILDROOT"
 normalize_tree "$BUILDROOT"
 
 cp "$PKG_DIR/CONTROL/postinst" "$SCRIPTDIR/post-install.sh"
-cp "$PKG_DIR/CONTROL/postinst" "$SCRIPTDIR/post-upgrade.sh"
+{
+  echo '#!/bin/sh'
+  echo 'export PKG_UPGRADE=1'
+  cat "$PKG_DIR/CONTROL/postinst"
+} > "$SCRIPTDIR/post-upgrade.sh"
 cp "$PKG_DIR/CONTROL/prerm" "$SCRIPTDIR/pre-deinstall.sh"
 {
   echo '#!/bin/sh'

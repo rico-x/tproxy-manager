@@ -86,18 +86,18 @@ L="$BASE/dup.txt"
     link c.example.org "Same%20Name"
 } > "$L"
 
-"$CONV" -r "$L" --runtime --tproxy-port 61219 > "$BASE/dup-runtime.yaml" 2>"$BASE/err"
+"$CONV" -r "$L" --test --port 61219 > "$BASE/dup.yaml" 2>"$BASE/err"
 check "the converter succeeds" "$?" "0"
-check "three proxies emitted" "$(names_of "$BASE/dup-runtime.yaml" | wc -l | tr -d ' ')" "3"
-check "  with three DISTINCT names" "$(names_of "$BASE/dup-runtime.yaml" | sort -u | wc -l | tr -d ' ')" "3"
+check "three proxies emitted" "$(names_of "$BASE/dup.yaml" | wc -l | tr -d ' ')" "3"
+check "  with three DISTINCT names" "$(names_of "$BASE/dup.yaml" | sort -u | wc -l | tr -d ' ')" "3"
 check "  the first keeps the remark as written" \
-    "$(names_of "$BASE/dup-runtime.yaml" | sed -n 1p)" "'Same Name'"
+    "$(names_of "$BASE/dup.yaml" | sed -n 1p)" "'Same Name'"
 # The group must reference the same names, or mihomo cannot resolve the selector.
 check "the proxy group references every proxy" \
-    "$(grep -cE '^      - ' "$BASE/dup-runtime.yaml")" "3"
+    "$(grep -cE '^      - ' "$BASE/dup.yaml")" "3"
 check "  and those references match the proxy names" \
-    "$(grep -E '^      - ' "$BASE/dup-runtime.yaml" | sed 's/^      - //' | sort | tr '\n' '|')" \
-    "$(names_of "$BASE/dup-runtime.yaml" | sort | tr '\n' '|')"
+    "$(grep -E '^      - ' "$BASE/dup.yaml" | sed 's/^      - //' | sort | tr '\n' '|')" \
+    "$(names_of "$BASE/dup.yaml" | sort | tr '\n' '|')"
 
 # A link whose remark already looks like the suffix a collision would produce must
 # also be moved, or the rename just relocates the clash.
@@ -106,7 +106,7 @@ check "  and those references match the proxy names" \
     link b.example.org "dup"
     link c.example.org "dup%20%232"
 } > "$BASE/dup2.txt"
-"$CONV" -r "$BASE/dup2.txt" --runtime --tproxy-port 61219 > "$BASE/dup2.yaml" 2>/dev/null
+"$CONV" -r "$BASE/dup2.txt" --test --port 61219 > "$BASE/dup2.yaml" 2>/dev/null
 check "a remark that collides with a generated suffix is moved too" \
     "$(names_of "$BASE/dup2.yaml" | sort -u | wc -l | tr -d ' ')" "3"
 
@@ -126,7 +126,7 @@ group "REMARKS ARE NOT IDENTIFIERS: every value is quoted"
     link h.example.org "%2A%20star"
     link i.example.org "0755"
 } > "$BASE/nasty.txt"
-"$CONV" -r "$BASE/nasty.txt" --runtime --tproxy-port 61219 > "$BASE/nasty.yaml" 2>/dev/null
+"$CONV" -r "$BASE/nasty.txt" --test --port 61219 > "$BASE/nasty.yaml" 2>/dev/null
 
 check "at is quoted" "$(names_of "$BASE/nasty.yaml" | sed -n 1p)" "'@home'"
 check "a single quote is doubled, not escaped" \
@@ -144,18 +144,18 @@ check "no name is emitted bare" \
 
 # A remark carrying a newline or tab would end the YAML line it sits on.
 printf 'vless://%s@z.example.org:443%s#a%%09b%%0Ac\n' "$UUID" "$VLESS_TAIL" > "$BASE/ctrl.txt"
-"$CONV" -r "$BASE/ctrl.txt" --runtime --tproxy-port 61219 > "$BASE/ctrl.yaml" 2>/dev/null
+"$CONV" -r "$BASE/ctrl.txt" --test --port 61219 > "$BASE/ctrl.yaml" 2>/dev/null
 check "control characters are folded to spaces" \
     "$(names_of "$BASE/ctrl.yaml" | sed -n 1p)" "'a b c'"
 check "  so the name stays on one line" "$(names_of "$BASE/ctrl.yaml" | wc -l | tr -d ' ')" "1"
 
 ##########################################################################
-group "EVERY MODE: provider, runtime, test and batch agree"
+group "EVERY MODE: provider, test and batch agree"
 ##########################################################################
 "$CONV" -r "$BASE/nasty.txt" --provider > "$BASE/nasty-provider.yaml" 2>/dev/null
 check "provider names are unique" \
     "$(names_of "$BASE/nasty-provider.yaml" | sort -u | wc -l | tr -d ' ')" "9"
-check "  and identical to the runtime ones" \
+check "  and identical to the probe ones" \
     "$(names_of "$BASE/nasty-provider.yaml" | tr '\n' '|')" \
     "$(names_of "$BASE/nasty.yaml" | tr '\n' '|')"
 
@@ -203,7 +203,7 @@ fi
 group "MIHOMO ITSELF: the generated configs are accepted"
 ##########################################################################
 if [ -x "$MIHOMO" ]; then
-    for f in "$BASE/dup-runtime.yaml" "$BASE/nasty.yaml" "$BASE/ctrl.yaml" \
+    for f in "$BASE/dup.yaml" "$BASE/nasty.yaml" "$BASE/ctrl.yaml" \
              "$BASE/nasty-test.yaml" "$BASE/nasty-batch.yaml"; do
         [ -f "$f" ] || continue
         out="$("$MIHOMO" -t -f "$f" 2>&1)"

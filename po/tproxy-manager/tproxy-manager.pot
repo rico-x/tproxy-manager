@@ -770,7 +770,7 @@ msgstr ""
 msgid "URL or Happ link"
 msgstr ""
 
-msgid "Refresh timer, sec"
+msgid "Refresh timer, hours"
 msgstr ""
 
 msgid "Request timeout, sec"
@@ -912,6 +912,15 @@ msgid "Exclusion period: hours"
 msgstr ""
 
 msgid "Exclusion period: minutes"
+msgstr ""
+
+msgid "Only update subscriptions, do not switch"
+msgstr ""
+
+msgid "Subscriptions and background link checks keep running on schedule, but the current connection is not checked and is never switched automatically."
+msgstr ""
+
+msgid "Subscriptions-only mode: the current connection is not checked or switched automatically."
 msgstr ""
 
 msgid "Background link check"
@@ -1115,10 +1124,10 @@ msgstr ""
 msgid "Happ capture log"
 msgstr ""
 
-msgid "Added line must start with vless://, hysteria2:// or hy2://"
+msgid "Added line must start with one of:"
 msgstr ""
 
-msgid "Link must start with vless://, hysteria2:// or hy2://"
+msgid "Link must start with one of:"
 msgstr ""
 
 msgid "Proxy link list"
@@ -1220,7 +1229,7 @@ msgstr ""
 msgid "Rollback previous binary"
 msgstr ""
 
-msgid "No repository versions available"
+msgid "Press \"Refresh versions\" to load the list"
 msgstr ""
 
 msgid "Install selected Xray version?"
@@ -1709,4 +1718,605 @@ msgid "These files may be half-written. Restore the previous state, or discard t
 msgstr ""
 
 msgid "Request was rejected: invalid or missing CSRF token."
+msgstr ""
+
+msgid "Set a source or a destination: logging everything would overload the router."
+msgstr ""
+
+msgid "Source must be an IP address, a CIDR subnet or a MAC address."
+msgstr ""
+
+msgid "Destination must be an IP address, a CIDR subnet or a domain."
+msgstr ""
+
+msgid "Port must be a number from 1 to 65535."
+msgstr ""
+
+msgid "Duration must be from 1 to 240 minutes."
+msgstr ""
+
+msgid "Source and destination belong to different IP versions."
+msgstr ""
+
+msgid "The router could not resolve this domain."
+msgstr ""
+
+msgid "nftables rejected the journal rules. See the system log."
+msgstr ""
+
+msgid "The journal could not be started. See the system log."
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Through proxy"
+msgstr ""
+
+msgid "Direct: router"
+msgstr ""
+
+msgid "Direct: proxy engine"
+msgstr ""
+
+msgid "Blocked: router"
+msgstr ""
+
+msgid "Blocked: proxy engine"
+msgstr ""
+
+msgid "No engine decision"
+msgstr ""
+
+msgid "interface is not intercepted"
+msgstr ""
+
+msgid "not TCP or UDP"
+msgstr ""
+
+msgid "already marked"
+msgstr ""
+
+msgid "addressed to the router itself or broadcast"
+msgstr ""
+
+msgid "source is outside the LAN subnets"
+msgstr ""
+
+msgid "source is not in the \"only\" list"
+msgstr ""
+
+msgid "source is in the bypass list"
+msgstr ""
+
+msgid "directly connected network"
+msgstr ""
+
+msgid "destination network is excluded"
+msgstr ""
+
+msgid "destination address is excluded"
+msgstr ""
+
+msgid "port is excluded"
+msgstr ""
+
+msgid "port is not in the \"only\" list"
+msgstr ""
+
+msgid "interception is off"
+msgstr ""
+
+msgid "did not match the interception rules"
+msgstr ""
+
+msgid "nothing listens on the TPROXY port"
+msgstr ""
+
+msgid "to proxy engine"
+msgstr ""
+
+msgid "direct"
+msgstr ""
+
+msgid "blocked"
+msgstr ""
+
+msgid "handled by the engine's DNS"
+msgstr ""
+
+msgid "unknown outbound"
+msgstr ""
+
+msgid "not traced"
+msgstr ""
+
+msgid "no record"
+msgstr ""
+
+msgid "Journal is running, time left:"
+msgstr ""
+
+msgid "Journal is stopped."
+msgstr ""
+
+msgid "Journal has stopped."
+msgstr ""
+
+msgid "No connections match yet. Open the site or the app on the client."
+msgstr ""
+
+msgid "No records in this group."
+msgstr ""
+
+msgid "No response from the router, retrying."
+msgstr ""
+
+msgid "packets:"
+msgstr ""
+
+msgid "The journal could not be stopped. See the system log."
+msgstr ""
+
+msgid "Connection journal"
+msgstr ""
+
+msgid "%d min"
+msgstr ""
+
+msgid "The engine log is used as it is configured. If the engine column stays empty, turn on the detailed engine log."
+msgstr ""
+
+msgid "The proxy engine was not running, so only router decisions are recorded."
+msgstr ""
+
+msgid "The proxy engine is started by a third-party init script or without a config directory, so its log level was not changed."
+msgstr ""
+
+msgid "The engine did not accept the detailed log settings. They were reverted and the engine log is used as it is."
+msgstr ""
+
+msgid "Shows how each connection is decided on both levels: by the router's rules and then by the proxy engine."
+msgstr ""
+
+msgid "Source (IP, subnet or MAC)"
+msgstr ""
+
+msgid "Destination (IP, subnet or domain)"
+msgstr ""
+
+msgid "Destination port"
+msgstr ""
+
+msgid "Record"
+msgstr ""
+
+msgid "New connections"
+msgstr ""
+
+msgid "Every packet"
+msgstr ""
+
+msgid "Stop after"
+msgstr ""
+
+msgid "Detailed proxy engine log"
+msgstr ""
+
+msgid "Needed to see what the engine sends directly or blocks. The engine restarts when the journal starts and stops, open connections drop."
+msgstr ""
+
+msgid "Restart with this filter"
+msgstr ""
+
+msgid "Start journal"
+msgstr ""
+
+msgid "Stop journal"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Destination"
+msgstr ""
+
+msgid "Router"
+msgstr ""
+
+msgid "Proxy engine"
+msgstr ""
+
+msgid "Only:"
+msgstr ""
+
+msgid "Show all resources"
+msgstr ""
+
+msgid "Connections: %d, from %s to %s"
+msgstr ""
+
+msgid "hosts:"
+msgstr ""
+
+msgid "Other resources:"
+msgstr ""
+
+msgid "Direct"
+msgstr ""
+
+msgid "Blocked"
+msgstr ""
+
+msgid "No decision"
+msgstr ""
+
+msgid "Choose from DHCP leases"
+msgstr ""
+
+msgid "No active DHCP leases"
+msgstr ""
+
+msgid "Traffic by resource"
+msgstr ""
+
+msgid "Choose a resource to see only its connections in the journal."
+msgstr ""
+
+msgid "By domain"
+msgstr ""
+
+msgid "By host"
+msgstr ""
+
+msgid "Resource"
+msgstr ""
+
+msgid "Connections"
+msgstr ""
+
+msgid "The check is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."
+msgstr ""
+
+msgid "Rotation is already running."
+msgstr ""
+
+#: utils.lua
+msgid "The version change is still running in the background. The result will appear in the system log; reload the page in a minute to see the installed version."
+msgstr ""
+
+msgid "Rotation is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."
+msgstr ""
+
+msgid "The journal could not be cleared. See the system log."
+msgstr ""
+
+msgid "Clear journal"
+msgstr ""
+
+msgid "One or several addresses separated by spaces. All answer: the link is used as usual. Some answer: low priority. None: the link is not used."
+msgstr ""
+
+msgid "Low priority, no answer from:"
+msgstr ""
+
+msgid "Partial"
+msgstr ""
+
+msgid "%s ran but started nothing: that service is disabled in its own configuration. Point the engine at the init script shipped with this package, or enable the service."
+msgstr ""
+
+msgid "A full link check is already running."
+msgstr ""
+
+msgid "ACTIVE"
+msgstr ""
+
+msgid "Absolute path to the init script that starts this engine."
+msgstr ""
+
+msgid "Active link"
+msgstr ""
+
+msgid "Autostart is on for more than one engine (%s): after a reboot they compete for the TPROXY port."
+msgstr ""
+
+msgid "Autostart left on for %s only."
+msgstr ""
+
+msgid "Check command set to %s."
+msgstr ""
+
+msgid "Checked at"
+msgstr ""
+
+msgid "Choose an engine and protocol outbound template, edit it and save it back to its own file. The active path is also stored in UCI settings."
+msgstr ""
+
+msgid "Could not assemble the Mihomo config directory."
+msgstr ""
+
+msgid "Could not change autostart for: %s"
+msgstr ""
+
+msgid "Could not preserve the current Mihomo managed config."
+msgstr ""
+
+msgid "Could not put the generated Mihomo config in place."
+msgstr ""
+
+msgid "Could not save the check command."
+msgstr ""
+
+msgid "Edit the init script path"
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+msgid "Failures in a row"
+msgstr ""
+
+msgid "Generated Mihomo config failed validation."
+msgstr ""
+
+msgid "HTTP code"
+msgstr ""
+
+msgid "Init script paths saved."
+msgstr ""
+
+msgid "Invalid YAML template."
+msgstr ""
+
+msgid "Invalid absolute path for %s."
+msgstr ""
+
+msgid "Last full link check"
+msgstr ""
+
+msgid "Last result"
+msgstr ""
+
+msgid "Leave autostart on for %s only"
+msgstr ""
+
+msgid "Links total"
+msgstr ""
+
+msgid "Links working"
+msgstr ""
+
+msgid "Mihomo YAML template placeholders are valid"
+msgstr ""
+
+msgid "Mihomo configuration files"
+msgstr ""
+
+msgid "Mihomo: Hysteria 2 outbound template"
+msgstr ""
+
+msgid "Mihomo: VLESS outbound template"
+msgstr ""
+
+msgid "Nothing to save: the paths are unchanged."
+msgstr ""
+
+msgid "Required template placeholder is missing:"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "Save init script paths"
+msgstr ""
+
+msgid "The active engine has no check command of its own."
+msgstr ""
+
+msgid "The start command %s returned an error."
+msgstr ""
+
+msgid "The watchdog check command (%s) does not belong to the active engine %s. Links are being checked with %s."
+msgstr ""
+
+msgid "There is no executable init script at %s."
+msgstr ""
+
+msgid "Unsupported"
+msgstr ""
+
+msgid "Use the active engine's command"
+msgstr ""
+
+msgid "Xray: Hysteria 2 outbound template"
+msgstr ""
+
+msgid "Xray: VLESS outbound template"
+msgstr ""
+
+msgid "YAML template is empty"
+msgstr ""
+
+msgid "active engine"
+msgstr ""
+
+msgid "autostart could not be restored for %s: the next reboot may start the wrong engine"
+msgstr ""
+
+msgid "init script"
+msgstr ""
+
+msgid "links:"
+msgstr ""
+
+msgid "local"
+msgstr ""
+
+msgid "not updated yet"
+msgstr ""
+
+msgid "sing-box configuration files"
+msgstr ""
+
+msgid "sing-box: Hysteria 2 outbound template"
+msgstr ""
+
+msgid "sing-box: VLESS outbound template"
+msgstr ""
+
+msgid "Being checked"
+msgstr ""
+
+msgid "Full link check completed."
+msgstr ""
+
+msgid "Full link check started in the background."
+msgstr ""
+
+msgid "Full link check: %d of %d checked"
+msgstr ""
+
+msgid "Full link check: preparing the list"
+msgstr ""
+
+msgid "Queued"
+msgstr ""
+
+msgid "Refresh the list"
+msgstr ""
+
+msgid "The full link check was interrupted: %d of %d checked."
+msgstr ""
+
+msgid "The last full link check failed, see the Watchdog log."
+msgstr ""
+
+msgid "Find out the exit country"
+msgstr ""
+
+msgid "Prefer the same country when switching"
+msgstr ""
+
+msgid "Links that answer on every address go first, among them those of the same country. The country is set by the link applied by hand."
+msgstr ""
+
+msgid "Country"
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "as in the file"
+msgstr ""
+
+msgid "by country, working first"
+msgstr ""
+
+msgid "no answer through the proxy"
+msgstr ""
+
+msgid "the router has no internet access"
+msgstr ""
+
+msgid "switched to another link"
+msgstr ""
+
+msgid "no working link found"
+msgstr ""
+
+msgid "link applied"
+msgstr ""
+
+msgid "link applied, but the proxy does not answer"
+msgstr ""
+
+msgid "the check failed"
+msgstr ""
+
+msgid "h"
+msgstr ""
+
+msgid "min"
+msgstr ""
+
+msgid "subscription response exceeds the download size limit"
+msgstr ""
+
+msgid "subscription response exceeds the size limit"
+msgstr ""
+
+msgid "decompressed subscription response exceeds the size limit"
+msgstr ""
+
+msgid "subscription response could not be decompressed"
+msgstr ""
+
+msgid "subscription response is not a valid gzip stream"
+msgstr ""
+
+msgid "could not create a private working directory for the download"
+msgstr ""
+
+msgid "could not create a private temp file for the download"
+msgstr ""
+
+msgid "subscription link not found"
+msgstr ""
+
+msgid "could not stage the capture shutdown"
+msgstr ""
+
+msgid "could not save the capture shutdown"
+msgstr ""
+
+msgid "the capture is still marked enabled"
+msgstr ""
+
+msgid "capture service did not start"
+msgstr ""
+
+msgid "capture started but the enabled flag could not be saved"
+msgstr ""
+
+msgid "unable to read enough randomness for a secure capture token"
+msgstr ""
+
+msgid "could not stage the capture settings"
+msgstr ""
+
+msgid "could not save the capture settings"
+msgstr ""
+
+msgid "nixio is required for raw capture service"
+msgstr ""
+
+msgid "watchdog is busy with another operation"
+msgstr ""
+
+msgid "subscription not found"
+msgstr ""
+
+msgid "JSON x-ui subscriptions are not supported yet"
+msgstr ""
+
+msgid "unsupported subscription type"
+msgstr ""
+
+msgid "subscription URL is empty"
+msgstr ""
+
+msgid "could not process the subscription URL"
+msgstr ""
+
+msgid "the response has no valid proxy links"
+msgstr ""
+
+msgid "the subscription URL must start with http://, https:// or happ://"
+msgstr ""
+
+msgid "could not decrypt the Happ link"
+msgstr ""
+
+msgid "Subscriptions updated: %d, ok: %d, failed: %d"
 msgstr ""

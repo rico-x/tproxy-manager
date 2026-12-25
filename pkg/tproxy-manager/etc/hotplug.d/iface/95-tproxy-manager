@@ -1,0 +1,12 @@
+#!/bin/sh
+# LAN addresses are part of the nft sets, so a new IPv6 prefix or an interface
+# that appears after boot needs them rebuilt. "refresh" exits without touching
+# anything when interception is off or nothing changed.
+case "$ACTION" in
+  ifup|ifupdate) ;;
+  *) exit 0 ;;
+esac
+[ -x /usr/bin/tproxy-manager.sh ] || exit 0
+# Delayed: netifd announces a new WAN prefix before LAN gets its address.
+( sleep 5; /usr/bin/tproxy-manager.sh -q refresh ) >/dev/null 2>&1 &
+exit 0

@@ -35,14 +35,24 @@ local set_info, get_info = messages.set_info, messages.get_info
 
 -- Common system log for modules.
 local function combined_log()
-  local out = sys.exec("logread 2>/dev/null | tail -n 200")
+  -- logread -l asks logd for the last lines only; piping the whole ring buffer
+  -- through tail costs twice as much.
+  local out = sys.exec("logread -l 200 2>/dev/null")
+  if not out or out == "" then out = sys.exec("logread 2>/dev/null | tail -n 200") end
   return (out and out ~= "") and out or _("(no log lines)")
 end
 
 -- Shared service helpers.
+-- The status block, its four buttons and the module below all ask the same
+-- questions, and an answer may be an init script run. One answer per request is
+-- enough: every action redirects, and svc_do() drops what it may have changed.
+local status_memo = {}
 local function svc_status_txt(name)
-  local txt = sys.exec(string.format("[ -x /etc/init.d/%s ] && /etc/init.d/%s status 2>&1 || echo 'N/A'", name, name)) or ""
-  return txt:gsub("%s+$","")
+  if status_memo[name] then return status_memo[name] end
+  local path = "/etc/init.d/" .. name
+  local txt = fs.access(path, "x") and engines.status_text(path) or "N/A"
+  status_memo[name] = txt
+  return txt
 end
 local function svc_running(txt)
   if not txt or txt == "" then return false end
@@ -51,13 +61,24 @@ local function svc_running(txt)
   return s:find("%f[%a]running%f[%A]") ~= nil
 end
 local function is_enabled(name)
-  return sys.call(string.format("[ -x /etc/init.d/%s ] && /etc/init.d/%s enabled >/dev/null 2>&1", name, name)) == 0
+  return engines.autostart_on("/etc/init.d/" .. name)
 end
 local function svc_do(name, op)
   if not name or not op then return end
   if not name:match("^[%w%-%_]+$") then return end
   if not ({start=true,stop=true,enable=true,disable=true})[op] then return end
+  status_memo[name] = nil
   sys.call(string.format("[ -x /etc/init.d/%s ] && /etc/init.d/%s %s >/dev/null 2>&1", name, name, op))
+  -- procd reports a service as running until its process is gone, and the
+  -- Watchdog needs about five seconds for that. Without the wait the page is
+  -- back first and shows the stopped service as running.
+  if op == "stop" then
+    for __ = 1, 7 do
+      status_memo[name] = nil
+      if not svc_running(svc_status_txt(name)) then break end
+      sys.call("sleep 1")
+    end
+  end
 end
 
 -- Shared service status block.
@@ -224,11 +245,15 @@ local ENABLE_SINGBOX  = PROXY_ENGINE == "singbox"
 local ENABLE_UPDATES  = true
 local ENABLE_WATCHDOG = true
 
--- Network model is useful for the TPROXY core.
-local netm_init = nil
-do
-  local ok, res = pcall(function() return require("luci.model.network").init() end)
-  if ok then netm_init = res end
+-- The network model reads several configs and asks ubus for every interface, and
+-- only the TPROXY tab needs it, for a firewall zone named wwan. Loaded on demand.
+local netm
+local function netm_init()
+  if netm == nil then
+    local ok, res = pcall(function() return require("luci.model.network").init() end)
+    netm = ok and res or false
+  end
+  return netm or nil
 end
 
 -- ---------- Form rendering ----------
@@ -259,7 +284,8 @@ do
   /* semantic text: the darker variant reads on a light ground */
   --tpm-ok:var(--success-color-low,#007936);
   --tpm-bad:var(--error-color-low,#b14946);
-  --tpm-warn:var(--warn-color-low,#8a6412);
+  /* not the theme's --warn-color-low: that yellow measures 1.5 on white */
+  --tpm-warn:#8a6412;
   /* surfaces and lines, straight from the theme */
   --tpm-surface:var(--background-color-low,#f9fafb);
   --tpm-line:var(--border-color-medium,#e5e7eb);
@@ -316,7 +342,25 @@ do
 .msg.err{background:var(--tpm-bad-tint);border-color:var(--tpm-bad);color:var(--tpm-bad)}
 .msg.info{background:var(--tpm-ok-tint);border-color:var(--tpm-ok);color:var(--tpm-ok)}
 .box{padding:var(--tpm-2);border:1px solid var(--tpm-line);border-radius:.5rem}
-.inline-row{display:flex;align-items:center;gap:var(--tpm-1);flex-wrap:wrap}
+/* Config editors of the engine tabs: the parts are joined without spaces. */
+#json-editor,#mihomo-editor,#singbox-editor{margin-bottom:var(--tpm-2)}
+#json-editor label,#mihomo-editor label,#singbox-editor label{margin-right:var(--tpm-2)}
+#json-editor select,#mihomo-editor select,#singbox-editor select{margin:var(--tpm-1) var(--tpm-2) var(--tpm-1) 0}
+.xray-json-editor-block,.singbox-json-editor-block,.tpm-codeblock{margin-bottom:var(--tpm-2)}
+.inline-row{display:flex;align-items:center;gap:var(--tpm-1) var(--tpm-2);flex-wrap:wrap}
+.tpm-nav{display:flex;flex-wrap:wrap;gap:.35rem .4rem;margin:.2rem 0}
+.tpm-nav a{margin:0}
+/* The CBI row is a flex container, so a panel was only as wide as its content and
+   cut long paths inside its fields. */
+#cbi-tproxy_manager .cbi-value > details,
+#cbi-tproxy_manager .cbi-value > #adv-wrap,
+#cbi-tproxy_manager .cbi-value > #backup-wrap{flex:1 1 auto;min-width:0}
+#cbi-tproxy_manager .cbi-value > .box{min-width:0}
+#cbi-tproxy_manager .cbi-button{max-width:100%}
+#cbi-tproxy_manager button.cbi-button{white-space:normal}
+/* label and field pairs */
+.tpm-grid{display:grid;grid-template-columns:minmax(12rem,20rem) minmax(0,1fr);gap:var(--tpm-1) var(--tpm-3);align-items:center;max-width:var(--tpm-measure-text)}
+.tpm-grid input[type=text]{width:100%;max-width:100%;box-sizing:border-box}
 .editor-wrap{max-width:var(--tpm-measure-text)}
 .editor-wide{max-width:var(--tpm-measure-wide)}
 .editor-wrap textarea,.editor-wide textarea{width:100%;max-width:100%;box-sizing:border-box;font-family:var(--tpm-mono)}
@@ -386,10 +430,12 @@ do
 @media (max-width:760px){
   .tpm-cards thead{display:none}
   .tpm-cards tr{display:block;border:1px solid var(--tpm-line);border-radius:.4rem;margin:0 0 var(--tpm-2);padding:var(--tpm-1) var(--tpm-2)}
-  .tpm-cards td{display:block;border:0!important;padding:.15rem 0!important;width:auto!important}
+  .tpm-cards td{display:block;border:0!important;padding:.15rem 0!important;width:auto!important;text-align:left!important}
+  /* the label keeps a column of its own, whatever the value consists of */
+  .tpm-cards td[data-th]{position:relative;padding-left:7rem!important;min-height:1.35em}
   .tpm-cards td[data-th]::before{
-    content:attr(data-th) " ";
-    display:inline-block;min-width:8.5em;
+    content:attr(data-th);
+    position:absolute;left:0;top:.3rem;width:6.6rem;
     color:var(--tpm-muted);font-size:var(--tpm-fs-micro);text-transform:uppercase;letter-spacing:.04em;
   }
   .tpm-cards td:empty{display:none}
@@ -402,7 +448,8 @@ do
      made cards TALLER (266px -> 350px), because inline-block boxes wrap with the
      label and add line-box gaps. Left as one field per line. */
   .tpm-cards td[data-th]{line-height:1.35}
-  .wd-grid{grid-template-columns:1fr!important}
+  .wd-grid,.tpm-grid{grid-template-columns:minmax(0,1fr)!important}
+  .wd-grid > input[type=checkbox],.tpm-grid > input[type=checkbox]{justify-self:start}
 }
 </style>]] end
 end
@@ -445,8 +492,8 @@ do
     local function link(id, title, enabled)
       if enabled == false then return "" end
       local url = self_url({ tab = id })
-      local cls = (cur==id) and "class='cbi-button cbi-button-apply'" or "class='cbi-button cbi-button-action'"
-      return string.format("<a %s style='margin-right:.4rem' href='%s' onclick='return window.__xray_guard?window.__xray_guard():true'>%s</a>", cls, url, pcdata(title))
+      local cls = (cur==id) and "class='cbi-button cbi-button-apply cbi-button-action important' aria-current='page'" or "class='cbi-button cbi-button-action'"
+      return string.format("<a %s href='%s' onclick='return window.__xray_guard?window.__xray_guard():true'>%s</a>", cls, url, pcdata(title))
     end
     local out = {}
     out[#out+1] = link("tproxy", "TPROXY", true)
@@ -455,7 +502,8 @@ do
     out[#out+1] = link("singbox", "SING-BOX", ENABLE_SINGBOX)
     out[#out+1] = link("updates", _("GEO updates"), ENABLE_UPDATES)
     out[#out+1] = link("watchdog","WATCHDOG", ENABLE_WATCHDOG)
-    return "<div style='margin:.2rem 0 .2rem 0'>" .. table.concat(out, "") .. "</div>"
+    out[#out+1] = link("journal", _("Connection journal"), true)
+    return "<div class='tpm-nav'>" .. table.concat(out, "") .. "</div>"
   end
 end
 
@@ -503,6 +551,20 @@ local ctx = {
   netm_init = netm_init,
 }
 
+-- The result of a button goes right under the tabs: the page opens at the top, and
+-- its bottom can be several screens away. The journal shows its own.
+if cur_tab ~= "journal" then
+  local s = m:section(SimpleSection)
+  local msg = s:option(DummyValue, "_msgs"); msg.rawhtml = true; msg.title = ""
+  function msg.cfgvalue()
+    local e = get_err(); local i = get_info()
+    local out = {}
+    if e ~= "" then out[#out+1] = "<div class='msg err'>"..pcdata(e).."</div>" end
+    if i ~= "" then out[#out+1] = "<div class='msg info'>"..pcdata(i).."</div>" end
+    return table.concat(out)
+  end
+end
+
 -- Load modules according to the selected tab and UCI flags.
 if cur_tab == "tproxy" then
   require("luci.model.cbi.tproxy_manager.modules.tproxy").render(ctx)
@@ -516,21 +578,18 @@ elseif cur_tab == "updates" and ENABLE_UPDATES then
   require("luci.model.cbi.tproxy_manager.modules.updates").render(ctx)
 elseif cur_tab == "watchdog" and ENABLE_WATCHDOG then
   require("luci.model.cbi.tproxy_manager.modules.watchdog").render(ctx)
+elseif cur_tab == "journal" then
+  require("luci.model.cbi.tproxy_manager.modules.journal").render(ctx)
 else
   http.redirect(self_url({ tab = "tproxy" }))
   return m
 end
 
--- Messages are rendered at the bottom to keep module layout stable.
-do
-  local s = m:section(SimpleSection)
-  local msg = s:option(DummyValue, "_msgs"); msg.rawhtml = true; msg.title = ""
-  function msg.cfgvalue()
-    local e = get_err(); local i = get_info()
-    local out = {}
-    if e ~= "" then out[#out+1] = "<div class='msg err'>"..pcdata(e).."</div>" end
-    if i ~= "" then out[#out+1] = "<div class='msg info'>"..pcdata(i).."</div>" end
-    return table.concat(out)
+for __, section in ipairs(m.children) do
+  for __, option in ipairs(section.children or {}) do
+    if option.rawhtml and option.template == "cbi/dvalue" then
+      option.template = "tproxy_manager/rawblock"
+    end
   end
 end
 

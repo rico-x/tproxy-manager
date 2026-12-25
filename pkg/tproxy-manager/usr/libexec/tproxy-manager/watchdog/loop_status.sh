@@ -1,10 +1,20 @@
 # shellcheck shell=sh
 
+# "Subscriptions only" mode: subscriptions and background link checks keep their
+# schedule, but the active connection is neither probed nor switched.
+#
+# Read from UCI on every call, not once in load_config: LuCI restarts the service
+# after a save, but a plain `uci commit` does not, and a check already in progress
+# must see the option before it rotates.
+subscriptions_only_active() {
+    [ "$(uci_get watchdog_subscriptions_only)" = "1" ]
+}
+
 check_current_proxy() {
-    log_msg "check start: proxy=$PROXY_URL url=$CHECK_URL"
+    log_msg "проверка: proxy=$PROXY_URL url=$CHECK_URL"
     code="$(probe_proxy_url "$PROXY_URL")"
 
-    if [ "$code" = "200" ]; then
+    if probe_code_ok "$code"; then
         old_failcount="$(read_failcount)"
         if [ "$old_failcount" -ne 0 ]; then
             log_msg "проверка успешна, код=200, сброс счётчика ошибок $old_failcount -> 0"
@@ -21,13 +31,36 @@ check_current_proxy() {
     log_msg "ошибка проверки, код=$code, счётчик=$failcount/$FAIL_THRESHOLD, url=$CHECK_URL"
 
     if [ "$failcount" -ge "$FAIL_THRESHOLD" ]; then
+        # Reached by a manual "Check now", or when the mode was enabled while this
+        # very check was running.
+        if subscriptions_only_active; then
+            log_msg "достигнут порог ошибок, смена outbound отключена режимом «только обновление подписок»"
+            return 1
+        fi
+        # Без интернета на самом роутере ни одна ссылка не пройдёт проверку:
+        # перебор только пометил бы весь список мёртвым.
+        if ! wan_reachable; then
+            set_last_result "$code" "WAN_DOWN"
+            log_msg "нет доступа в интернет с роутера, ротация отложена"
+            return 1
+        fi
+        backoff_left="$(rotate_backoff_left)"
+        if [ "$backoff_left" -gt 0 ]; then
+            log_msg "ротация отложена ещё на ${backoff_left}s после неудачного перебора"
+            return 1
+        fi
         log_msg "достигнут порог ошибок, выполняется смена outbound"
-        if rotate_candidates; then
+        # The server is dead: its connections must not be left hanging.
+        HOT_SWITCH_DROP=drop
+        rotate_candidates; rotate_rc=$?
+        HOT_SWITCH_DROP=""
+        if [ "$rotate_rc" -eq 0 ]; then
             set_last_result "$code" "ROTATED"
             reset_failcount
             return 0
         fi
         set_last_result "$code" "ROTATE_FAILED"
+        note_rotate_failure
         return 1
     fi
 
@@ -44,12 +77,15 @@ run_once() {
 
 test_rotate() {
     with_lock_begin || return 1
-    log_msg "принудительная ротация: selection_mode=$SELECTION_MODE"
+    log_msg "принудительная ротация, режим выбора $SELECTION_MODE"
     rotate_candidates
     rc=$?
     if [ $rc -eq 0 ]; then
         set_last_result "-" "ROTATED"
         reset_failcount
+    else
+        # The page may have stopped waiting: this is where the result is seen.
+        set_last_result "-" "ROTATE_FAILED"
     fi
     with_lock_end
     return $rc
@@ -84,7 +120,17 @@ run_apply_link() {
     apply_link_runtime "$hash" "$link"
     rc=$?
     if [ $rc -eq 0 ]; then
-        set_last_result "200" "APPLIED"
+        # The link the user picked sets the country rotations come back to.
+        home_country="$(country_of "$hash")"
+        set_country home "${home_country:--}"
+        # Ссылка прошла тест отдельно; здесь проверяется уже рабочее ядро.
+        live_code="$(probe_proxy_url "$PROXY_URL")"
+        if probe_code_ok "$live_code"; then
+            set_last_result "$live_code" "APPLIED"
+        else
+            set_last_result "$live_code" "APPLIED_UNVERIFIED"
+            log_msg "внимание: ссылка применена, но рабочий прокси $PROXY_URL не ответил на проверку, код=$live_code"
+        fi
         reset_failcount
     fi
     with_lock_end
@@ -93,30 +139,37 @@ run_apply_link() {
 
 run_check_all() {
     with_scan_lock_begin || return 1
+    # Shown while the list is being read; the counters follow.
+    scan_progress_start 0
     tmp_file="$(mktemp /tmp/tproxy-manager-watchdog-all.XXXXXX 2>/dev/null || printf '')"
     if [ -z "$tmp_file" ]; then
+        scan_progress_end
         with_scan_lock_end
         log_msg "ошибка: не удалось создать временный список ссылок"
         return 1
     fi
 
     build_links_index > "$tmp_file"
+    links_total="$(wc -l < "$tmp_file")"
+    scan_progress_start $((links_total))
     if probe_links_batch_runtime "$tmp_file"; then
         alive="$BATCH_ALIVE"
         total="$BATCH_TOTAL"
         rm -f "$tmp_file"
         set_last_link_scan "OK" "$alive" "$total"
-        log_msg "проверка всех ссылок завершена: alive=$alive total=$total mode=batch"
+        scan_progress_end
+        log_msg "проверка всех ссылок завершена: рабочих $alive из $total, пакетная"
         with_scan_lock_end
         return 0
     fi
 
     if [ "$BATCH_CHECK_ENABLED" = "1" ] && [ "$BATCH_CHECK_FALLBACK" = "1" ]; then
-        log_msg "batch-проверка недоступна, выполняется fallback на индивидуальную проверку"
+        log_msg "пакетная проверка недоступна, ссылки проверяются по одной"
     elif [ "$BATCH_CHECK_ENABLED" = "1" ]; then
         rm -f "$tmp_file"
         set_last_link_scan "BATCH_FAILED" "0" "0"
-        log_msg "batch-проверка завершилась ошибкой, fallback выключен"
+        scan_progress_end
+        log_msg "пакетная проверка завершилась ошибкой, проверка по одной выключена"
         with_scan_lock_end
         return 1
     fi
@@ -125,18 +178,30 @@ run_check_all() {
     TEST_PORT="$BATCH_CHECK_PORT_START"
     total=0
     alive=0
+    # A failed batch run may have counted some links already.
+    scan_progress_start $((links_total))
     while IFS="$(printf '\t')" read -r hash link comment lineno; do
         [ -n "$hash" ] || continue
         total=$((total + 1))
+        LINK_UNSUPPORTED=""
+        scan_progress_now 1
         if probe_link_runtime "$hash" "$link"; then
             alive=$((alive + 1))
+            link_result=ok
+        elif [ -n "$LINK_UNSUPPORTED" ]; then
+            link_result=unsupported
+        else
+            link_result=failed
         fi
+        SCAN_NOW=0
+        scan_progress_note "$link_result"
         cleanup_test_instance
     done < "$tmp_file"
     TEST_PORT="$original_test_port"
     rm -f "$tmp_file"
     set_last_link_scan "OK" "$alive" "$total"
-    log_msg "проверка всех ссылок завершена: alive=$alive total=$total mode=single"
+    scan_progress_end
+    log_msg "проверка всех ссылок завершена: рабочих $alive из $total, по одной ссылке"
     with_scan_lock_end
     return 0
 }
@@ -166,11 +231,15 @@ maybe_run_subscription_fetch() {
 
 show_status() {
     state_snapshot
-    if [ -x /etc/init.d/tproxy-manager-watchdog ] && /etc/init.d/tproxy-manager-watchdog status >/dev/null 2>&1; then
+    # Asked from procd directly: the init script takes ten times longer to say it.
+    if ubus call service list '{"name":"tproxy-manager-watchdog"}' 2>/dev/null \
+        | jsonfilter -e '@["tproxy-manager-watchdog"].instances[*].running' 2>/dev/null | grep -q true; then
         running="yes"
     else
         running="no"
     fi
+    subscriptions_only=0
+    if subscriptions_only_active; then subscriptions_only=1; fi
     cat <<EOF
 RUNNING=$running
 PROXY_ENGINE=$PROXY_ENGINE
@@ -215,6 +284,8 @@ SINGBOX_OUTBOUNDS_FILE=$SINGBOX_OUTBOUNDS_FILE
 SINGBOX_CONFIG_DIR=$SINGBOX_CONFIG_DIR
 SELECTION_MODE=$SELECTION_MODE
 EXCLUDE_DEAD=$EXCLUDE_DEAD
+PREFER_COUNTRY=${PREFER_COUNTRY:-0}
+HOME_COUNTRY=$(country_of home)
 DEAD_COOLDOWN_HOURS=$COOLDOWN_HOURS
 DEAD_COOLDOWN_MINUTES=$COOLDOWN_MINUTES
 TEST_PORT=$TEST_PORT
@@ -225,7 +296,10 @@ BATCH_CHECK_PORT_START=$BATCH_CHECK_PORT_START
 BATCH_CHECK_BATCH_SIZE=$BATCH_CHECK_BATCH_SIZE
 BATCH_CHECK_CONCURRENCY=$BATCH_CHECK_CONCURRENCY
 BATCH_CHECK_FALLBACK=$BATCH_CHECK_FALLBACK
+SUBSCRIPTIONS_ONLY=$subscriptions_only
 FAILCOUNT=$OVERALL_FAILCOUNT
+ROTATE_FAILS=$OVERALL_ROTATE_FAILS
+NEXT_ROTATE_TS=$OVERALL_NEXT_ROTATE_TS
 LAST_HTTP_CODE=$OVERALL_LAST_HTTP_CODE
 LAST_STATUS=$OVERALL_LAST_STATUS
 LAST_TS=$OVERALL_LAST_TS
@@ -244,11 +318,36 @@ LOG_TAG=$LOG_TAG
 EOF
 }
 
+# The per-tick check of the active connection, or its absence in the
+# subscriptions-only mode.
+run_scheduled_check() {
+    if ! subscriptions_only_active; then
+        if [ "${SUBSCRIPTIONS_ONLY_LOGGED:-0}" = "1" ]; then
+            log_msg "режим «только обновление подписок» выключен, проверка текущего подключения возобновлена"
+            SUBSCRIPTIONS_ONLY_LOGGED=0
+        fi
+        run_once
+        return $?
+    fi
+
+    if [ "${SUBSCRIPTIONS_ONLY_LOGGED:-0}" != "1" ]; then
+        log_msg "режим «только обновление подписок»: текущее подключение не проверяется и не переключается"
+        SUBSCRIPTIONS_ONLY_LOGGED=1
+    fi
+    # Failures counted before the mode was enabled must not trigger a rotation on
+    # the first failed check after it is disabled.
+    if [ "$(read_failcount)" -ne 0 ] && with_lock_begin; then
+        reset_failcount
+        with_lock_end
+    fi
+    return 0
+}
+
 loop_run() {
     log_msg "watchdog запущен, интервал=${INTERVAL}s, фоновая проверка ссылок=${BACKGROUND_CHECK_ENABLED}, таймер=${BACKGROUND_CHECK_INTERVAL}s"
     trap 'release_lock; exit 0' INT TERM
     while true; do
-        run_once
+        run_scheduled_check
         maybe_run_background_check >/dev/null 2>&1 || true
         maybe_run_subscription_fetch >/dev/null 2>&1 || true
         sleep "$INTERVAL"

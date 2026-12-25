@@ -1,6 +1,10 @@
 #!/usr/bin/lua
 
 local jsonc = require "luci.jsonc"
+local xray_outbound = require "tproxy_manager.xray_outbound"
+local engine_service = require "tproxy_manager.engine_service"
+
+local ENGINE = { id = "xray", label = "Xray", service = "/etc/init.d/xray" }
 
 local API_URL = "https://api.github.com/repos/XTLS/Xray-core/releases?per_page=20"
 -- The cache lives inside a root-only directory rather than directly in
@@ -37,13 +41,15 @@ local function read_file(path)
   return data
 end
 
+-- Lua 5.1 returns true from close() whatever the command did, so the exit code is
+-- printed by the shell itself.
 local function exec_capture(cmd)
-  local p = io.popen(cmd .. " 2>&1")
+  local p = io.popen("( " .. cmd .. " ) 2>&1; printf '\\n%d' $?")
   if not p then return 1, "" end
   local out = p:read("*a") or ""
-  local ok, _, code = p:close()
-  local rc = ok and 0 or tonumber(code) or 1
-  return rc, trim(out)
+  p:close()
+  local body, code = out:match("^(.*)\n(%d+)$")
+  return tonumber(code) or 1, trim(body or out)
 end
 
 local function exec_ok(cmd)
@@ -316,6 +322,34 @@ local function asset_urls(release, asset_name)
   return zip_url, dgst_url
 end
 
+-- The page needs four fields per release, and the raw GitHub answer is 2.6 MB of
+-- JSON. The short list is stored next to it on every download, and a page view
+-- reads only that and never the network: opening the tab with no cache and
+-- GitHub unreachable used to wait for curl four times over.
+local function index_path(cache_file)
+  return (cache_file:gsub("%.json$", "")) .. ".index"
+end
+
+local function write_index(cache_file, items)
+  local lines = {}
+  for _, item in ipairs(items) do
+    lines[#lines + 1] = table.concat({ item.tag, item.published_at,
+      item.prerelease and "1" or "0", item.asset }, "\t")
+  end
+  write_file(index_path(cache_file), table.concat(lines, "\n") .. "\n")
+end
+
+local function read_index(cache_file)
+  local items = {}
+  for line in read_trusted_file(index_path(cache_file)):gmatch("[^\n]+") do
+    local tag, published, pre, asset = line:match("^([^\t]*)\t([^\t]*)\t([01])\t(.*)$")
+    if tag then
+      items[#items + 1] = { tag = tag, published_at = published, prerelease = pre == "1", asset = asset }
+    end
+  end
+  return items
+end
+
 local function releases_with_asset(asset_name, force)
   local releases, err = parse_releases(force)
   if not releases then return nil, err end
@@ -334,7 +368,20 @@ local function releases_with_asset(asset_name, force)
       }
     end
   end
+  if #out > 0 and trusted_file(CACHE_FILE) then write_index(CACHE_FILE, out) end
   return out
+end
+
+
+-- Items for a page view: the short list, or the cached answer of an older
+-- version of this script, or nothing.
+local function cached_items(asset_name)
+  if not ensure_private_dir(CACHE_DIR) then return {} end
+  local items = read_index(CACHE_FILE)
+  if #items == 0 and read_trusted_file(CACHE_FILE) ~= "" then
+    items = releases_with_asset(asset_name, false) or {}
+  end
+  return items
 end
 
 local function latest_stable(items)
@@ -356,13 +403,26 @@ local function print_kv(key, value)
   print(tostring(key) .. "=" .. tostring(value or ""))
 end
 
-local function command_status(force)
+local function print_items(items)
+  for _, item in ipairs(items) do
+    print(table.concat({
+      item.tag,
+      item.published_at,
+      item.prerelease and "1" or "0",
+      item.asset
+    }, "\t"))
+  end
+end
+
+local function command_status(force, cached)
   local bin = detect_xray_bin()
   local arch = uname_m()
   local asset = asset_for_arch(arch)
   local cur_version, raw_version = current_version(bin)
   local items, err = nil, nil
-  if asset ~= "" then items, err = releases_with_asset(asset, force) end
+  if asset ~= "" then
+    if cached then items = cached_items(asset) else items, err = releases_with_asset(asset, force) end
+  end
   local latest = items and latest_stable(items) or nil
   local latest_version = latest and version_string(latest.tag) or ""
   local cmp = latest_version ~= "" and cur_version ~= "" and compare_versions(cur_version, latest_version) or nil
@@ -386,6 +446,7 @@ local function command_status(force)
   print_kv("BACKUP_FILE", file_exists(BACKUP_FILE) and BACKUP_FILE or "")
   print_kv("BACKUP_VERSION", trim(read_file(BACKUP_META)))
   if err then print_kv("ERROR", err) end
+  return items or {}
 end
 
 local function command_list(force)
@@ -399,14 +460,154 @@ local function command_list(force)
     io.stderr:write(tostring(err) .. "\n")
     os.exit(1)
   end
-  for _, item in ipairs(items) do
-    print(table.concat({
-      item.tag,
-      item.published_at,
-      item.prerelease and "1" or "0",
-      item.asset
-    }, "\t"))
+  print_items(items)
+end
+
+--------------------------------------------------------------------------
+-- The live config against another Xray version
+--------------------------------------------------------------------------
+
+local function uci_get(key, fallback)
+  local value = command_output("uci -q get " .. shellescape(key))
+  return value ~= "" and value or fallback
+end
+
+-- The file the Watchdog writes an applied link to. Not xray_profile_managed_file:
+-- nothing writes Xray's link there, and an install that predates the role layout
+-- keeps it elsewhere, for example in 03_outbounds.json.
+local function managed_outbound_file()
+  local fallback = uci_get("tproxy-manager.main.xray_profile_outbound_file", "/etc/xray/04_outbounds.json")
+  if uci_get("tproxy-manager.main.proxy_engine", "xray") ~= "xray" then return fallback end
+  return uci_get("tproxy-manager.main.watchdog_outbound_file", fallback)
+end
+
+-- The managed outbound file rewritten for the given version; nil when it already
+-- fits. Other files belong to the user and are never rewritten.
+local function adapted_managed(version)
+  local path = managed_outbound_file()
+  local raw = read_file(path)
+  if raw == "" then return nil end
+  local ok, parsed = pcall(jsonc.parse, raw)
+  if not ok or not xray_outbound.adapt(parsed, version) then return nil end
+  local text = jsonc.stringify(parsed, true)
+  return text and { path = path, text = text .. "\n" } or nil
+end
+
+-- Writing is split in two: everything that needs space or can be refused happens in
+-- stage_managed, before the binary is touched, and commit_managed only renames.
+local function discard_managed(change)
+  if change then os.remove(change.path .. ".tmp") end
+end
+
+local function stage_managed(change)
+  if not change then return true end
+  local tmp = change.path .. ".tmp"
+  local fh = io.open(tmp, "wb")
+  local written = fh and fh:write(change.text)
+  if fh then written = fh:close() and written end
+  -- cp keeps the mode and owner of the live file; only the contents change.
+  local ok = written and read_file(tmp) == change.text
+    and exec_ok("chmod 0600 " .. shellescape(tmp))
+    and exec_ok("cp -p " .. shellescape(change.path) .. " " .. shellescape(change.path .. ".previous"))
+    and exec_ok("cmp -s " .. shellescape(change.path) .. " " .. shellescape(change.path .. ".previous"))
+  if not ok then discard_managed(change) end
+  return ok and true or false
+end
+
+local function commit_managed(change)
+  if not change then return true end
+  local ok = os.rename(change.path .. ".tmp", change.path)
+  if not ok then discard_managed(change) end
+  return ok and true or false
+end
+
+-- Back to the file the previous binary was using; .previous stays as a copy.
+local function restore_managed(change)
+  if not change then return true end
+  local copy, tmp = change.path .. ".previous", change.path .. ".tmp"
+  return exec_ok("cp -p " .. shellescape(copy) .. " " .. shellescape(tmp))
+    and exec_ok("cmp -s " .. shellescape(copy) .. " " .. shellescape(tmp))
+    and os.rename(tmp, change.path) and true or false
+end
+
+local function save_managed(change)
+  return stage_managed(change) and commit_managed(change)
+end
+
+local function test_config(bin, dir)
+  local assets = uci_get("xray.config.datadir", "/usr/share/xray")
+  local rc, out = exec_capture("XRAY_LOCATION_ASSET=" .. shellescape(assets) .. " " ..
+    shellescape(bin) .. " -test -format json -confdir " .. shellescape(dir))
+  -- Xray logs from another thread, so the error is not always the last line.
+  return rc == 0, out:match("Failed to start:[^\n]*") or out:match("([^\n]*)$")
+end
+
+local function live_config_dir()
+  return managed_outbound_file():match("^(.*)/[^/]+$") or "/etc/xray"
+end
+
+-- Refuses a version that cannot read a config the current one can. A config that
+-- is already broken, or absent, is no reason to block the change: it may be the
+-- cure. Unless Xray still runs on what it loaded before the config broke: a restart
+-- would stop it, whatever the version. For the same reason the current version has to
+-- accept the config while Xray runs, even when the new one does: it is what comes back
+-- if the new one does not start. The second value tells the caller what to
+-- expect from the new binary: true when it accepted the whole config, otherwise nil
+-- and its complaint.
+local function check_new_binary(old_bin, new_bin, change, work, before)
+  local dir = live_config_dir()
+  if command_output("ls " .. shellescape(dir) .. "/*.json") == "" then
+    if not before or not read_file("/proc/" .. before.pid .. "/cmdline"):find(dir, 1, true) then return true end
+    return false, engine_service.no_way_back(ENGINE, "there is no configuration in " .. dir)
   end
+
+  local shadow = work .. "/confdir"
+  if not exec_ok("mkdir -m 0700 " .. shellescape(shadow) .. " && cp " ..
+      shellescape(dir) .. "/*.json " .. shellescape(shadow) .. "/") then
+    return false, "unable to copy the Xray configuration for a check"
+  end
+  if change then
+    local fh = io.open(shadow .. "/" .. change.path:match("([^/]+)$"), "wb")
+    local ok = fh and fh:write(change.text)
+    if fh then ok = fh:close() and ok end
+    if not ok then return false, "unable to prepare the Xray configuration for a check" end
+  end
+  exec_ok("chmod 0755 " .. shellescape(new_bin))
+  local ok, why = test_config(new_bin, shadow)
+  if ok then
+    if before and file_exists(old_bin) then
+      local back, back_why = test_config(old_bin, dir)
+      if not back then return false, engine_service.no_way_back(ENGINE, back_why) end
+    end
+    return true, true
+  end
+  if not file_exists(old_bin) or not test_config(old_bin, dir) then
+    if not before then return true, nil, why end
+    return false, "the configuration in " .. dir .. " is broken, and Xray runs only because it was loaded earlier." ..
+      " Fix it first, or stop Xray to change the version anyway: " .. why
+  end
+  return false, "this Xray version does not accept the current configuration in " .. dir .. ": " .. why
+end
+
+-- After the binary has been replaced: the converted file goes live, the whole config
+-- is checked once more by the binary that will run it, and Xray has to start. On any
+-- failure the previous binary (copy) and file come back. Returns ok, then the error or
+-- a remark.
+local function finish_change(bin, copy, change, was_accepted, before)
+  local ok, why, config_back = commit_managed(change), nil, false
+  if not ok then
+    why, config_back = "could not write " .. change.path, true
+  elseif was_accepted then
+    ok, why = test_config(bin, live_config_dir())
+    if not ok then why = "the new version rejected the configuration: " .. why end
+  end
+  if ok then
+    ok, why = engine_service.restart(ENGINE, before)
+    if ok then return true, why end
+  end
+  config_back = config_back or restore_managed(change)
+  if not config_back then why = why .. "; the previous configuration is in " .. change.path .. ".previous" end
+  return false, engine_service.undo(ENGINE, bin, copy, before, why, config_back and "version and configuration were")
 end
 
 local function sha256_file(path)
@@ -465,31 +666,62 @@ local function replace_xray_binary(bin, unpacked, old_version)
   -- very little free overlay space; do not "fix" it by holding both copies
   -- on the main partition at once.
   if have_old then remove_path(bin) end
+  local function undo()
+    remove_path(bin)
+    if not have_old or engine_service.put_back(BACKUP_FILE, bin) then return "" end
+    return "; the previous binary could not be restored, its copy is " .. BACKUP_FILE
+  end
 
   local rc, out = exec_capture("cp " .. shellescape(unpacked) .. " " .. shellescape(bin) ..
     " && chmod 0755 " .. shellescape(bin))
   if rc ~= 0 then
-    remove_path(bin)
-    if have_old then
-      exec_capture("cp " .. shellescape(BACKUP_FILE) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
-    end
-    return false, "unable to install xray binary: " .. out
+    return false, "unable to install xray binary: " .. out .. undo()
   end
 
   local new_version, new_raw = current_version(bin)
   if new_version == "" then
-    remove_path(bin)
-    if have_old then
-      exec_capture("cp " .. shellescape(BACKUP_FILE) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
-    else
-      remove_path(bin)
-    end
-    return false, "installed xray binary is not executable: " .. tostring(new_raw)
+    return false, "installed xray binary is not executable: " .. tostring(new_raw) .. undo()
   end
 
   return true, new_version
+end
+
+-- What the user should know about a change that was made.
+local function remarks(complaint, not_running)
+  return (complaint and "; the configuration was not valid before and is still rejected: " .. complaint or "") ..
+    (not_running and "; it was not running before the change and still is not: " .. not_running or "")
+end
+
+local function swap_release(item, work)
+  local bin = detect_xray_bin()
+  local cur_version = current_version(bin)
+  local change = adapted_managed(item.tag)
+  local before = engine_service.state(ENGINE)
+  local accepted, valid, complaint = check_new_binary(bin, work .. "/xray", change, work, before)
+  if not accepted then return false, "not installed: " .. valid end
+  if not stage_managed(change) then
+    return false, "not installed: could not write next to " .. change.path .. ", nothing was changed"
+  end
+  local had_old = file_exists(bin)
+  local replaced, replace_msg = replace_xray_binary(bin, work .. "/xray", cur_version)
+  if not replaced then
+    discard_managed(change)
+    return false, replace_msg
+  end
+  local new_version = replace_msg
+  -- Two unpacked copies of Xray are a lot of memory: free it before Xray starts.
+  remove_path(work)
+  local finished, finish_err = finish_change(bin, had_old and BACKUP_FILE or nil, change, valid, before)
+  if not finished then
+    -- The copy is the running version again, so there is nothing to roll back to.
+    if had_old and exec_ok("cmp -s " .. shellescape(BACKUP_FILE) .. " " .. shellescape(bin)) then
+      remove_path(BACKUP_FILE)
+      remove_path(BACKUP_META)
+    end
+    return false, "not installed: " .. finish_err
+  end
+  return true, "installed " .. item.tag .. " (" .. tostring(new_version) .. ")" ..
+    (change and ("; converted " .. change.path .. " for this version") or "") .. remarks(complaint, finish_err)
 end
 
 local function install_release(tag)
@@ -530,17 +762,9 @@ local function install_release(tag)
     return false, unzip_out ~= "" and unzip_out or "unable to unpack xray archive"
   end
 
-  local bin = detect_xray_bin()
-  local cur_version = current_version(bin)
-  local replaced, replace_msg = replace_xray_binary(bin, work .. "/xray", cur_version)
-  if not replaced then
-    remove_path(work)
-    return false, replace_msg
-  end
-  local new_version = replace_msg
+  local changed, msg = engine_service.without_watchdog(function() return swap_release(item, work) end)
   remove_path(work)
-  exec_ok("/etc/init.d/xray restart >/dev/null 2>&1")
-  return true, "installed " .. item.tag .. " (" .. tostring(new_version) .. ")"
+  return changed, msg
 end
 
 local function rollback()
@@ -561,22 +785,42 @@ local function rollback()
       " is not a regular file owned by root only"
   end
   local bin = detect_xray_bin()
+  local work = trim(command_output("mktemp -d /tmp/tproxy-manager-xray.XXXXXX"))
+  if work == "" then return false, "unable to create temporary directory" end
+  local change = adapted_managed((current_version(BACKUP_FILE)))
+  local before = engine_service.state(ENGINE)
+  local accepted, valid, complaint = check_new_binary(bin, BACKUP_FILE, change, work, before)
+  remove_path(work)
+  if not accepted then return false, "not rolled back: " .. valid end
+  if not stage_managed(change) then
+    return false, "not rolled back: could not write next to " .. change.path .. ", nothing was changed"
+  end
   local tmp = BACKUP_DIR .. "/xray.current." .. tostring(os.time())
   if file_exists(bin) then
     local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(tmp) ..
       " && chmod 0755 " .. shellescape(tmp))
-    if rc ~= 0 then return false, "unable to prepare rollback swap: " .. out end
+    if rc ~= 0 then
+      remove_path(tmp)
+      discard_managed(change)
+      return false, "unable to prepare rollback swap: " .. out
+    end
     remove_path(bin)
   end
   local rc, out = exec_capture("cp " .. shellescape(BACKUP_FILE) .. " " .. shellescape(bin) ..
     " && chmod 0755 " .. shellescape(bin))
   if rc ~= 0 then
-    if file_exists(tmp) then
-      exec_capture("cp " .. shellescape(tmp) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
+    discard_managed(change)
+    if file_exists(tmp) and not engine_service.put_back(tmp, bin) then
+      return false, "unable to restore backup; the current binary is kept in " .. tmp
     end
     remove_path(tmp)
     return false, "unable to restore backup"
+  end
+  local had_current = file_exists(tmp)
+  local finished, finish_err = finish_change(bin, had_current and tmp or nil, change, valid, before)
+  if not finished then
+    if had_current and exec_ok("cmp -s " .. shellescape(tmp) .. " " .. shellescape(bin)) then remove_path(tmp) end
+    return false, "not rolled back: " .. finish_err
   end
   if file_exists(tmp) then
     remove_path(BACKUP_FILE)
@@ -584,24 +828,40 @@ local function rollback()
     local cur_version = current_version(BACKUP_FILE)
     write_file(BACKUP_META, cur_version or "")
   end
-  exec_ok("/etc/init.d/xray restart >/dev/null 2>&1")
-  return true, "rollback completed"
+  return true, "rollback completed" .. remarks(complaint, finish_err)
 end
 
 local mode = arg and arg[1] or "status"
 if mode == "status" then
   command_status(arg and arg[2] == "--refresh")
+elseif mode == "overview" then
+  -- Everything the LuCI tab shows, in one run and from the cache only.
+  print_items(command_status(false, true))
 elseif mode == "list" then
   command_list(arg and arg[2] == "--refresh")
 elseif mode == "install" then
   local tag = trim(arg and arg[2])
   if tag == "" then io.stderr:write("install requires release tag\n"); os.exit(1) end
-  local ok, msg = install_release(tag)
+  local ok, msg = engine_service.change(ENGINE, function() return install_release(tag) end)
+  if ok then print(msg) else io.stderr:write(tostring(msg) .. "\n"); os.exit(1) end
+elseif mode == "convert" then
+  -- For an Xray updated outside this script, with opkg or apk.
+  local function adapted() return adapted_managed((current_version(detect_xray_bin()))) end
+  if not adapted() then print("nothing to convert"); os.exit(0) end
+  -- An upgrade must not leave the old form behind, so a busy Watchdog does not stop it.
+  local ok, msg = engine_service.without_watchdog(function()
+    local change = adapted()
+    if not change then return true, "nothing to convert" end
+    if not save_managed(change) then return false, "unable to write " .. change.path end
+    local started, why = engine_service.restart(ENGINE, engine_service.state(ENGINE))
+    if not started then return false, "converted " .. change.path .. ", but " .. why end
+    return true, "converted " .. change.path
+  end, true)
   if ok then print(msg) else io.stderr:write(tostring(msg) .. "\n"); os.exit(1) end
 elseif mode == "rollback" then
-  local ok, msg = rollback()
+  local ok, msg = engine_service.change(ENGINE, function() return engine_service.without_watchdog(rollback) end)
   if ok then print(msg) else io.stderr:write(tostring(msg) .. "\n"); os.exit(1) end
 else
-  io.stderr:write("usage: tproxy-manager-xray-version.lua status|list|install <tag>|rollback\n")
+  io.stderr:write("usage: tproxy-manager-xray-version.lua status|list|overview|install <tag>|rollback|convert\n")
   os.exit(1)
 end

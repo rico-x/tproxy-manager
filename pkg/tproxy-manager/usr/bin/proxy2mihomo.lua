@@ -1,6 +1,7 @@
 #!/usr/bin/lua
 
 local parse = require "tproxy_manager.proxy_parse"
+local outbound = require "tproxy_manager.proxy_outbound"
 
 local function usage()
   io.stderr:write([[
@@ -8,7 +9,6 @@ Usage:
   proxy2mihomo.lua -r <links_file> --provider [outbound templates]
   proxy2mihomo.lua -r <links_file> --test --port <port> [--template <file>] [outbound templates]
   proxy2mihomo.lua -r <links_file> --batch --ports <file> [--template <file>] [outbound templates]
-  proxy2mihomo.lua -r <links_file> --runtime --tproxy-port <port> [outbound templates]
 
 Outbound templates:
   --vless-template <file>  Native Mihomo YAML block for one VLESS proxy
@@ -43,7 +43,7 @@ end
 -- The remark is still what the name is built from, because that is the string the
 -- user recognises in mihomo's log and API. It is just no longer trusted to be
 -- unique: a counter is appended until the name is free. Uniqueness therefore comes
--- from position in the list, which is stable across the provider, runtime, test and
+-- from position in the list, which is stable across the provider, test and
 -- batch renderings of the same list -- they must agree, since the group and the
 -- listeners reference proxies by name.
 --
@@ -92,6 +92,7 @@ local function rendered_or_exit(path, values)
 end
 
 local function emit_vless(link, name, template)
+  local encryption = outbound.vless_encryption("mihomo", link.encryption)
   local out = {
     "  - name: " .. q(name),
     "    type: vless",
@@ -107,6 +108,7 @@ local function emit_vless(link, name, template)
   -- сертификатом молча падал под Mihomo, хотя работал под sing-box/Xray.
   if link.allow_insecure then out[#out + 1] = "    skip-cert-verify: true" end
   if link.flow ~= "" then out[#out + 1] = "    flow: " .. q(link.flow) end
+  if encryption then out[#out + 1] = "    encryption: " .. q(encryption) end
   if link.sni ~= "" then out[#out + 1] = "    servername: " .. q(link.sni) end
   if link.fp ~= "" then out[#out + 1] = "    client-fingerprint: " .. q(link.fp) end
   if link.security == "reality" then
@@ -131,6 +133,7 @@ local function emit_vless(link, name, template)
   local optional = {}
   if link.allow_insecure then optional[#optional + 1] = "    skip-cert-verify: true" end
   if link.flow ~= "" then optional[#optional + 1] = "    flow: " .. q(link.flow) end
+  if encryption then optional[#optional + 1] = "    encryption: " .. q(encryption) end
   if link.sni ~= "" then optional[#optional + 1] = "    servername: " .. q(link.sni) end
   if link.fp ~= "" then optional[#optional + 1] = "    client-fingerprint: " .. q(link.fp) end
   local reality = ""
@@ -193,17 +196,34 @@ end
 local function emit_proxy(link, name, templates)
   templates = templates or {}
   if link.protocol == "hy2" then return emit_hy2(link, name, templates.hy2) end
+  if link.protocol ~= "vless" then return outbound.mihomo(link, name) end
   return emit_vless(link, name, templates.vless)
 end
 
+-- VLESS and Hysteria 2 are passed through, except for a broken encryption value:
+-- it would make Mihomo refuse the whole config.
+local function unsupported_reason(link)
+  if link.protocol == "hy2" then return nil end
+  if link.protocol == "vless" then
+    local _, reason = outbound.vless_encryption("mihomo", link.encryption)
+    return reason
+  end
+  return outbound.unsupported("mihomo", link)
+end
+
 local function load(path)
-  local links = parse.load_all(path)
+  local parsed, rejected = parse.load_all(path)
+  local links = {}
+  for _, link in ipairs(parsed) do
+    local reason = unsupported_reason(link)
+    if reason then rejected[#rejected + 1] = reason else links[#links + 1] = link end
+  end
+  for _, reason in ipairs(rejected) do io.stderr:write("skipping link: " .. reason .. "\n") end
   if #links == 0 then
     io.stderr:write("no supported proxy links found\n")
     -- Exit 3 means "the active engine cannot run these links", which the watchdog
-    -- reports as unsupported rather than dead. Mihomo accepts every transport the
-    -- parser produces, so in practice this only fires on an empty or unparsable
-    -- list -- but the contract is the same for all three engines.
+    -- reports as unsupported rather than dead. The contract is the same for all
+    -- three engines.
     os.exit(3)
   end
   return links
@@ -218,26 +238,20 @@ local function emit_provider(links, templates)
   print(table.concat(out, "\n") .. "\n")
 end
 
-local function emit_runtime(links, port, mode, templates)
+-- The probe config used when no test template is given.
+local function emit_builtin_test(links, port, templates)
   local out = {
     "allow-lan: false",
     "bind-address: 127.0.0.1",
     -- rule, not global: in global mode Mihomo ignores `rules` entirely and sends
     -- everything through its built-in GLOBAL selector, whose default selection is
-    -- DIRECT. The MATCH,TPROXY-MANAGER rule below was therefore dead, and both the
-    -- probe and the live engine passed traffic straight out instead of through the
-    -- proxy -- which made every link "fail" its check while sites reachable
-    -- directly appeared to work.
+    -- DIRECT, so the MATCH,TPROXY-MANAGER rule below would be dead and the probe
+    -- would pass traffic straight out instead of through the proxy.
     "mode: rule",
     "log-level: warning",
     "ipv6: true",
   }
-  if mode == "test" then
-    out[#out + 1] = "mixed-port: " .. tostring(port)
-  else
-    out[#out + 1] = "mixed-port: 10808"
-    out[#out + 1] = "tproxy-port: " .. tostring(port)
-  end
+  out[#out + 1] = "mixed-port: " .. tostring(port)
   out[#out + 1] = "proxies:"
   local names = {}
   local allocate = name_allocator()
@@ -346,8 +360,12 @@ local function load_ports(path)
   for line in fh:lines() do
     local port, raw = line:match("^(%d+)\t(.+)$")
     if port then
-      local link = parse.parse(raw)
-      if link then
+      local link, reason, known = parse.parse(raw)
+      if link then reason = unsupported_reason(link) elseif not known then reason = nil end
+      if reason then
+        -- Machine-readable: the caller marks exactly these links unsupported.
+        io.stderr:write("unsupported-port: " .. port .. " " .. reason .. "\n")
+      elseif link then
         out[#out + 1] = { port = tonumber(port), link = link, index = #out + 1 }
       end
     end
@@ -370,9 +388,8 @@ while i <= #arg do
   if a == "-r" then i = i + 1; args.links_file = arg[i]
   elseif a == "--provider" then args.mode = "provider"
   elseif a == "--test" then args.mode = "test"
-  elseif a == "--runtime" then args.mode = "runtime"
   elseif a == "--batch" then args.mode = "batch"
-  elseif a == "--port" or a == "--tproxy-port" then i = i + 1; args.port = tonumber(arg[i])
+  elseif a == "--port" then i = i + 1; args.port = tonumber(arg[i])
   elseif a == "--template" then i = i + 1; args.template = arg[i]
   elseif a == "--vless-template" then i = i + 1; args.vless_template = arg[i]
   elseif a == "--hy2-template" then i = i + 1; args.hy2_template = arg[i]
@@ -395,5 +412,5 @@ if args.mode == "provider" then
 elseif args.mode == "test" and args.template then
   emit_test(links, args.port or 10881, args.template, outbound_templates)
 else
-  emit_runtime(links, args.port or 61219, args.mode, outbound_templates)
+  emit_builtin_test(links, args.port or 10881, outbound_templates)
 end

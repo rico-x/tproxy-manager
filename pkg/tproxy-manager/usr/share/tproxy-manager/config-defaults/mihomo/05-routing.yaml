@@ -1,3 +1,4 @@
+# "lan" is built in; "private" would need GeoIP.dat before the first start.
 rules:
-  - GEOIP,private,DIRECT,no-resolve
+  - GEOIP,lan,DIRECT,no-resolve
   - MATCH,proxy

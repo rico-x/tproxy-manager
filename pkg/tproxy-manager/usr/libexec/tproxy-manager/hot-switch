@@ -1,0 +1,329 @@
+#!/usr/bin/lua
+-- Switches the applied server inside a running engine, without a restart.
+--
+--   hot-switch apply <engine> <live> <candidate> <config dir> <service> [drop]
+--       0: the engine uses the candidate and <live> holds it
+--       1: nothing was changed on disk; the caller restarts the engine instead
+--   hot-switch xray-api <candidate> <live> <config dir>
+--       add the API section to a candidate; 1 when this Xray must go without it
+--   hot-switch singbox-wrap <outbounds> <live> <config dir> <controller>
+--       print the managed fragment with the API section
+--   hot-switch singbox-ensure <live>
+--       after a restart: make the selector follow the file, not its own cache
+--
+-- "drop" also closes the connections that went through the previous server: after
+-- a failure they would hang until their own timeouts.
+--
+-- None of the APIs is reachable from the LAN. Xray listens on an abstract socket
+-- (a socket file would survive a crash and keep Xray from starting again), Mihomo
+-- on a socket in a root-only directory, sing-box on loopback with a secret.
+
+local nixio = require "nixio"
+local fs = require "nixio.fs"
+local jsonc = require "luci.jsonc"
+local xray_outbound = require "tproxy_manager.xray_outbound"
+
+local XRAY_API = xray_outbound.API
+local MIHOMO_SOCKET = os.getenv("TPM_MIHOMO_SOCKET") or "/var/run/tproxy-manager-mihomo/api.sock"
+local MIHOMO_PROVIDER = "/providers/proxies/tproxy-manager"
+local SELECTOR = "/proxies/proxy"
+
+local function fail(why)
+  io.stderr:write("смена без перезапуска: " .. tostring(why) .. "\n")
+  os.exit(1)
+end
+
+local function q(value) return "'" .. tostring(value):gsub("'", "'\\''") .. "'" end
+
+local function read(path)
+  local fh = io.open(path, "rb")
+  local text = fh and fh:read("*a")
+  if fh then fh:close() end
+  return text or ""
+end
+
+local function parse(path)
+  local ok, value = pcall(jsonc.parse, read(path))
+  return ok and type(value) == "table" and value or nil
+end
+
+local function write(path, text)
+  local tmp = path .. ".hot-tmp"
+  local fh = io.open(tmp, "wb")
+  local ok = fh and fh:write(text)
+  if fh then ok = fh:close() and ok end
+  ok = ok and fs.chmod(tmp, fs.stat(path, "modestr") or "rw-------") and os.rename(tmp, path)
+  if not ok then os.remove(tmp) end
+  return ok
+end
+
+local function command(line)
+  local pipe = io.popen(line .. " 2>/dev/null")
+  local out = pipe and pipe:read("*a") or ""
+  if pipe then pipe:close() end
+  return out
+end
+
+local function same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for key, value in pairs(a) do if not same(value, b[key]) then return false end end
+  for key in pairs(b) do if a[key] == nil then return false end end
+  return true
+end
+
+-- One HTTP/1.0 request: status, body. target is a socket path or host and port.
+local function request(target, method, path, body)
+  local sock
+  if target.socket then
+    sock = nixio.socket("unix", "stream")
+    if not sock or not sock:connect(target.socket) then return nil end
+  else
+    sock = nixio.connect(target.host, target.port)
+    if not sock then return nil end
+  end
+  sock:setsockopt("socket", "rcvtimeo", 5)
+  sock:setsockopt("socket", "sndtimeo", 5)
+  body = body or ""
+  sock:sendall(table.concat({
+    method .. " " .. path .. " HTTP/1.0", "Host: localhost",
+    "Authorization: Bearer " .. (target.secret or ""),
+    "Content-Type: application/json", "Content-Length: " .. #body, "", body }, "\r\n"))
+  local parts = {}
+  while true do
+    local chunk = sock:recv(8192)
+    if not chunk or #chunk == 0 then break end
+    parts[#parts + 1] = chunk
+  end
+  sock:close()
+  local text = table.concat(parts)
+  return tonumber(text:match("^HTTP/%d%.%d (%d+)")), text:match("\r\n\r\n(.*)$") or ""
+end
+
+local function get(target, path)
+  local status, body = request(target, "GET", path)
+  if status ~= 200 then return nil end
+  local ok, value = pcall(jsonc.parse, body)
+  return ok and type(value) == "table" and value or nil
+end
+
+-- Connections whose `field` list names `name`.
+local function connections(target, field, name)
+  local ids, answer = {}, get(target, "/connections")
+  for _, item in ipairs(answer and answer.connections or {}) do
+    for _, link in ipairs(type(item[field]) == "table" and item[field] or {}) do
+      if link == name then ids[#ids + 1] = item.id; break end
+    end
+  end
+  return ids
+end
+
+local function close_connections(target, ids)
+  for _, id in ipairs(ids) do request(target, "DELETE", "/connections/" .. id) end
+end
+
+-- A restart used to pick up whatever else was edited in the config directory. When
+-- something was, the running engine and the files differ, and only a restart helps.
+local function require_unchanged_config(service, dir, live)
+  local name = service:match("([^/]+)$") or ""
+  local list = jsonc.parse(command("ubus call service list " .. q('{"name":"' .. name .. '"}'))) or {}
+  local pid
+  for _, instance in pairs(list[name] and list[name].instances or {}) do
+    if instance.running then pid = instance.pid end
+  end
+  -- The command name may contain spaces and parentheses; the start time is the
+  -- 20th field after it, in ticks since boot.
+  local rest = pid and read("/proc/" .. pid .. "/stat"):match("^.*%) (.*)$")
+  if not rest then fail("ядро не запущено как " .. name) end
+  local fields = {}
+  for field in rest:gmatch("%S+") do fields[#fields + 1] = field end
+  local uptime = tonumber(read("/proc/uptime"):match("^%S+"))
+  local started = os.time() - uptime + tonumber(fields[20]) / 100
+  for file in fs.dir(dir) or function() end do
+    local path = dir .. "/" .. file
+    local stat = file:match("%.[jy][sa][om][nl]$") and path ~= live and fs.stat(path)
+    if stat and stat.mtime > started + 1 then fail(path .. " изменён после запуска ядра") end
+  end
+end
+
+local function other_fragment_has(dir, live, key)
+  for file in fs.dir(dir) or function() end do
+    local path = dir .. "/" .. file
+    if file:match("%.json$") and path ~= live and read(path):find('"' .. key .. '"%s*:') then return true end
+  end
+  return false
+end
+
+---------------------------------------------------------------- Xray
+
+local function xray_version()
+  return xray_outbound.parse_version(command("xray version"))
+end
+
+local function xray_api(candidate, live, dir)
+  local version = xray_version()
+  if not xray_outbound.has_unix_api(version) then fail("этот Xray не умеет API на unix-сокете") end
+  if other_fragment_has(dir, live, "api") then fail("API настроен в другом фрагменте") end
+  local text = read(candidate)
+  local head = text:match("^(.*)}%s*$")
+  local config = parse(candidate)
+  if not head or not config or config.api ~= nil then fail("не удалось добавить API в файл outbound") end
+  text = head:gsub("%s+$", "") .. ',\n  "api": ' .. jsonc.stringify(XRAY_API) .. "\n}\n"
+  if not same((jsonc.parse(text) or {}).api, XRAY_API) or not write(candidate, text) then
+    fail("не удалось добавить API в файл outbound")
+  end
+end
+
+-- The only outbound that differs between two files; everything else must match.
+local function changed_outbound(old, new)
+  old.remarks, new.remarks = nil, nil
+  local before, after = old.outbounds, new.outbounds
+  old.outbounds, new.outbounds = nil, nil
+  if type(before) ~= "table" or type(after) ~= "table" or #before ~= #after or not same(old, new) then return nil end
+  local found
+  for i, outbound in ipairs(after) do
+    if not same(before[i], outbound) then
+      if found or not outbound.tag or outbound.tag == "" or outbound.tag ~= before[i].tag then return nil end
+      found = outbound
+    end
+  end
+  return found
+end
+
+local function apply_xray(live, candidate, drop)
+  local old, new = parse(live), parse(candidate)
+  if not old or not new or not same(old.api, XRAY_API) then fail("у запущенного Xray ещё нет API") end
+  local outbound = changed_outbound(old, new)
+  if not outbound then fail("изменился не только сервер") end
+  if drop and not xray_outbound.removal_closes(xray_version()) then
+    fail("этот Xray не закрывает соединения удалённого сервера")
+  end
+
+  local dir = command("mktemp -d /tmp/tproxy-manager-hot.XXXXXX"):gsub("%s+$", "")
+  if dir == "" then fail("нет временного каталога") end
+  local fh = io.open(dir .. "/new.json", "wb")
+  if fh then fh:write(jsonc.stringify({ outbounds = { outbound } })); fh:close() end
+  -- There is no "replace" call. The adding process is started first and waits on its
+  -- stdin, so the time without the outbound does not include starting a process.
+  local server = "--server=unix-abstract:" .. XRAY_API.listen:sub(2)
+  local rc = os.execute("cd " .. q(dir) .. " && mkfifo out && { " ..
+    "read -r -t 10 _ <&3; xray api rmo " .. server .. " " .. q(outbound.tag) .. " >&2 && cat new.json; " ..
+    "exec >&-; cat <&3 >&2; } 3<out | xray api ado " .. server .. " >out")
+  command("rm -rf " .. q(dir))
+  if rc ~= 0 then fail("API Xray не принял сервер") end
+  if not write(live, read(candidate)) then fail("не удалось записать " .. live) end
+end
+
+---------------------------------------------------------------- Mihomo
+
+local function apply_mihomo(live, candidate, drop)
+  local api = { socket = MIHOMO_SOCKET }
+  if not get(api, MIHOMO_PROVIDER) then fail("API Mihomo не отвечает") end
+  local previous = read(live)
+  local ids = drop and connections(api, "providerChains", "tproxy-manager") or {}
+  if not write(live, read(candidate)) then fail("не удалось записать " .. live) end
+  -- Mihomo also watches the file; this call returns when the new one is in use.
+  if request(api, "PUT", MIHOMO_PROVIDER) ~= 204 then
+    write(live, previous)
+    fail("Mihomo не принял сервер")
+  end
+  close_connections(api, ids)
+end
+
+---------------------------------------------------------------- sing-box
+
+local function selector_of(config)
+  local first = config and type(config.outbounds) == "table" and config.outbounds[1]
+  if type(first) == "table" and first.type == "selector" and first.tag == "proxy" then return first end
+end
+
+local function node(config, tag)
+  for _, outbound in ipairs(config.outbounds) do if outbound.tag == tag then return outbound end end
+end
+
+local function clash_api(config)
+  return config and type(config.experimental) == "table" and config.experimental.clash_api or nil
+end
+
+local function loopback(controller)
+  local host, port = tostring(controller):gsub("^%w+://", ""):match("^(127%.%d+%.%d+%.%d+):(%d+)/?$")
+  return host, port
+end
+
+local function singbox_target(config)
+  local api = clash_api(config)
+  if type(api) ~= "table" then return nil end
+  local host, port = loopback(api.external_controller)
+  return host and { host = host, port = port, secret = api.secret }
+end
+
+local function singbox_select(target, tag)
+  local status = request(target, "PUT", SELECTOR, jsonc.stringify({ name = tag }))
+  local now = status == 204 and get(target, SELECTOR)
+  return now and now.now == tag
+end
+
+local function singbox_wrap(outbounds, live, dir, controller)
+  local host, port = loopback(controller)
+  if not host then fail("адрес API sing-box не локальный") end
+  if other_fragment_has(dir, live, "clash_api") then fail("API настроен в другом фрагменте") end
+  local secret = (clash_api(parse(live)) or {}).secret
+  if type(secret) ~= "string" or #secret < 32 then
+    local fh = io.open("/dev/urandom", "rb")
+    local bytes = fh and fh:read(16) or ""
+    if fh then fh:close() end
+    if #bytes ~= 16 then fail("не удалось создать секрет") end
+    secret = bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end)
+  end
+  io.write('{\n  "experimental": ', jsonc.stringify({ clash_api = {
+    external_controller = host .. ":" .. port, secret = secret } }), ',\n  "outbounds": ', read(outbounds), "\n}\n")
+end
+
+local function apply_singbox(live, candidate, drop)
+  local old, new = parse(live), parse(candidate)
+  local current, wanted = selector_of(old), selector_of(new)
+  local target = singbox_target(old)
+  if not current or not wanted or not target then fail("у запущенного sing-box ещё нет списка серверов") end
+  local tag = wanted.default
+  if not node(old, tag) or not same(node(old, tag), node(new, tag))
+    or not same(old.experimental, new.experimental) then
+    fail("запущенный sing-box не знает этого сервера")
+  end
+  local ids = drop and connections(target, "chains", current.default) or {}
+  if not singbox_select(target, tag) then fail("API sing-box не принял сервер") end
+  close_connections(target, ids)
+  -- The file keeps describing what is running; only the choice changes.
+  local text, count = read(live):gsub('("default"%s*:%s*")' .. current.default:gsub("%-", "%%-") .. '"',
+    "%1" .. tag .. '"', 1)
+  if count ~= 1 or not write(live, text) then fail("не удалось записать " .. live) end
+end
+
+local function singbox_ensure(live)
+  local config = parse(live)
+  local selector, target = selector_of(config), singbox_target(config)
+  if not selector or not target then fail("нет списка серверов в " .. live) end
+  for attempt = 1, 10 do
+    if singbox_select(target, selector.default) then return end
+    if attempt < 10 then nixio.nanosleep(1) end
+  end
+  fail("API sing-box не отвечает")
+end
+
+----------------------------------------------------------------
+
+local action = arg[1]
+if action == "apply" and #arg >= 6 then
+  local engine, live, candidate, dir, service = arg[2], arg[3], arg[4], arg[5], arg[6]
+  local run = ({ xray = apply_xray, mihomo = apply_mihomo, singbox = apply_singbox })[engine]
+  if not run then fail("неизвестное ядро " .. engine) end
+  require_unchanged_config(service, dir, live)
+  run(live, candidate, arg[7] == "drop")
+elseif action == "xray-api" and #arg == 4 then
+  xray_api(arg[2], arg[3], arg[4])
+elseif action == "singbox-wrap" and #arg == 5 then
+  singbox_wrap(arg[2], arg[3], arg[4], arg[5])
+elseif action == "singbox-ensure" and #arg == 2 then
+  singbox_ensure(arg[2])
+else
+  io.stderr:write("usage: hot-switch apply|xray-api|singbox-wrap|singbox-ensure ...\n")
+  os.exit(2)
+end

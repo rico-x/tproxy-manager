@@ -39,7 +39,7 @@ The converter:
 
 - Ignores empty lines.
 - Ignores lines starting with `#`.
-- Supports `vless://...`, `hysteria2://...`, `hy2://...`, and `link # comment`.
+- Supports `vless://...`, `hysteria2://...`, `hy2://...`, `vmess://...`, `trojan://...`, `ss://...`, and `link # comment`.
 - Uses the first valid proxy link from the file.
 - Reads the template as JSONC.
 - Removes comments before parsing.
@@ -91,6 +91,18 @@ The converter extracts:
 - `alpn`
 - `#fragment` as `remarks`
 
+## VLESS Transports
+
+The stock template describes only REALITY over TCP. For other links the converter adds to `streamSettings` what the template lacks:
+
+- `wsSettings`, `httpupgradeSettings`, `grpcSettings` or `xhttpSettings` by `type`, with `path`, `host`, `serviceName`, `authority`, `mode` and `extra` of the link;
+- `tlsSettings` for `security=tls`: SNI, `fp`, `alpn`, `pcs` and, for Xray older than 26, `allowInsecure`;
+- the HTTP header request for `headerType=http`.
+
+A block the template already has is not changed. Nothing is added when the template itself sets another `network` or `security`. REALITY over TCP links are not affected.
+
+`encryption=mlkem768x25519plus…` of a link replaces the template's `none`. It needs Xray 25.8.29 or newer. For an older one, and for a broken value, the converter exits with code 3 and prints the reason. Other `encryption` values are not used and `none` stays.
+
 ## Supported Hysteria 2 Fields
 
 The converter extracts from `hysteria2://` and `hy2://` links:
@@ -110,6 +122,16 @@ The converter extracts from `hysteria2://` and `hy2://` links:
 For Xray, HY2 links render to an outbound with `protocol: hysteria`, `settings.version = 2`, and `streamSettings.network = "hysteria"`. The recommended minimum Xray version for HY2 is `v26.3.27+`.
 URI fields `pinSHA256`, `ech`, and `alpn` are mapped to Xray TLS fields `pinnedPeerCertSha256`, `echConfigList`, and `alpn`.
 The `insecure` parameter is still parsed for URI compatibility, but the default HY2 template does not apply it: recent Xray builds removed `allowInsecure`, so `pinSHA256` should be used instead.
+
+## VMess, Trojan and Shadowsocks
+
+The outbound of these links is built as a whole, the template only places it with `__OUTBOUND__`. The package's own template is `/usr/share/tproxy-manager/watchdog-generic-outbound.template.jsonc`. `__REMARKS__`, `__ADDRESS__` and `__PORT__` are available there too.
+
+- `vmess://` is accepted as base64 JSON and as `vmess://uuid@host:port?...`.
+- `ss://` is accepted as SIP002 and in the older form with the whole link in base64.
+- `allowInsecure` is written only for Xray older than 26. Xray 26 gets `pcs`, the SHA-256 of the server certificate.
+
+When Xray cannot run a link (TUIC, AnyTLS, a Shadowsocks plugin, the H2, mKCP or QUIC transport) or the link is broken, the converter exits with code 3 and prints the reason to stderr as `skipping link: ...`.
 
 ## Template Placeholders
 
@@ -218,9 +240,25 @@ The default template includes:
 
 Edit the working copy in `/etc/tproxy-manager`, not the seed file in `/usr/share`.
 
+## VLESS form and the Xray version
+
+Xray 26.12.22 rejects the nested `settings.vnext` form, and versions older than 25.9.11 do not know the flat one (`address`, `port`, `id` directly in `settings`). The template needs no change: the converter asks the installed Xray for its version and prints the matching form.
+
+| Xray version | Printed form |
+| --- | --- |
+| older than 25.9.11 | nested |
+| 25.9.11 to 26.12.21 | as in the template |
+| 26.12.22 and newer | flat |
+
+VMess, Trojan and Shadowsocks are printed nested, and flat for 26.12.22 and newer.
+
+Without an installed Xray the template's form is kept. `XRAY_VERSION` sets the version by hand. An outbound with several servers or users in `vnext` is not converted, because it has no flat equivalent.
+
+Xray 26.12.22 deprecates the blocking `blackhole` outbound. For that version and newer the converter prints `freedom` with a blocking `firewall` rule, older ones keep `blackhole`. The `redirect: 127.0.0.1:1` field in the new form is a safeguard: an old Xray does not know `firewall` and would otherwise send blocked traffic out directly.
+
 ## Limitations
 
-- The converter does not remove incompatible template blocks automatically. If the link uses a different transport/security mode, the template must match it.
+- The converter does not remove incompatible template blocks automatically. Missing transport and TLS blocks are added, see "VLESS Transports".
 - If `links_file` contains multiple links, only the first valid link is used.
 - For a different generation format, override `watchdog_vless2json` with a custom script.
 

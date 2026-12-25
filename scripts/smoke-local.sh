@@ -221,6 +221,10 @@ test ! -e "$PKG_DIR/www/luci-static/resources/tproxy-manager/happ-decrypt-keys.j
 for executable in \
   "$PKG_DIR/etc/init.d/tproxy-manager" \
   "$PKG_DIR/etc/init.d/tproxy-manager-watchdog" \
+  "$PKG_DIR/etc/init.d/tproxy-manager-journal" \
+  "$PKG_DIR/usr/libexec/tproxy-manager/hot-switch" \
+  "$PKG_DIR/usr/libexec/tproxy-manager/journal" \
+  "$PKG_DIR/usr/libexec/tproxy-manager/journal-worker" \
   "$PKG_DIR/etc/init.d/tproxy-manager-mihomo" \
   "$PKG_DIR/etc/init.d/tproxy-manager-sing-box" \
   "$PKG_DIR/usr/bin/tproxy-manager.sh" \

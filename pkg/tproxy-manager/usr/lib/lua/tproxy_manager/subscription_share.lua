@@ -149,6 +149,7 @@ function M.parse_links_file(path)
   local entries = {}
   local seen = {}
   local raw = fs.readfile(path) or ""
+  proxy_links.prime_hashes(raw)
   for line in (raw .. "\n"):gmatch("([^\n]*)\n") do
     local entry = parse_link_line(line)
     if entry and not seen[entry.hash] then

@@ -135,6 +135,46 @@ do
     src:find("for%s+_%s*,") == nil and src:find("for%s+_%s+in") == nil, true)
 end
 
+group("COVERAGE: role fragments and Watchdog templates are part of a backup")
+-- Every fresh install keeps the user's own proxies and routing only in the
+-- fragment directories; a backup without them restored a router with no rules.
+do
+  local U = { mihomo_profile_config_dir = "/etc/mihomo/custom.d" }
+  for _i, case in ipairs({
+    { "mihomo",   "etc/mihomo/tproxy-manager.d/03-proxies-user.yaml", true },
+    { "singbox",  "etc/sing-box/tproxy-manager.d/05-routing.json",    true },
+    { "mihomo",   "etc/mihomo/custom.d/05-routing.yaml",              true },
+    { "watchdog", "etc/tproxy-manager/watchdog-outbound.template.jsonc", true },
+    { "mihomo",   "etc/mihomo/other.d/05-routing.yaml",               false },
+    { "mihomo",   "etc/mihomo/tproxy-manager.d/sub/x.yaml",           false },
+    { "mihomo",   "etc/mihomo/tproxy-manager.d/x.sh",                 false },
+    { "singbox",  "etc/sing-box/tproxy-manager.d/.x.json",            false },
+    { "xray",     "etc/mihomo/tproxy-manager.d/03-proxies-user.yaml", false },
+    { "watchdog", "etc/tproxy-manager/other.template.jsonc",          false },
+  }) do
+    t((case[3] and "accepts " or "refuses ") .. case[1] .. ": " .. case[2],
+      backup.is_allowed_path(case[1], case[2], U) and true or false, case[3])
+  end
+  -- An option pointing at a system directory must not widen what may be written.
+  t("refuses a system directory named by the option",
+    backup.is_allowed_path("singbox", "etc/x.json", { singbox_profile_config_dir = "/etc" }) and true or false, false)
+
+  local listed = {}
+  for _i, item in ipairs(backup.list_files({})) do listed[item.path] = (listed[item.path] or 0) + 1 end
+  local missing, repeated = 0, 0
+  for _i, dir in ipairs({ "/etc/mihomo/tproxy-manager.d", "/etc/sing-box/tproxy-manager.d" }) do
+    local it = fs.dir(dir)
+    if it then for name in it do
+      if name:match("^[^.].*%.yaml$") or name:match("^[^.].*%.json$") then
+        if not listed[dir .. "/" .. name] then missing = missing + 1 end
+      end
+    end end
+  end
+  for _p, n in pairs(listed) do if n > 1 then repeated = repeated + 1 end end
+  t("every live fragment is listed", missing, 0)
+  t("no file is listed twice", repeated, 0)
+end
+
 group("CLEANUP: discard_export removes the whole private directory")
 backup.discard_export(archive)
 t("the private directory is gone", fs.stat(outdir), nil)

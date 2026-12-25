@@ -39,7 +39,9 @@ local function run_mihomo_version(args)
   for __, arg in ipairs(args or {}) do
     parts[#parts + 1] = utils.shellescape(arg)
   end
-  return run_cmd_capture(table.concat(parts, " "))
+  local cmd = table.concat(parts, " ")
+  if args[1] == "install" or args[1] == "rollback" then return utils.run_version_change(cmd) end
+  return run_cmd_capture(cmd)
 end
 
 local function parse_tsv_versions(text)
@@ -186,8 +188,7 @@ local function render(ctx)
   local m = ctx.m
   local fval, fval_last = ctx.fval, ctx.fval_last
   local self_url, redirect_here = ctx.self_url, ctx.redirect_here
-  local combined_log, set_err, get_err, set_info, get_info =
-    ctx.combined_log, ctx.set_err, ctx.get_err, ctx.set_info, ctx.get_info
+  local combined_log, set_err, set_info = ctx.combined_log, ctx.set_err, ctx.set_info
   local service_block = ctx.service_block
   local profile_dir = ctx.uci:get(ctx.PKG, "main", "mihomo_profile_config_dir")
     or "/etc/mihomo/tproxy-manager.d"
@@ -283,17 +284,16 @@ local function render(ctx)
     local dv = sec:option(DummyValue, "_mihomo_version")
     dv.rawhtml = true
     function dv.cfgvalue()
-      local status_rc, status_out = run_mihomo_version({ "status" })
+      local status_rc, status_out = run_mihomo_version({ "overview" })
       local status = utils.parse_kv_text(status_out)
-      local list_rc, list_out = run_mihomo_version({ "list" })
-      local versions = list_rc == 0 and parse_tsv_versions(list_out) or {}
+      local versions = status_rc == 0 and parse_tsv_versions(status_out) or {}
       local color = status.STATUS_COLOR or "gray"
       local css_color = color == "green" and "var(--tpm-ok)" or color == "blue" and "var(--primary-color-medium,#2563eb)" or color == "orange" and "var(--tpm-warn)" or "var(--tpm-muted)"
       local rows = {}
       rows[#rows + 1] = "<details><summary><strong>" .. _("Mihomo version") .. "</strong></summary>"
       rows[#rows + 1] = "<div class='box editor-wrap editor-680' style='margin-top:.5rem'>"
       rows[#rows + 1] = string.format([[
-<div style="display:grid;grid-template-columns:12rem 1fr;gap:.35rem .7rem;align-items:center">
+<div style="display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr);overflow-wrap:anywhere;gap:.35rem .7rem;align-items:center">
   <div>%s</div><div><code>%s</code></div>
   <div>%s</div><div><span style="font-weight:700;color:%s">%s</span></div>
   <div>%s</div><div>%s</div>
@@ -321,12 +321,12 @@ local function render(ctx)
       rows[#rows + 1] = "<button class='cbi-button cbi-button-reset' name='_mihomo_rollback' value='1' onclick=\"return confirm('" .. pcdata(_("Rollback Mihomo to previous binary?")) .. "')\"" .. ((status.BACKUP_FILE or "") == "" and " disabled" or "") .. ">" .. _("Rollback previous binary") .. "</button>"
       rows[#rows + 1] = "</div>"
       rows[#rows + 1] = "<div style='margin-top:.7rem'>"
-      rows[#rows + 1] = "<select name='mihomo_install_tag' style='max-width:18rem'>"
+      rows[#rows + 1] = "<select name='mihomo_install_tag' style='max-width:100%;width:18rem'>"
       for __, item in ipairs(versions) do
         local suffix = item.prerelease and " prerelease" or ""
         rows[#rows + 1] = string.format("<option value='%s'>%s%s · %s</option>", pcdata(item.tag), pcdata(item.tag), pcdata(suffix), pcdata(item.published))
       end
-      if #versions == 0 then rows[#rows + 1] = "<option value=''>" .. pcdata(_("No repository versions available")) .. "</option>" end
+      if #versions == 0 then rows[#rows + 1] = "<option value=''>" .. pcdata(_("Press \"Refresh versions\" to load the list")) .. "</option>" end
       rows[#rows + 1] = "</select> "
       rows[#rows + 1] = "<button class='cbi-button cbi-button-apply' name='_mihomo_install_version' value='1' onclick=\"return confirm('" .. pcdata(_("Install selected Mihomo version?")) .. "')\">" .. _("Install selected version") .. "</button>"
       rows[#rows + 1] = "</div>"
@@ -347,8 +347,8 @@ local function render(ctx)
       return "<details><summary><strong>" .. _("System log (logread)") .. "</strong></summary>" ..
              "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
              pcdata(combined_log()) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action small-btn' style='margin-right:4px; padding:0; border:0' name='_refreshlog_mihomo' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove small-btn' style='padding:0; border:0' name='_clearlog_mihomo' value='1'>" .. _("Clear") .. "</button></div>" ..
+             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_refreshlog_mihomo' value='1'>" .. _("Refresh") .. "</button> " ..
+             "<button class='cbi-button cbi-button-remove' name='_clearlog_mihomo' value='1'>" .. _("Clear") .. "</button></div>" ..
              "</div></details>"
     end
   end
@@ -490,7 +490,7 @@ local function render(ctx)
         pcdata(_("Delete selected file?")),
         pcdata(_("Delete"))
       )
-      buf[#buf+1] = "</div><div style='height:5px'></div>"
+      buf[#buf+1] = "</div>"
       local dvsel = sx:option(DummyValue, "_selector_mihomo"); dvsel.rawhtml=true
       function dvsel.cfgvalue() return table.concat(buf) end
     end
@@ -508,8 +508,7 @@ local function render(ctx)
   <div class="tpm-codebox">
     <textarea name="mihomo_text" rows="22" spellcheck="false">]] .. pcdata(content) .. [[</textarea>
   </div>
-</div>
-<div style="height:5px"></div>]]
+</div>]]
       end
 
       local bsave = sx:option(Button, "_savemihomo"); bsave.title = ""; bsave.inputtitle = _("Save")
@@ -559,19 +558,9 @@ local function render(ctx)
       return "<details><summary>" .. _("Last validation result") .. "</summary>" ..
              "<div class='box editor-wrap editor-680'><pre style='white-space:pre-wrap'>" ..
              pcdata(out ~= "" and out or _("(not run yet)")) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action small-btn' style='margin-right:4px; padding:0; border:0' name='_test_mihomo' value='1'>" .. _("Validate configuration") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove small-btn' style='padding:0; border:0' name='_clearlog_mihomo_config' value='1'>" .. _("Clear") .. "</button></div>" ..
+             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_test_mihomo' value='1'>" .. _("Validate configuration") .. "</button> " ..
+             "<button class='cbi-button cbi-button-remove' name='_clearlog_mihomo_config' value='1'>" .. _("Clear") .. "</button></div>" ..
              "</div></details>"
-    end
-
-    local msg = sx:option(DummyValue, "_mihomo_msgs"); msg.rawhtml = true; msg.title = ""
-    function msg.cfgvalue()
-      local e = get_err(); local i = get_info()
-      local out = {}
-      if e ~= "" then out[#out+1] = "<div class='msg err'>"..pcdata(e).."</div>" end
-      if i ~= "" then out[#out+1] = "<div class='msg info'>"..pcdata(i).."</div>" end
-      if i ~= "" then set_info(nil) end
-      return table.concat(out)
     end
   end
 end

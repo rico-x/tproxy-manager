@@ -102,12 +102,17 @@ Supported commands:
 ```txt
 tproxy-manager.sh start [-q] [bypass|only]
 tproxy-manager.sh restart [-q] [bypass|only]
+tproxy-manager.sh refresh [-q]
 tproxy-manager.sh stop
 tproxy-manager.sh status
 tproxy-manager.sh diag
 ```
 
 The optional `[bypass|only]` argument overrides `port_mode` only for the current run.
+
+`refresh` re-applies the rules when the LAN addresses have changed, for example after the ISP delegated a new IPv6 prefix. The port mode stays the one the rules were started with. It also completes a start that was postponed because an interface was missing. It never turns on interception that is off. `/etc/hotplug.d/iface/95-tproxy-manager` calls it 5 seconds after `ifup` and `ifupdate` events.
+
+`start` warns when nothing listens on the TPROXY TCP port but still applies the rules: at boot the engine may start later.
 
 ## UCI Configuration
 

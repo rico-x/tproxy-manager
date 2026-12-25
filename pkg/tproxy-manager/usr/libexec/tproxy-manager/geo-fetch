@@ -1,0 +1,44 @@
+#!/bin/sh
+# geo-fetch URL DEST: download one GEO file and replace DEST only when the result
+# is complete. A published "<url>.sha256sum" must match; without one only the
+# size is checked. On any failure the previous file stays in place.
+set -u
+
+URL="${1:-}"
+DEST="${2:-}"
+[ -n "$URL" ] && [ -n "$DEST" ] || { echo "usage: $0 <url> <dest>" >&2; exit 2; }
+
+fail() { echo "$1" >&2; exit 1; }
+
+DIR="$(dirname "$DEST")"
+mkdir -p "$DIR" || fail "cannot create $DIR"
+TMP="$(mktemp "$DEST.tmp.XXXXXX")" || fail "cannot create a temporary file in $DIR"
+SUM="$TMP.sum"
+trap 'rm -f "$TMP" "$SUM"' EXIT
+trap 'exit 1' HUP INT TERM
+
+fetch() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -L --fail --silent --show-error --connect-timeout 15 \
+      --speed-limit 1024 --speed-time 60 --max-time "$3" -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -T 60 -O "$2" "$1"
+  else
+    echo "no curl/wget" >&2
+    return 1
+  fi
+}
+
+fetch "$URL" "$TMP" 1800 || fail "download failed"
+[ "$(wc -c < "$TMP")" -ge 1024 ] || fail "downloaded file is too small"
+
+if fetch "$URL.sha256sum" "$SUM" 60 2>/dev/null; then
+  want="$(awk 'NR == 1 { print tolower($1) }' "$SUM")"
+  # Some servers answer any path with a page; only a real digest is binding.
+  if printf '%s' "$want" | grep -Eq '^[0-9a-f]{64}$'; then
+    [ "$(sha256sum "$TMP" | awk '{ print $1 }')" = "$want" ] || fail "sha256 mismatch"
+  fi
+fi
+
+chmod 0644 "$TMP"
+mv "$TMP" "$DEST" || fail "cannot replace $DEST"

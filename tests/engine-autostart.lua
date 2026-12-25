@@ -524,6 +524,38 @@ do
     engines.service_state(noinst) ~= "missing", true)
 end
 
+-- rc.common scripts are not started for their status: procd is asked. The answers
+-- must read exactly as the script would have printed them.
+do
+  print("\n-- the status of a procd service comes from procd --")
+  local real, asked, answer = package.loaded["ubus"], 0, nil
+  package.loaded["ubus"] = { connect = function()
+    return { close = function() end, call = function(_, object, method, args)
+      asked = asked + 1
+      if object ~= "service" or method ~= "list" then return nil end
+      return answer and answer(args.name)
+    end }
+  end }
+  local svc = "/etc/init.d/tproxy-manager-mihomo"
+  local function says(instances)
+    answer = function(name) return { [name] = { instances = instances } } end
+    return engines.status_text(svc)
+  end
+  check("running", says({ a = { running = true } }), "running")
+  check("not running", says({ a = { running = false } }), "not running")
+  check("partly running", says({ a = { running = true }, b = { running = false } }), "running (1/2)")
+  check("no instances", says(nil), "active with no instances")
+  check("  and its state", engines.service_state(svc), "no_instances")
+  answer = function() return {} end
+  check("unknown to procd", engines.status_text(svc), "inactive")
+  asked = 0
+  engines.status_text("/etc/init.d/tproxy-manager")
+  check("a script with its own status is started", asked, 0)
+  local own = stub("svc-elsewhere"); fs.writefile(own .. ".running", "")
+  check("so is one outside /etc/init.d", engines.status_text(own) .. asked, "running0")
+  package.loaded["ubus"] = real
+end
+
 -- A switch must drop "unsupported" results and nothing else. That status describes
 -- the engine that was active when the link was last checked, so carried across a
 -- switch it keeps claiming a link is unusable when the engine now running handles

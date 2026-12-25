@@ -207,10 +207,10 @@ msgid "Looks valid: IPv4/IPv6, optionally CIDR. Lines starting with # or ; are i
 msgstr "Похоже на корректный формат: IPv4/IPv6, опционально CIDR. Строки, начинающиеся с # или ;, игнорируются."
 
 msgid "DHCP leases (quick add to src only/bypass v4)"
-msgstr "DHCP leases (быстрое добавление в src only/bypass v4)"
+msgstr "Аренды DHCP (быстро добавить источник IPv4 в only или bypass)"
 
 msgid "No active leases."
-msgstr "Нет активных leases."
+msgstr "Нет активных аренд."
 
 msgid "Name"
 msgstr "Имя"
@@ -771,16 +771,16 @@ msgid "Update all subscriptions"
 msgstr "Обновить все подписки"
 
 msgid "URL or Happ link"
-msgstr "URL или Happ link"
+msgstr "URL или ссылка Happ"
 
-msgid "Refresh timer, sec"
-msgstr "Таймер обновления, сек"
+msgid "Refresh timer, hours"
+msgstr "Таймер обновления, часы"
 
 msgid "Request timeout, sec"
 msgstr "Таймаут запроса, сек"
 
 msgid "Additional headers: one Name: value pair per line."
-msgstr "Дополнительные headers: по одной паре Name: value на строку."
+msgstr "Дополнительные заголовки: по одной паре Name: value на строку."
 
 msgid "Save subscription"
 msgstr "Сохранить подписку"
@@ -866,6 +866,15 @@ msgstr "Период исключения: часы"
 msgid "Exclusion period: minutes"
 msgstr "Период исключения: минуты"
 
+msgid "Only update subscriptions, do not switch"
+msgstr "Только обновлять подписки, не переключать"
+
+msgid "Subscriptions and background link checks keep running on schedule, but the current connection is not checked and is never switched automatically."
+msgstr "Подписки и фоновая проверка ссылок работают по расписанию, но текущее подключение не проверяется и автоматически не переключается."
+
+msgid "Subscriptions-only mode: the current connection is not checked or switched automatically."
+msgstr "Режим «только обновление подписок»: текущее подключение автоматически не проверяется и не переключается."
+
 msgid "Background link check"
 msgstr "Фоновая проверка ссылок"
 
@@ -885,7 +894,7 @@ msgid "Batch concurrency"
 msgstr "Параллельность batch"
 
 msgid "Fallback to old check"
-msgstr "Fallback на старую проверку"
+msgstr "При сбое проверять по одной"
 
 msgid "Save Watchdog settings"
 msgstr "Сохранить настройки Watchdog"
@@ -1118,11 +1127,11 @@ msgstr "Сохранить настройки расшаривания"
 msgid "Shared"
 msgstr "В подписке"
 
-msgid "Added line must start with vless://, hysteria2:// or hy2://"
-msgstr "Добавляемая строка должна начинаться с vless://, hysteria2:// или hy2://"
+msgid "Added line must start with one of:"
+msgstr "Добавляемая строка должна начинаться с одного из:"
 
-msgid "Link must start with vless://, hysteria2:// or hy2://"
-msgstr "Ссылка должна начинаться с vless://, hysteria2:// или hy2://"
+msgid "Link must start with one of:"
+msgstr "Ссылка должна начинаться с одного из:"
 
 msgid "Proxy link list"
 msgstr "Список proxy-ссылок"
@@ -1188,7 +1197,7 @@ msgid "Current version"
 msgstr "Текущая версия"
 
 msgid "Latest stable"
-msgstr "Последняя stable"
+msgstr "Последняя стабильная"
 
 msgid "Router architecture"
 msgstr "Архитектура роутера"
@@ -1223,8 +1232,8 @@ msgstr "Откатить Xray на предыдущий бинарь?"
 msgid "Rollback previous binary"
 msgstr "Откатить предыдущий бинарь"
 
-msgid "No repository versions available"
-msgstr "Версии из репозитория недоступны"
+msgid "Press \"Refresh versions\" to load the list"
+msgstr "Нажмите «Проверить обновления», чтобы загрузить список"
 
 msgid "Install selected Xray version?"
 msgstr "Установить выбранную версию Xray?"
@@ -1717,9 +1726,6 @@ msgstr "Запрос отклонён: отсутствует или невер�
 msgid "A full link check is already running."
 msgstr "Полная проверка ссылок уже выполняется."
 
-msgid "Full link check started in the background; reload the page to see results as they arrive."
-msgstr "Полная проверка ссылок запущена в фоне; обновите страницу, чтобы увидеть результаты по мере готовности."
-
 msgid "Links total"
 msgstr "Всего ссылок"
 
@@ -1854,3 +1860,484 @@ msgstr "Сгенерированный конфиг Mihomo не прошёл п�
 
 msgid "Could not preserve the current Mihomo managed config."
 msgstr "Не удалось сохранить текущий управляемый конфиг Mihomo."
+
+msgid "Set a source or a destination: logging everything would overload the router."
+msgstr "Укажите источник или назначение: запись всего трафика перегрузит роутер."
+
+msgid "Source must be an IP address, a CIDR subnet or a MAC address."
+msgstr "Источник: IP-адрес, подсеть CIDR или MAC-адрес."
+
+msgid "Destination must be an IP address, a CIDR subnet or a domain."
+msgstr "Назначение: IP-адрес, подсеть CIDR или домен."
+
+msgid "Port must be a number from 1 to 65535."
+msgstr "Порт: число от 1 до 65535."
+
+msgid "Duration must be from 1 to 240 minutes."
+msgstr "Длительность: от 1 до 240 минут."
+
+msgid "Source and destination belong to different IP versions."
+msgstr "Источник и назначение относятся к разным версиям IP."
+
+msgid "The router could not resolve this domain."
+msgstr "Роутер не смог разрешить этот домен."
+
+msgid "nftables rejected the journal rules. See the system log."
+msgstr "nftables отклонил правила журнала. Подробности в системном логе."
+
+msgid "The journal could not be started. See the system log."
+msgstr "Не удалось запустить журнал. Подробности в системном логе."
+
+msgid "All"
+msgstr "Все"
+
+msgid "Through proxy"
+msgstr "Через прокси"
+
+msgid "Direct: router"
+msgstr "Напрямую: роутер"
+
+msgid "Direct: proxy engine"
+msgstr "Напрямую: ядро"
+
+msgid "Blocked: router"
+msgstr "Заблокировано: роутер"
+
+msgid "Blocked: proxy engine"
+msgstr "Заблокировано: ядро"
+
+msgid "No engine decision"
+msgstr "Без решения ядра"
+
+msgid "interface is not intercepted"
+msgstr "интерфейс не перехватывается"
+
+msgid "not TCP or UDP"
+msgstr "не TCP и не UDP"
+
+msgid "already marked"
+msgstr "пакет уже помечен"
+
+msgid "addressed to the router itself or broadcast"
+msgstr "адресовано самому роутеру или широковещательный"
+
+msgid "source is outside the LAN subnets"
+msgstr "источник вне подсетей LAN"
+
+msgid "source is not in the \"only\" list"
+msgstr "источника нет в списке only"
+
+msgid "source is in the bypass list"
+msgstr "источник в списке bypass"
+
+msgid "directly connected network"
+msgstr "непосредственно подключённая сеть"
+
+msgid "destination network is excluded"
+msgstr "сеть назначения в исключениях"
+
+msgid "destination address is excluded"
+msgstr "адрес назначения в исключениях"
+
+msgid "port is excluded"
+msgstr "порт в исключениях"
+
+msgid "port is not in the \"only\" list"
+msgstr "порта нет в списке only"
+
+msgid "interception is off"
+msgstr "перехват выключен"
+
+msgid "did not match the interception rules"
+msgstr "не подошло под правила перехвата"
+
+msgid "nothing listens on the TPROXY port"
+msgstr "порт TPROXY никто не слушает"
+
+msgid "to proxy engine"
+msgstr "в ядро прокси"
+
+msgid "direct"
+msgstr "напрямую"
+
+msgid "blocked"
+msgstr "заблокировано"
+
+msgid "handled by the engine's DNS"
+msgstr "обработано DNS ядра"
+
+msgid "unknown outbound"
+msgstr "неизвестный outbound"
+
+msgid "not traced"
+msgstr "не отслежено"
+
+msgid "no record"
+msgstr "нет записи"
+
+msgid "Journal is running, time left:"
+msgstr "Журнал включён, осталось:"
+
+msgid "Journal is stopped."
+msgstr "Журнал выключен."
+
+msgid "Journal has stopped."
+msgstr "Журнал остановлен."
+
+msgid "No connections match yet. Open the site or the app on the client."
+msgstr "Подходящих подключений пока нет. Откройте сайт или приложение на клиенте."
+
+msgid "No records in this group."
+msgstr "В этой группе записей нет."
+
+msgid "No response from the router, retrying."
+msgstr "Роутер не отвечает, повторяем запрос."
+
+msgid "packets:"
+msgstr "пакетов:"
+
+msgid "The journal could not be stopped. See the system log."
+msgstr "Не удалось остановить журнал. Подробности в системном логе."
+
+msgid "Connection journal"
+msgstr "Журнал подключений"
+
+msgid "%d min"
+msgstr "%d мин"
+
+msgid "The engine log is used as it is configured. If the engine column stays empty, turn on the detailed engine log."
+msgstr "Используется лог ядра в текущей настройке. Если колонка ядра пуста, включите подробный лог ядра."
+
+msgid "The proxy engine was not running, so only router decisions are recorded."
+msgstr "Ядро прокси не было запущено, поэтому пишутся только решения роутера."
+
+msgid "The proxy engine is started by a third-party init script or without a config directory, so its log level was not changed."
+msgstr "Ядро запускается сторонним init-скриптом или без каталога конфигов, поэтому уровень его лога не менялся."
+
+msgid "The engine did not accept the detailed log settings. They were reverted and the engine log is used as it is."
+msgstr "Ядро не приняло настройки подробного лога. Они отменены, используется лог ядра в текущей настройке."
+
+msgid "Shows how each connection is decided on both levels: by the router's rules and then by the proxy engine."
+msgstr "Показывает решение по каждому подключению на двух уровнях: по правилам роутера, затем в ядре прокси."
+
+msgid "Source (IP, subnet or MAC)"
+msgstr "Источник (IP, подсеть или MAC)"
+
+msgid "Destination (IP, subnet or domain)"
+msgstr "Назначение (IP, подсеть или домен)"
+
+msgid "Destination port"
+msgstr "Порт назначения"
+
+msgid "Record"
+msgstr "Записывать"
+
+msgid "New connections"
+msgstr "Новые подключения"
+
+msgid "Every packet"
+msgstr "Каждый пакет"
+
+msgid "Stop after"
+msgstr "Остановить через"
+
+msgid "Detailed proxy engine log"
+msgstr "Подробный лог ядра прокси"
+
+msgid "Needed to see what the engine sends directly or blocks. The engine restarts when the journal starts and stops, open connections drop."
+msgstr "Нужен, чтобы видеть, что ядро отправляет напрямую или блокирует. При включении и выключении журнала ядро перезапускается, открытые соединения рвутся."
+
+msgid "Restart with this filter"
+msgstr "Перезапустить с этим фильтром"
+
+msgid "Start journal"
+msgstr "Включить журнал"
+
+msgid "Stop journal"
+msgstr "Выключить журнал"
+
+msgid "Time"
+msgstr "Время"
+
+msgid "Destination"
+msgstr "Назначение"
+
+msgid "Router"
+msgstr "Роутер"
+
+msgid "Proxy engine"
+msgstr "Ядро прокси"
+
+msgid "Only:"
+msgstr "Только:"
+
+msgid "Show all resources"
+msgstr "Показать все ресурсы"
+
+msgid "Connections: %d, from %s to %s"
+msgstr "Подключений: %d, с %s по %s"
+
+msgid "hosts:"
+msgstr "узлов:"
+
+msgid "Other resources:"
+msgstr "Остальные ресурсы:"
+
+msgid "Direct"
+msgstr "Напрямую"
+
+msgid "Blocked"
+msgstr "Заблокировано"
+
+msgid "No decision"
+msgstr "Без решения"
+
+msgid "Choose from DHCP leases"
+msgstr "Выбрать из DHCP-аренд"
+
+msgid "No active DHCP leases"
+msgstr "Активных DHCP-аренд нет"
+
+msgid "Traffic by resource"
+msgstr "Анализ трафика по ресурсам"
+
+msgid "Choose a resource to see only its connections in the journal."
+msgstr "Выберите ресурс, чтобы видеть в журнале только его подключения."
+
+msgid "By domain"
+msgstr "По доменам"
+
+msgid "By host"
+msgstr "По узлам"
+
+msgid "Resource"
+msgstr "Ресурс"
+
+msgid "Connections"
+msgstr "Подключения"
+
+msgid "The check is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."
+msgstr "Проверка продолжается в фоне: серверы перебираются по очереди. Результат появится в логе Watchdog и в поле «Последний результат»."
+
+msgid "Rotation is already running."
+msgstr "Ротация уже выполняется."
+
+#: utils.lua
+msgid "The version change is still running in the background. The result will appear in the system log; reload the page in a minute to see the installed version."
+msgstr "Смена версии продолжается в фоне. Результат появится в системном журнале, а установленная версия будет видна, если обновить страницу через минуту."
+
+msgid "Rotation is still running in the background: servers are being tried in turn. The result will appear in the Watchdog log and under Last result."
+msgstr "Ротация продолжается в фоне: серверы перебираются по очереди. Результат появится в логе Watchdog и в поле «Последний результат»."
+
+msgid "The journal could not be cleared. See the system log."
+msgstr "Не удалось очистить журнал. Подробности в системном логе."
+
+msgid "Clear journal"
+msgstr "Очистить журнал"
+
+msgid "One or several addresses separated by spaces. All answer: the link is used as usual. Some answer: low priority. None: the link is not used."
+msgstr "Один или несколько адресов через пробел. Ответили все: ссылка используется как обычно. Ответила часть: низкий приоритет. Не ответил ни один: ссылка не используется."
+
+msgid "Low priority, no answer from:"
+msgstr "Низкий приоритет, нет ответа от:"
+
+msgid "Partial"
+msgstr "Частично"
+
+msgid "ACTIVE"
+msgstr "АКТИВНА"
+
+msgid "active engine"
+msgstr "активно"
+
+msgid "Active link"
+msgstr "Активная ссылка"
+
+msgid "Checked at"
+msgstr "Время проверки"
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Failures in a row"
+msgstr "Ошибок подряд"
+
+msgid "HTTP code"
+msgstr "Код HTTP"
+
+msgid "Last full link check"
+msgstr "Последняя полная проверка"
+
+msgid "Last result"
+msgstr "Последний результат"
+
+msgid "Links working"
+msgstr "Рабочих ссылок"
+
+msgid "Running"
+msgstr "Работает"
+
+msgid "links:"
+msgstr "ссылок:"
+
+msgid "local"
+msgstr "локальная"
+
+msgid "not updated yet"
+msgstr "ещё не обновлялась"
+
+msgid "The full link check was interrupted: %d of %d checked."
+msgstr "Полная проверка ссылок прервана: проверено %d из %d."
+
+msgid "The last full link check failed, see the Watchdog log."
+msgstr "Последняя полная проверка завершилась ошибкой, подробности в логе Watchdog."
+
+msgid "Full link check: preparing the list"
+msgstr "Полная проверка: готовится список ссылок"
+
+msgid "Full link check: %d of %d checked"
+msgstr "Полная проверка: проверено %d из %d"
+
+msgid "Being checked"
+msgstr "Проверяется сейчас"
+
+msgid "Queued"
+msgstr "В очереди"
+
+msgid "Full link check started in the background."
+msgstr "Полная проверка ссылок запущена в фоне."
+
+msgid "Full link check completed."
+msgstr "Полная проверка завершена."
+
+msgid "Refresh the list"
+msgstr "Обновить список"
+
+msgid "Find out the exit country"
+msgstr "Определять страну выхода"
+
+msgid "Prefer the same country when switching"
+msgstr "Предпочитать ту же страну при переключении"
+
+msgid "Links that answer on every address go first, among them those of the same country. The country is set by the link applied by hand."
+msgstr "Сначала пробуются ссылки, ответившие на все адреса, среди них первыми идут ссылки той же страны. Страну задаёт ссылка, применённая вручную."
+
+msgid "Country"
+msgstr "Страна"
+
+msgid "Order"
+msgstr "Порядок"
+
+msgid "as in the file"
+msgstr "как в файле"
+
+msgid "by country, working first"
+msgstr "по странам, сначала рабочие"
+
+msgid "no answer through the proxy"
+msgstr "нет ответа через proxy"
+
+msgid "the router has no internet access"
+msgstr "у роутера нет интернета"
+
+msgid "switched to another link"
+msgstr "переключено на другую ссылку"
+
+msgid "no working link found"
+msgstr "рабочая ссылка не найдена"
+
+msgid "link applied"
+msgstr "ссылка применена"
+
+msgid "link applied, but the proxy does not answer"
+msgstr "ссылка применена, но proxy не отвечает"
+
+msgid "the check failed"
+msgstr "проверка не удалась"
+
+msgid "h"
+msgstr "ч"
+
+msgid "min"
+msgstr "мин"
+
+msgid "subscription response exceeds the download size limit"
+msgstr "ответ подписки превышает лимит размера загрузки"
+
+msgid "subscription response exceeds the size limit"
+msgstr "ответ подписки превышает лимит размера"
+
+msgid "decompressed subscription response exceeds the size limit"
+msgstr "распакованный ответ подписки превышает лимит размера"
+
+msgid "subscription response could not be decompressed"
+msgstr "не удалось распаковать ответ подписки"
+
+msgid "subscription response is not a valid gzip stream"
+msgstr "ответ подписки повреждён: неверный gzip"
+
+msgid "could not create a private working directory for the download"
+msgstr "не удалось создать рабочий каталог для загрузки"
+
+msgid "could not create a private temp file for the download"
+msgstr "не удалось создать временный файл для загрузки"
+
+msgid "subscription link not found"
+msgstr "ссылка подписки не найдена"
+
+msgid "could not stage the capture shutdown"
+msgstr "не удалось подготовить выключение захвата"
+
+msgid "could not save the capture shutdown"
+msgstr "не удалось сохранить выключение захвата"
+
+msgid "the capture is still marked enabled"
+msgstr "захват остался отмечен включённым"
+
+msgid "capture service did not start"
+msgstr "служба захвата не запустилась"
+
+msgid "capture started but the enabled flag could not be saved"
+msgstr "захват запущен, но не удалось сохранить признак включения"
+
+msgid "unable to read enough randomness for a secure capture token"
+msgstr "не удалось получить случайные данные для токена захвата"
+
+msgid "could not stage the capture settings"
+msgstr "не удалось подготовить настройки захвата"
+
+msgid "could not save the capture settings"
+msgstr "не удалось сохранить настройки захвата"
+
+msgid "nixio is required for raw capture service"
+msgstr "для службы захвата нужен nixio"
+
+msgid "watchdog is busy with another operation"
+msgstr "watchdog занят другой операцией"
+
+msgid "subscription not found"
+msgstr "подписка не найдена"
+
+msgid "JSON x-ui subscriptions are not supported yet"
+msgstr "подписки JSON x-ui пока не поддерживаются"
+
+msgid "unsupported subscription type"
+msgstr "неподдерживаемый тип подписки"
+
+msgid "subscription URL is empty"
+msgstr "URL подписки пуст"
+
+msgid "could not process the subscription URL"
+msgstr "не удалось обработать URL подписки"
+
+msgid "the response has no valid proxy links"
+msgstr "ответ не содержит валидных proxy-ссылок"
+
+msgid "the subscription URL must start with http://, https:// or happ://"
+msgstr "URL подписки должен начинаться с http://, https:// или happ://"
+
+msgid "could not decrypt the Happ link"
+msgstr "не удалось расшифровать ссылку Happ"
+
+msgid "Subscriptions updated: %d, ok: %d, failed: %d"
+msgstr "Обновлялось подписок: %d, успешно: %d, с ошибкой: %d"

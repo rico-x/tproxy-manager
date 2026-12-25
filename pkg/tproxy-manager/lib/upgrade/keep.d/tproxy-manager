@@ -1,0 +1,7 @@
+/etc/tproxy-manager
+/etc/xray/*.json
+/etc/mihomo/*.yaml
+/etc/mihomo/tproxy-manager.d
+/etc/sing-box/*.json
+/etc/sing-box/tproxy-manager.d
+/usr/bin/tproxy-manager-geo-update.sh

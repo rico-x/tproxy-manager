@@ -2,14 +2,15 @@
 
 local jsonc = require "luci.jsonc"
 local parse = require "tproxy_manager.proxy_parse"
+local outbound = require "tproxy_manager.proxy_outbound"
 
 local function usage()
   io.stderr:write([[
 Usage:
   proxy2singbox.lua -r <links_file> --outbounds [outbound templates]
+  proxy2singbox.lua --selector <hash> --index <file> [outbound templates]
   proxy2singbox.lua -r <links_file> --test --port <port> [--template <file>] [outbound templates]
   proxy2singbox.lua -r <links_file> --batch --ports <file> [--template <file>] [outbound templates]
-  proxy2singbox.lua -r <links_file> --runtime --tproxy-port <port> [outbound templates]
 
 Outbound templates:
   --vless-template <file>  JSONC object merged into every generated VLESS outbound
@@ -63,7 +64,10 @@ local function vless_outbound(link, tag)
 end
 
 local function unsupported_reason(link)
-  if link.protocol ~= "vless" then return nil end
+  if link.protocol == "hy2" then return nil end
+  if link.protocol ~= "vless" then return outbound.unsupported("singbox", link) end
+  local _, reason = outbound.vless_encryption("singbox", link.encryption)
+  if reason then return reason end
   local network = parse.trim(link.network ~= "" and link.network or "tcp"):lower()
   if network == "tcp" or network == "ws" or network == "grpc" then
     return nil
@@ -152,6 +156,7 @@ local function outbound_for(link, tag, templates)
   if link.protocol == "hy2" then
     return apply_outbound_template(templates.hy2, link, tag, hy2_outbound(link, tag))
   end
+  if link.protocol ~= "vless" then return outbound.singbox(link, tag) end
   return apply_outbound_template(templates.vless, link, tag, vless_outbound(link, tag))
 end
 
@@ -165,8 +170,9 @@ local function clean_nil(value)
 end
 
 local function load(path)
-  local links = parse.load_all(path)
-  if #links == 0 then
+  local links, rejected = parse.load_all(path)
+  for _, reason in ipairs(rejected) do io.stderr:write("skipping link: " .. reason .. "\n") end
+  if #links == 0 and #rejected == 0 then
     io.stderr:write("no supported proxy links found\n")
     os.exit(1)
   end
@@ -205,6 +211,30 @@ local function outbounds(links, templates)
   return out
 end
 
+-- Every link as an outbound of its own behind a selector named "proxy", so that a
+-- running sing-box can be told to use another one. Index lines: hash<TAB>link...
+local function selector_outbounds(path, selected, templates)
+  local tags, nodes, seen = {}, {}, {}
+  for line in io.lines(path) do
+    local hash, raw = line:match("^(%x+)\t([^\t]+)")
+    local link = hash and not seen[hash] and parse.parse(raw)
+    if link and not unsupported_reason(link) then
+      seen[hash] = true
+      tags[#tags + 1] = "tpm-" .. hash
+      nodes[#nodes + 1] = outbound_for(link, "tpm-" .. hash, templates)
+    end
+  end
+  if not seen[selected] then
+    io.stderr:write("the selected link is not in the list\n")
+    os.exit(1)
+  end
+  local out = { { type = "selector", tag = "proxy", outbounds = tags, default = "tpm-" .. selected } }
+  for _, node in ipairs(nodes) do out[#out + 1] = node end
+  out[#out + 1] = { type = "direct", tag = "direct" }
+  out[#out + 1] = { type = "block", tag = "block" }
+  return out
+end
+
 local function test_config(links, port, templates)
   return {
     log = { level = "warn" },
@@ -217,41 +247,6 @@ local function test_config(links, port, templates)
         { inbound = { "socks-in" }, outbound = "proxy" }
       },
       final = "proxy"
-    }
-  }
-end
-
-local function supports_udp(link)
-  if not link then return false end
-  return link.protocol == "hy2"
-end
-
-local function runtime_config(links, port, templates)
-  local route_rules
-  local final
-  if supports_udp(links[1]) then
-    route_rules = {
-      { inbound = { "mixed-in", "tproxy-in" }, outbound = "proxy" }
-    }
-    final = "proxy"
-  else
-    route_rules = {
-      { inbound = { "mixed-in", "tproxy-in" }, network = "tcp", outbound = "proxy" },
-      { inbound = { "mixed-in", "tproxy-in" }, network = "udp", outbound = "direct" }
-    }
-    final = "direct"
-  end
-
-  return {
-    log = { level = "warn" },
-    inbounds = {
-      { type = "mixed", tag = "mixed-in", listen = "127.0.0.1", listen_port = 10808 },
-      { type = "tproxy", tag = "tproxy-in", listen = "::", listen_port = port, sniff = true }
-    },
-    outbounds = outbounds(links, templates),
-    route = {
-      rules = route_rules,
-      final = final
     }
   }
 end
@@ -324,7 +319,7 @@ local function load_ports(path)
   for line in fh:lines() do
     local port, raw = line:match("^(%d+)\t(.+)$")
     if port then
-      local link = parse.parse(raw)
+      local link, err, known = parse.parse(raw)
       -- The same transport gate the single-link path applies. Without it batch
       -- mode emitted an outbound with the transport silently dropped, and the
       -- probe then measured a connection sing-box could never actually make --
@@ -336,6 +331,8 @@ local function load_ports(path)
         -- Machine-readable so the caller can mark exactly these links unsupported
         -- instead of failing the whole chunk.
         io.stderr:write("unsupported-port: " .. port .. " " .. reason .. "\n")
+      elseif known then
+        io.stderr:write("unsupported-port: " .. port .. " " .. err .. "\n")
       end
     end
   end
@@ -356,10 +353,11 @@ while i <= #arg do
   local a = arg[i]
   if a == "-r" then i = i + 1; args.links_file = arg[i]
   elseif a == "--outbounds" then args.mode = "outbounds"
+  elseif a == "--selector" then i = i + 1; args.mode = "selector"; args.selected = arg[i]
+  elseif a == "--index" then i = i + 1; args.index_file = arg[i]
   elseif a == "--test" then args.mode = "test"
-  elseif a == "--runtime" then args.mode = "runtime"
   elseif a == "--batch" then args.mode = "batch"
-  elseif a == "--port" or a == "--tproxy-port" then i = i + 1; args.port = tonumber(arg[i])
+  elseif a == "--port" then i = i + 1; args.port = tonumber(arg[i])
   elseif a == "--template" then i = i + 1; args.template = arg[i]
   elseif a == "--vless-template" then i = i + 1; args.vless_template = arg[i]
   elseif a == "--hy2-template" then i = i + 1; args.hy2_template = arg[i]
@@ -391,6 +389,12 @@ if args.mode == "batch" then
   return
 end
 
+if args.mode == "selector" then
+  if not args.selected or not args.index_file then usage(); os.exit(1) end
+  print(jsonc.stringify(clean_nil(selector_outbounds(args.index_file, args.selected, outbound_templates)), true))
+  return
+end
+
 if not args.links_file then usage(); os.exit(1) end
 local links = load(args.links_file)
 if args.mode == "test" and args.template then
@@ -405,9 +409,7 @@ end
 local data
 if args.mode == "outbounds" then
   data = outbounds(links, outbound_templates)
-elseif args.mode == "test" then
-  data = test_config(links, args.port or 10881, outbound_templates)
 else
-  data = runtime_config(links, args.port or 61219, outbound_templates)
+  data = test_config(links, args.port or 10881, outbound_templates)
 end
 print(jsonc.stringify(clean_nil(data), true))

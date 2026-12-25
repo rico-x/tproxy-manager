@@ -36,7 +36,15 @@ local cfg = {
   backup_dir = "/tmp/tproxy-manager-singbox-backup",
   backup_file = "/tmp/tproxy-manager-singbox-backup/sing-box.previous",
   backup_meta = "/tmp/tproxy-manager-singbox-backup/sing-box.previous.version",
-  restart_service = "/etc/init.d/tproxy-manager-sing-box restart",
+  engine = { id = "singbox", label = "sing-box", service = "/etc/init.d/tproxy-manager-sing-box" },
+  -- The same choice as in the init script: the directory of fragments, else one file.
+  check = [[
+    . /usr/share/tproxy-manager/engines.conf
+    dir="$(uci -q get tproxy-manager.main.singbox_profile_config_dir)"; dir="${dir:-$ENGINE_singbox_config_dir}"
+    [ ! -d "$dir" ] || exec /usr/libexec/tproxy-manager/assemble-config singbox --check
+    file="$(uci -q get tproxy-manager.main.singbox_profile_config_file)"; file="${file:-$ENGINE_singbox_config_file}"
+    exec /usr/bin/sing-box check -c "$file"
+  ]],
   asset_name = function(tag, arch)
     local version = tostring(tag or ""):gsub("^v", "")
     local a = arch_name(arch)

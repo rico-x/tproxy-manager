@@ -2,11 +2,15 @@
 # postinst for tproxy-manager
 # - выполняет uci-defaults (создание /etc/tproxy-manager/* и UCI-значений, только если отсутствуют)
 # - безопасно запускает /usr/bin/optimize-sysctl.sh и /usr/bin/setup-bbr.sh (ошибки игнорируются)
-# - включает и стартует сервис /etc/init.d/tproxy-manager, если есть
+# - применяет правила TPROXY, не меняя выбор пользователя (см. шаг 4)
 
 [ -n "$IPKG_INSTROOT" ] && exit 0
 
 LOGTAG="tproxy-manager-postinst"
+
+# PKG_UPGRADE=1 выставляет opkg, а для apk его добавляет scripts/build-apk.sh.
+UPGRADE=0
+[ "${PKG_UPGRADE:-0}" = "1" ] && UPGRADE=1
 
 # 1) Прогнать uci-defaults нашего пакета (если есть), логировать и не валиться на ошибках
 if [ -d /etc/uci-defaults ]; then
@@ -26,12 +30,17 @@ run_safe() {
       || logger -t "$LOGTAG" "$(basename "$_s") exited non-zero (ignored)"
   fi
 }
-run_safe /usr/bin/optimize-sysctl.sh
-run_safe /usr/bin/setup-bbr.sh
+# Только при первой установке: удалённые пользователем настройки обновление не
+# возвращает. Уже записанные файлы /etc/sysctl.d продолжают действовать.
+if [ "$UPGRADE" -eq 0 ]; then
+  run_safe /usr/bin/optimize-sysctl.sh
+  run_safe /usr/bin/setup-bbr.sh
+fi
 
 # 3) Исправить исполняемые биты init.d-скриптов (если есть)
 chmod +x /etc/init.d/tproxy-manager 2>/dev/null || true
 chmod +x /etc/init.d/tproxy-manager-watchdog 2>/dev/null || true
+chmod +x /etc/init.d/tproxy-manager-journal 2>/dev/null || true
 chmod +x /etc/init.d/tproxy-manager-mihomo 2>/dev/null || true
 chmod +x /etc/init.d/tproxy-manager-sing-box 2>/dev/null || true
 chmod +x /usr/bin/vless2json.sh 2>/dev/null || true
@@ -47,12 +56,50 @@ rm -rf /etc/tproxy-manager/xray-backup \
        /etc/tproxy-manager/mihomo-backup \
        /etc/tproxy-manager/singbox-backup 2>/dev/null || true
 
-# 4) Включить и запустить сервис (если есть), ошибки не фатальны
-if [ -x /etc/init.d/tproxy-manager ]; then
-  /etc/init.d/tproxy-manager enable >/dev/null 2>&1 \
-    || logger -t "$LOGTAG" "enable failed (ignored)"
-  /etc/init.d/tproxy-manager start  >/dev/null 2>&1 \
-    || logger -t "$LOGTAG" "start failed (ignored)"
+# 3.2) Работающая служба Watchdog держит в памяти код прежней версии.
+WATCHDOG=/etc/init.d/tproxy-manager-watchdog
+if [ "$UPGRADE" -eq 1 ] && [ -x "$WATCHDOG" ] && "$WATCHDOG" status >/dev/null 2>&1; then
+  "$WATCHDOG" restart >/dev/null 2>&1 || logger -t "$LOGTAG" "watchdog restart failed (ignored)"
+fi
+
+# 4) Перехват трафика.
+#    Обновление сохраняет состояние: включённый перехват применяется заново новой
+#    версией, выключенный остаётся выключенным.
+#    Установка включает его, только если на TPROXY-порту уже кто-то слушает:
+#    иначе весь трафик LAN уходил бы в порт без получателя.
+SVC=/etc/init.d/tproxy-manager
+tproxy_port_listening() {
+  _port="$(uci -q get tproxy-manager.main.tproxy_port_tcp 2>/dev/null)"
+  [ -n "$_port" ] || _port="$(uci -q get tproxy-manager.main.tproxy_port 2>/dev/null)"
+  _hex="$(printf '%04X' "${_port:-61219}" 2>/dev/null)" || return 1
+  cat /proc/net/tcp /proc/net/tcp6 2>/dev/null \
+    | awk -v p=":$_hex" '$4 == "0A" && substr($2, length($2) - 4) == p { f = 1 } END { exit(f ? 0 : 1) }'
+}
+
+TPROXY_NOTE=""
+if [ -x "$SVC" ]; then
+  if "$SVC" enabled >/dev/null 2>&1 || "$SVC" status >/dev/null 2>&1; then
+    "$SVC" start >/dev/null 2>&1 || logger -t "$LOGTAG" "start failed (ignored)"
+  elif [ "$UPGRADE" -eq 1 ]; then
+    logger -t "$LOGTAG" "TPROXY was disabled before the upgrade, left disabled"
+  elif tproxy_port_listening; then
+    "$SVC" enable >/dev/null 2>&1 || logger -t "$LOGTAG" "enable failed (ignored)"
+    "$SVC" start >/dev/null 2>&1 || logger -t "$LOGTAG" "start failed (ignored)"
+  else
+    TPROXY_NOTE=1
+    logger -t "$LOGTAG" "no proxy engine is listening on the TPROXY port, interception left off"
+  fi
+fi
+
+if [ -n "$TPROXY_NOTE" ]; then
+  cat <<'EOF'
+
+TPROXY interception is OFF: no proxy engine is listening yet.
+Install and start an engine, then enable TPROXY in LuCI or run:
+
+  /etc/init.d/tproxy-manager enable
+  /etc/init.d/tproxy-manager start
+EOF
 fi
 
 cat <<'EOF'

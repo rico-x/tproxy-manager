@@ -20,12 +20,10 @@
 
 BASE="${TPM_TEST_BASE:-/tmp/tpm-probe-routing-test}"
 if [ -n "${TPM_STAGE_LIBEXEC:-}" ]; then
-    # Staged tree: the watchdog library is copied in flat, next to the helper.
+    # Staged tree: the watchdog library is copied in flat.
     LIB="$TPM_STAGE_LIBEXEC"
-    PROBE_INFO="$TPM_STAGE_LIBEXEC/engine-probe-info"
 else
     LIB="/usr/libexec/tproxy-manager/watchdog"
-    PROBE_INFO="/usr/libexec/tproxy-manager/engine-probe-info"
 fi
 
 pass=0
@@ -55,48 +53,48 @@ printf '  (watchdog library under test: %s)\n' "$LIB"
 # ---------------------------------------------------------------- descriptor --
 #
 # The descriptor is the single answer to "how does this engine probe". It comes
-# from tproxy_manager.engines, so the shell cannot drift from the Lua definitions
-# the way a second copy of the table would.
-if [ -x "$PROBE_INFO" ]; then
-    printf '\n-- descriptor --\n'
-    for spec in "xray template json" "mihomo mihomo yaml" "singbox singbox json"; do
-        set -- $spec
-        eng="$1"; want_kind="$2"; want_ext="$3"
-        out="$("$PROBE_INFO" "$eng" 2>/dev/null)"
-        got_kind="$(printf '%s\n' "$out" | sed -n "s/^PROBE_KIND='\(.*\)'$/\1/p")"
-        got_ext="$(printf '%s\n' "$out" | sed -n "s/^PROBE_CONFIG_EXT='\(.*\)'$/\1/p")"
-        got_cmd="$(printf '%s\n' "$out" | sed -n "s/^PROBE_TEST_COMMAND='\(.*\)'$/\1/p")"
-        check "$eng probes as $want_kind" "$got_kind" "$want_kind"
-        check "  config extension" "$got_ext" "$want_ext"
-        # The command has to name that engine's own binary. Xray's command reaching
-        # Mihomo is the original defect in one line.
-        case "$eng" in
-            xray) want_bin="xray" ;;
-            mihomo) want_bin="mihomo" ;;
-            singbox) want_bin="sing-box" ;;
-        esac
-        case "$got_cmd" in
-            *"$want_bin"*) got_match="yes" ;;
-            *) got_match="no ($got_cmd)" ;;
-        esac
-        check "  command runs $want_bin" "$got_match" "yes"
-    done
+# from engines.conf, the file tproxy_manager.engines reads as well.
+CONF="${TPM_ENGINES_CONF:-/usr/share/tproxy-manager/engines.conf}"
 
-    # sing-box is an alias, not a fourth engine.
-    check "sing-box resolves to singbox" \
-        "$("$PROBE_INFO" sing-box 2>/dev/null | sed -n "s/^PROBE_ENGINE='\(.*\)'$/\1/p")" "singbox"
+# describe <engine> <variable>: that variable once the descriptor is loaded.
+describe() {
+    (
+        set -u
+        # shellcheck source=/dev/null
+        . "$LIB/common.sh"
+        PROXY_ENGINE="$1"
+        load_probe_descriptor
+        eval "printf '%s' \"\$$2\""
+    ) 2>/dev/null
+}
 
-    # An engine nobody can describe is an error. Answering "xray" here is what made
-    # a typo in proxy_engine look like a total outage.
-    "$PROBE_INFO" not-an-engine >/dev/null 2>&1
-    check "an unknown engine is an error, not xray" "$?" "2"
+printf '\n-- descriptor --\n'
+for spec in "xray template json xray" "mihomo mihomo yaml mihomo" "singbox singbox json sing-box"; do
+    set -- $spec
+    check "$1 probes as $2" "$(describe "$1" PROBE_KIND)" "$2"
+    check "  config extension" "$(describe "$1" PROBE_CONFIG_EXT)" "$3"
+    # The command has to name that engine's own binary. Xray's command reaching
+    # Mihomo is the original defect in one line.
+    check "  command runs $4" "$(describe "$1" PROBE_TEST_COMMAND | sed 's/ .*//')" "/usr/bin/$4"
+    check "  not reported as unknown" "$(describe "$1" PROBE_ENGINE_UNKNOWN)" ""
+done
+# A typo in proxy_engine must not look like a total outage.
+check "an unknown engine is reported" "$(describe not-an-engine PROBE_ENGINE_UNKNOWN)" "not-an-engine"
+check "  and never reaches eval" "$(describe 'x;echo pwned' PROBE_KIND)" "template"
 
-    # --check is how the watchdog spots a stored command that belongs elsewhere.
-    "$PROBE_INFO" --check mihomo "/usr/bin/mihomo -f {config}" >/dev/null 2>&1
-    check "--check accepts the engine's own command" "$?" "0"
-    "$PROBE_INFO" --check mihomo "/usr/bin/xray -c {config}" >/dev/null 2>&1
-    check "--check rejects another engine's command" "$?" "1"
-fi
+# The shell sources engines.conf, Lua matches it line by line: a line only one of
+# them understands would split the description again.
+check "every line of engines.conf is plain NAME='value'" \
+    "$(grep -vcE "^(#.*|ENGINES='[a-z ]+'|ENGINE_[a-z]+_[a-z_]+='[^']*'|)\$" "$CONF")" "0"
+check "Lua reads the same values as the shell" "$(lua -e '
+    local e = require "tproxy_manager.engines"
+    for _, id in ipairs(e.ORDER) do
+      for k, v in pairs(e.DEFS[id]) do
+        if type(v) == "table" then v = table.concat(v, " ") end
+        if type(v) == "boolean" then v = v and "1" or "0" end
+        if k ~= "id" then print("ENGINE_" .. id .. "_" .. k .. "=\39" .. v .. "\39") end
+      end
+    end' | sort | md5sum)" "$(grep '^ENGINE_' "$CONF" | sort | md5sum)"
 
 # ------------------------------------------------------- probe kind dispatch --
 #
@@ -224,12 +222,9 @@ check "  and the reason names the transport" "$got" "names-the-transport"
 # Batch used to be gated on the engine being Xray by name. It is gated on the
 # engine's own declaration now, so a new engine that can do it, does.
 printf '\n-- batch is not an xray privilege --\n'
-if [ -x "$PROBE_INFO" ]; then
-    for eng in xray mihomo singbox; do
-        check "$eng declares batch support" \
-            "$("$PROBE_INFO" "$eng" 2>/dev/null | sed -n "s/^PROBE_BATCH='\(.*\)'$/\1/p")" "1"
-    done
-fi
+for eng in xray mihomo singbox; do
+    check "$eng declares batch support" "$(describe "$eng" PROBE_BATCH)" "1"
+done
 check "the xray-only gate is gone from batch.sh" \
     "$(grep -c 'PROXY_ENGINE" != "xray"' "$LIB/batch.sh")" "0"
 check "batch is gated on the descriptor instead" \
@@ -252,7 +247,6 @@ printf '\n-- a stale check command does not kill every link --\n'
 # The check now calls the function and asserts on what it leaves behind.
 (
     set -u
-    ENGINE_PROBE_INFO="$PROBE_INFO"
     # shellcheck source=/dev/null
     . "$LIB/common.sh"
     # In place before the descriptor loads, exactly as load_config leaves it
@@ -279,7 +273,6 @@ for pair in "xray:xray" "mihomo:mihomo" "singbox:sing-box"; do
     want="${pair#*:}"
     (
         set -u
-        ENGINE_PROBE_INFO="$PROBE_INFO"
         # shellcheck source=/dev/null
         . "$LIB/common.sh"
         TEST_COMMAND="/usr/bin/xray -c {config}"

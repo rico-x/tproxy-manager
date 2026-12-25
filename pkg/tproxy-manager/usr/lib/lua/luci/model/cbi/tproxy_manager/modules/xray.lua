@@ -38,7 +38,9 @@ local function run_xray_version(args)
   for __, arg in ipairs(args or {}) do
     parts[#parts + 1] = utils.shellescape(arg)
   end
-  return run_cmd_capture(table.concat(parts, " "))
+  local cmd = table.concat(parts, " ")
+  if args[1] == "install" or args[1] == "rollback" then return utils.run_version_change(cmd) end
+  return run_cmd_capture(cmd)
 end
 
 local function parse_tsv_versions(text)
@@ -161,10 +163,9 @@ local function render(ctx)
     local dv = sec:option(DummyValue, "_xray_version")
     dv.rawhtml = true
     function dv.cfgvalue()
-      local status_rc, status_out = run_xray_version({ "status" })
+      local status_rc, status_out = run_xray_version({ "overview" })
       local status = utils.parse_kv_text(status_out)
-      local list_rc, list_out = run_xray_version({ "list" })
-      local versions = list_rc == 0 and parse_tsv_versions(list_out) or {}
+      local versions = status_rc == 0 and parse_tsv_versions(status_out) or {}
       local current_version = status.CURRENT_VERSION or ""
       local latest_tag = status.LATEST_TAG or ""
       local arch = status.ARCH or ""
@@ -174,7 +175,7 @@ local function render(ctx)
       rows[#rows + 1] = "<details><summary><strong>" .. _("Xray version") .. "</strong></summary>"
       rows[#rows + 1] = "<div class='box editor-wrap editor-680' style='margin-top:.5rem'>"
       rows[#rows + 1] = string.format([[
-<div style="display:grid;grid-template-columns:12rem 1fr;gap:.35rem .7rem;align-items:center">
+<div style="display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr);overflow-wrap:anywhere;gap:.35rem .7rem;align-items:center">
   <div>%s</div><div><code>%s</code></div>
   <div>%s</div><div><span style="font-weight:700;color:%s">%s</span></div>
   <div>%s</div><div>%s</div>
@@ -204,14 +205,14 @@ local function render(ctx)
       rows[#rows + 1] = "<button class='cbi-button cbi-button-reset' name='_xray_rollback' value='1' onclick=\"return confirm('" .. pcdata(_("Rollback Xray to previous binary?")) .. "')\"" .. ((status.BACKUP_FILE or "") == "" and " disabled" or "") .. ">" .. _("Rollback previous binary") .. "</button>"
       rows[#rows + 1] = "</div>"
       rows[#rows + 1] = "<div style='margin-top:.7rem'>"
-      rows[#rows + 1] = "<select name='xray_install_tag' style='max-width:18rem' onchange=\"this.title=this.selectedOptions[0]?this.selectedOptions[0].textContent:''\">"
+      rows[#rows + 1] = "<select name='xray_install_tag' style='max-width:100%;width:18rem' onchange=\"this.title=this.selectedOptions[0]?this.selectedOptions[0].textContent:''\">"
       for __, item in ipairs(versions) do
         local suffix = item.prerelease and " prerelease" or ""
         local label = string.format("%s%s · %s", item.tag, suffix, item.published)
         rows[#rows + 1] = string.format("<option value='%s' title='%s'>%s</option>", pcdata(item.tag), pcdata(label), pcdata(label))
       end
       if #versions == 0 then
-        rows[#rows + 1] = "<option value=''>" .. pcdata(_("No repository versions available")) .. "</option>"
+        rows[#rows + 1] = "<option value=''>" .. pcdata(_("Press \"Refresh versions\" to load the list")) .. "</option>"
       end
       rows[#rows + 1] = "</select> "
       -- The truncated selected-version text doesn't show its full value on
@@ -236,8 +237,8 @@ local function render(ctx)
       return "<details><summary><strong>" .. _("System log (logread)") .. "</strong></summary>" ..
              "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
              pcdata(combined_log()) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action small-btn' style='margin-right:4px; padding:0; border:0' name='_refreshlog' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove small-btn' style='padding:0; border:0' name='_clearlog' value='1'>" .. _("Clear") .. "</button></div>" ..
+             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_refreshlog' value='1'>" .. _("Refresh") .. "</button> " ..
+             "<button class='cbi-button cbi-button-remove' name='_clearlog' value='1'>" .. _("Clear") .. "</button></div>" ..
              "</div></details>"
     end
   end
@@ -376,7 +377,7 @@ local function render(ctx)
         pcdata(_("Delete selected file?")),
         pcdata(_("Delete"))
       )
-      buf[#buf+1] = "</div><div style='height:5px'></div>"
+      buf[#buf+1] = "</div>"
       local dvsel = sx:option(DummyValue, "_selector"); dvsel.rawhtml=true
       function dvsel.cfgvalue() return table.concat(buf) end
     end
@@ -525,8 +526,8 @@ local function render(ctx)
       return "<details><summary>" .. _("Last validation result") .. "</summary>" ..
              "<div class='box editor-wrap editor-680'><pre style='white-space:pre-wrap'>" ..
              (pcdata(out ~= "" and out or _("(not run yet)"))) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action small-btn' style='margin-right:4px; padding:0; border:0' name='_test' value='1'>" .. _("Validate configuration") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove small-btn' style='padding:0; border:0' name='_clearlog_json' value='1'>" .. _("Clear") .. "</button></div>" ..
+             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_test' value='1'>" .. _("Validate configuration") .. "</button> " ..
+             "<button class='cbi-button cbi-button-remove' name='_clearlog_json' value='1'>" .. _("Clear") .. "</button></div>" ..
              "</div></details>"
     end
   end

@@ -4,6 +4,7 @@ local jsonc = require "luci.jsonc"
 local ok_nixio, nixio = pcall(require, "nixio")
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local proxy_links = require "tproxy_manager.proxy_links"
+local xray_outbound = require "tproxy_manager.xray_outbound"
 -- The shared rollback store. Soft-required: this script also runs from cron and
 -- from the init scripts, and a broken luci tree must not stop it from loading.
 -- The two-file transaction below refuses to run without it rather than doing the
@@ -108,7 +109,7 @@ local function write_file(path, data)
     local cand = string.format("%s/.tpm-w.%d.%d", dir or ".", math.random(1, 10 ^ 9), math.random(1, 10 ^ 9))
     if exec_ok("mkdir -m 0700 " .. shellescape(cand) .. " >/dev/null 2>&1") then workdir = cand; break end
   end
-  assert(workdir, "could not create a private temp directory for " .. tostring(path))
+  assert(workdir, "не удалось создать временный каталог для " .. tostring(path))
   local tmp = workdir .. "/" .. (base or "tmp")
 
   local function drop_workdir()
@@ -117,7 +118,7 @@ local function write_file(path, data)
 
   if ok_nixio and nixio and nixio.open_flags then
     local fd = nixio.open(tmp, nixio.open_flags("wronly", "creat", "excl"), "600")
-    if not fd then drop_workdir(); error("could not create temp file exclusively: " .. tmp) end
+    if not fd then drop_workdir(); error("не удалось создать временный файл: " .. tmp) end
     -- write() may be short; compare against the full payload length instead
     -- of only asserting truthiness, otherwise a truncated file could be
     -- promoted over a good one.
@@ -125,18 +126,18 @@ local function write_file(path, data)
     local closed = fd:close()
     if n ~= #data or not closed then
       drop_workdir()
-      error("short write while saving " .. tostring(path))
+      error("файл записан не полностью: " .. tostring(path))
     end
   else
     local fh = io.open(tmp, "wb")
-    if not fh then drop_workdir(); error("could not open temp file: " .. tmp) end
+    if not fh then drop_workdir(); error("не удалось открыть временный файл: " .. tmp) end
     fh:write(data)
     fh:close()
     exec_ok("chmod 0600 " .. shellescape(tmp) .. " >/dev/null 2>&1")
     local check = io.open(tmp, "rb")
     local wrote = check and #(check:read("*a") or "") or -1
     if check then check:close() end
-    if wrote ~= #data then drop_workdir(); error("short write while saving " .. tostring(path)) end
+    if wrote ~= #data then drop_workdir(); error("файл записан не полностью: " .. tostring(path)) end
   end
 
   -- Plain os.rename() can fail with a stale-handle error (ESTALE) on some
@@ -171,7 +172,7 @@ local function write_file(path, data)
     end
   end
   drop_workdir()
-  assert(moved, "unable to move the new " .. tostring(path) .. " into place")
+  assert(moved, "не удалось заменить " .. tostring(path))
   exec_ok("chmod 0600 " .. shellescape(path) .. " >/dev/null 2>&1")
 end
 
@@ -318,25 +319,7 @@ local function add_query(params, key, value)
   if value ~= "" then params[#params + 1] = urlencode(key) .. "=" .. urlencode(value) end
 end
 
-local function outbound_to_vless(config, outbound, suffix)
-  if type(outbound) ~= "table" or outbound.protocol ~= "vless" then return nil end
-  local settings = type(outbound.settings) == "table" and outbound.settings or {}
-  local vnext = type(settings.vnext) == "table" and settings.vnext[1] or nil
-  if type(vnext) ~= "table" then return nil end
-  local users = type(vnext.users) == "table" and vnext.users[1] or nil
-  if type(users) ~= "table" then return nil end
-  local address = value_or_empty(vnext.address)
-  local port = tonumber(vnext.port)
-  local uuid = value_or_empty(users.id)
-  if address == "" or not port or uuid == "" then return nil end
-
-  local stream = type(outbound.streamSettings) == "table" and outbound.streamSettings or {}
-  local params = {}
-  add_query(params, "security", stream.security or "none")
-  add_query(params, "encryption", users.encryption or "none")
-  add_query(params, "type", stream.network or "tcp")
-  add_query(params, "flow", users.flow)
-
+local function add_stream_query(params, stream)
   local reality = type(stream.realitySettings) == "table" and stream.realitySettings or {}
   add_query(params, "sni", reality.serverName)
   add_query(params, "pbk", reality.publicKey)
@@ -356,16 +339,81 @@ local function outbound_to_vless(config, outbound, suffix)
 
   local ws = type(stream.wsSettings) == "table" and stream.wsSettings or {}
   add_query(params, "path", ws.path)
-  if type(ws.headers) == "table" then add_query(params, "host", ws.headers.Host or ws.headers.host) end
+  local ws_headers = type(ws.headers) == "table" and ws.headers or {}
+  add_query(params, "host", ws_headers.Host or ws_headers.host or ws.host)
 
   local grpc = type(stream.grpcSettings) == "table" and stream.grpcSettings or {}
   add_query(params, "serviceName", grpc.serviceName)
   add_query(params, "mode", grpc.mode or (grpc.multiMode and "multi" or ""))
+  add_query(params, "authority", grpc.authority)
 
+  for _, name in ipairs({ "httpupgrade", "xhttp", "splithttp" }) do
+    local item = stream[name .. "Settings"]
+    if type(item) == "table" then
+      add_query(params, "path", item.path)
+      add_query(params, "host", item.host)
+      add_query(params, "mode", item.mode)
+    end
+  end
+  if type(tls.pinnedPeerCertSha256) == "string" then add_query(params, "pcs", tls.pinnedPeerCertSha256) end
+end
+
+local function outbound_remarks(config, suffix)
   local remarks = value_or_empty(type(config) == "table" and config.remarks or "")
   if suffix and suffix ~= "" then
     remarks = remarks ~= "" and (remarks .. " " .. suffix) or suffix
   end
+  return remarks
+end
+
+-- VMess, Trojan and Shadowsocks outbounds of an Xray config.
+local function outbound_to_other(config, outbound, suffix)
+  local settings = type(outbound.settings) == "table" and outbound.settings or {}
+  local server, userinfo
+  if outbound.protocol == "vmess" then
+    server = xray_outbound.endpoint(settings) or {}
+    userinfo = urlencode(value_or_empty(server.id))
+  else
+    server = type(settings.servers) == "table" and settings.servers[1] or settings
+    if type(server) ~= "table" then return nil end
+    userinfo = urlencode(value_or_empty(server.password))
+    if outbound.protocol == "shadowsocks" and userinfo ~= "" then
+      userinfo = urlencode(value_or_empty(server.method)) .. ":" .. userinfo
+    end
+  end
+  local address, port = value_or_empty(server.address), tonumber(server.port)
+  if address == "" or not port or userinfo == "" then return nil end
+
+  local stream = type(outbound.streamSettings) == "table" and outbound.streamSettings or {}
+  local network = value_or_empty(stream.network or stream.method or "tcp")
+  local params = {}
+  add_query(params, "security", stream.security or "none")
+  add_query(params, "type", network)
+  add_stream_query(params, stream)
+  return string.format("%s://%s@%s:%d?%s#%s",
+    outbound.protocol == "shadowsocks" and "ss" or outbound.protocol,
+    userinfo, host_for_vless(address), port, table.concat(params, "&"),
+    urlencode(outbound_remarks(config, suffix)))
+end
+
+local function outbound_to_vless(config, outbound, suffix)
+  if type(outbound) ~= "table" or outbound.protocol ~= "vless" then return nil end
+  local settings = type(outbound.settings) == "table" and outbound.settings or {}
+  local server = xray_outbound.endpoint(settings)
+  if not server then return nil end
+  local address = value_or_empty(server.address)
+  local port = tonumber(server.port)
+  local uuid = value_or_empty(server.id)
+  if address == "" or not port or uuid == "" then return nil end
+
+  local stream = type(outbound.streamSettings) == "table" and outbound.streamSettings or {}
+  local params = {}
+  add_query(params, "security", stream.security or "none")
+  add_query(params, "encryption", server.encryption or "none")
+  add_query(params, "type", stream.network or "tcp")
+  add_query(params, "flow", server.flow)
+  add_stream_query(params, stream)
+  local remarks = outbound_remarks(config, suffix)
   return string.format("vless://%s@%s:%d?%s#%s",
     urlencode(uuid),
     host_for_vless(address),
@@ -432,11 +480,15 @@ local function extract_json_proxy_links(node, out, seen)
     if type(value.outbounds) == "table" then
       local vless_outbounds = {}
       local hysteria_outbounds = {}
+      local other_outbounds = {}
       for _, outbound in ipairs(value.outbounds) do
         if type(outbound) == "table" and outbound.protocol == "vless" then
           vless_outbounds[#vless_outbounds + 1] = outbound
         elseif type(outbound) == "table" and outbound.protocol == "hysteria" then
           hysteria_outbounds[#hysteria_outbounds + 1] = outbound
+        elseif type(outbound) == "table" and (outbound.protocol == "vmess" or outbound.protocol == "trojan"
+          or outbound.protocol == "shadowsocks") then
+          other_outbounds[#other_outbounds + 1] = outbound
         end
       end
       for _, outbound in ipairs(vless_outbounds) do
@@ -446,6 +498,10 @@ local function extract_json_proxy_links(node, out, seen)
       for _, outbound in ipairs(hysteria_outbounds) do
         local suffix = #hysteria_outbounds > 1 and value_or_empty(outbound.tag) or ""
         add_proxy_link(out, seen, outbound_to_hysteria(value, outbound, suffix) or "")
+      end
+      for _, outbound in ipairs(other_outbounds) do
+        local suffix = #other_outbounds > 1 and value_or_empty(outbound.tag) or ""
+        add_proxy_link(out, seen, outbound_to_other(value, outbound, suffix) or "")
       end
     else
       for _, child in pairs(value) do walk(child) end
@@ -624,7 +680,7 @@ local function fetch_url(sub, resolved_url)
     if exec_ok("mkdir -m 0700 " .. shellescape(cand) .. " >/dev/null 2>&1") then workdir = cand; break end
   end
   if not workdir then
-    return "000", "", "could not create a private working directory for the download"
+    return "000", "", "не удалось создать рабочий каталог для загрузки"
   end
   active_workdir = workdir
   -- Defined here, immediately after the directory exists, rather than further
@@ -648,7 +704,7 @@ local function fetch_url(sub, resolved_url)
       local fd = nixio.open(path, flags, "600")
       if not fd then
         cleanup()
-        return "000", "", "could not create a private temp file for the download"
+        return "000", "", "не удалось создать временный файл для загрузки"
       end
       fd:close()
     end
@@ -657,7 +713,7 @@ local function fetch_url(sub, resolved_url)
       local fh = io.open(path, "wb")
       if not fh then
         cleanup()
-        return "000", "", "could not create a private temp file for the download"
+        return "000", "", "не удалось создать временный файл для загрузки"
       end
       fh:close()
       exec_ok("chmod 0600 " .. shellescape(path) .. " >/dev/null 2>&1")
@@ -701,9 +757,9 @@ local function fetch_url(sub, resolved_url)
     local detail = trim(read_file(err))
     cleanup()
     if curl_rc == 63 then
-      return "000", "", "subscription response exceeds the download size limit"
+      return "000", "", "ответ подписки превышает лимит размера загрузки"
     end
-    return "000", "", detail ~= "" and detail or ("curl failed with exit code " .. tostring(curl_rc))
+    return "000", "", detail ~= "" and detail or ("ошибка curl, код " .. tostring(curl_rc))
   end
 
   -- --max-filesize only applies when the server declares Content-Length;
@@ -712,13 +768,13 @@ local function fetch_url(sub, resolved_url)
   local body_st = nixio_stat(body)
   if body_st and body_st > MAX_SUBSCRIPTION_DOWNLOAD_BYTES then
     cleanup()
-    return "000", "", "subscription response exceeds the download size limit"
+    return "000", "", "ответ подписки превышает лимит размера загрузки"
   end
 
   local response = read_file_limited(body, MAX_SUBSCRIPTION_DECODED_BYTES + 1)
   if #response > MAX_SUBSCRIPTION_DECODED_BYTES then
     cleanup()
-    return "000", "", "subscription response exceeds the size limit"
+    return "000", "", "ответ подписки превышает лимит размера"
   end
   if response:byte(1) == 31 and response:byte(2) == 139 then
     -- `gzip -t` used to run first, to tell a corrupt stream from a valid one.
@@ -751,15 +807,15 @@ local function fetch_url(sub, resolved_url)
 
     if #decoded > MAX_SUBSCRIPTION_DECODED_BYTES then
       cleanup()
-      return "000", "", "decompressed subscription response exceeds the size limit"
+      return "000", "", "распакованный ответ подписки превышает лимит размера"
     end
     if not ok_run and #decoded == 0 then
       cleanup()
-      return "000", "", "subscription response could not be decompressed"
+      return "000", "", "не удалось распаковать ответ подписки"
     end
     if gz_rc == nil or (gz_rc ~= 0 and gz_rc ~= 141) then
       cleanup()
-      return "000", "", "subscription response is not a valid gzip stream"
+      return "000", "", "ответ подписки повреждён: неверный gzip"
     end
     if decoded ~= "" then response = decoded end
   end
@@ -874,7 +930,7 @@ local function save_db_and_links(db, sync)
     return
   end
   if not ok_utils or not utils or not utils.snapshot_begin then
-    error("rollback support is unavailable; refusing to write the database and the link list without it")
+    error("откат недоступен, база и список ссылок не записаны")
   end
 
   local store, serr = utils.snapshot_begin("subs-sync")
@@ -886,12 +942,12 @@ local function save_db_and_links(db, sync)
     end
   end
   if not store then
-    error("could not create a rollback snapshot: " .. tostring(serr))
+    error("не удалось создать снимок для отката: " .. tostring(serr))
   end
   local armed, aerr = utils.snapshot_arm(store)
   if not armed then
     utils.snapshot_discard(store)
-    error("could not arm the rollback snapshot: " .. tostring(aerr))
+    error("не удалось подготовить снимок для отката: " .. tostring(aerr))
   end
 
   local ok, err = pcall(function()
@@ -908,7 +964,7 @@ local function save_db_and_links(db, sync)
     local names = {}
     for _, f in ipairs(failed) do names[#names + 1] = f.path end
     local kept = utils.snapshot_keep(store) or store.dir
-    error(string.format("%s - ROLLBACK INCOMPLETE for %s; originals kept in %s",
+    error(string.format("%s - ОТКАТ НЕ ЗАВЕРШЁН для %s; исходные файлы в %s",
       tostring(err), table.concat(names, ", "), kept))
   end
   utils.snapshot_discard(store)
@@ -919,7 +975,7 @@ local function fetch_subscription(db, sub)
   if not sub then return false, "подписка не найдена" end
   if sub.type == "json" then
     sub.last_status = "error"
-    sub.last_error = "JSON x-ui parser пока не активен: нужен пример реального JSON-ответа"
+    sub.last_error = "подписки JSON x-ui пока не поддерживаются"
     sub.last_update = now()
     sub.last_update_human = now_human(sub.last_update)
     return false, sub.last_error
@@ -943,6 +999,10 @@ local function fetch_subscription(db, sub)
   if not resolved_url then
     sub.last_status = "error"
     sub.last_error = resolve_err or "не удалось обработать URL подписки"
+    -- The decryptor names the broken step in English.
+    if not sub.last_error:find("[\208\209]") then
+      sub.last_error = "не удалось расшифровать ссылку Happ (" .. sub.last_error .. ")"
+    end
     sub.last_update = now()
     sub.last_update_human = now_human(sub.last_update)
     return false, sub.last_error
@@ -1023,7 +1083,7 @@ end
 
 local function acquire_lock()
   if not secure_lock_root() then
-    io.stderr:write("refusing to run: unsafe lock directory " .. LOCK_ROOT .. "\n")
+    io.stderr:write("запуск отменён: небезопасный каталог блокировок " .. LOCK_ROOT .. "\n")
     return false
   end
 
@@ -1140,7 +1200,7 @@ local function command_fetch_all()
       end
     end
     save_db_and_links(db, total > 0)
-    return err_count == 0, string.format("updated=%d ok=%d error=%d", total, ok_count, err_count)
+    return err_count == 0, string.format("подписки: обновлялось %d, успешно %d, с ошибкой %d", total, ok_count, err_count)
   end)
 end
 
@@ -1160,7 +1220,7 @@ local function command_fetch_due()
     end
     if total > 0 then
       save_db_and_links(db, true)
-      return err_count == 0, string.format("subscriptions due updated=%d ok=%d error=%d", total, ok_count, err_count)
+      return err_count == 0, string.format("подписки по таймеру: обновлялось %d, успешно %d, с ошибкой %d", total, ok_count, err_count)
     end
     return true, ""
   end)
@@ -1170,7 +1230,7 @@ local function command_sync_links()
   return with_lock(function()
     local db = load_db()
     sync_links_file(db)
-    return true, "links synced"
+    return true, "список ссылок обновлён"
   end)
 end
 
@@ -1179,14 +1239,14 @@ local function command_exclude_link(hash)
     local db = load_db()
     local item = db.links[hash]
     if type(item) ~= "table" or type(item.sources) ~= "table" then
-      return false, "subscription link not found"
+      return false, "ссылка подписки не найдена"
     end
     for skey in pairs(item.sources) do
       db.excluded[skey .. "|" .. hash] = now()
     end
     db.removed[hash] = nil
     save_db_and_links(db, true)
-    return true, "link excluded"
+    return true, "ссылка исключена"
   end)
 end
 
@@ -1195,7 +1255,7 @@ local function command_include_link(hash)
     local db = load_db()
     local item = db.links[hash]
     if type(item) ~= "table" or type(item.sources) ~= "table" then
-      return false, "subscription link not found"
+      return false, "ссылка подписки не найдена"
     end
     local changed = false
     for skey in pairs(item.sources) do
@@ -1207,7 +1267,7 @@ local function command_include_link(hash)
     end
     db.removed[hash] = nil
     save_db_and_links(db, true)
-    return true, changed and "link included" or "link already included"
+    return true, changed and "ссылка возвращена" or "ссылка не была исключена"
   end)
 end
 
@@ -1245,14 +1305,14 @@ end
 local function capture_disable()
   if not uci_set("watchdog_happ_capture_enabled", "0") then
     uci_revert()
-    return false, "could not stage the capture shutdown"
+    return false, "не удалось подготовить выключение захвата"
   end
   if not uci_commit() then
     uci_revert()
-    return false, "could not save the capture shutdown"
+    return false, "не удалось сохранить выключение захвата"
   end
   if trim(uci_get("watchdog_happ_capture_enabled", "")) ~= "0" then
-    return false, "the capture is still marked enabled"
+    return false, "захват остался отмечен включённым"
   end
   return true
 end
@@ -1293,7 +1353,7 @@ end
 
 local function capture_serve(token, until_ts, port, log_path)
   if not ok_nixio or not nixio then
-    io.stderr:write("nixio is required for raw capture service\n")
+    io.stderr:write("для службы захвата нужен nixio\n")
     return false
   end
   token = tostring(token or "")
@@ -1305,7 +1365,7 @@ local function capture_serve(token, until_ts, port, log_path)
   pcall(function() server:setsockopt("socket", "reuseaddr", 1) end)
   local ok, err = server:bind("0.0.0.0", port)
   if not ok then
-    io.stderr:write("bind failed: " .. tostring(err) .. "\n")
+    io.stderr:write("не удалось занять порт: " .. tostring(err) .. "\n")
     return false
   end
   server:listen(5)
@@ -1362,7 +1422,7 @@ local function command_capture_start(ttl, port, log_path)
   capture_stop()
   local token = capture_token()
   if not token then
-    io.stderr:write("unable to read enough randomness for a secure capture token\n")
+    io.stderr:write("не удалось получить случайные данные для токена захвата\n")
     os.exit(1)
   end
   local until_ts = now() + ttl
@@ -1372,12 +1432,12 @@ local function command_capture_start(ttl, port, log_path)
   -- directories: a failure there left the capture marked active in the config
   -- with no server behind it, and the UI offered a URL that answered nothing.
   if not secure_lock_root() then
-    io.stderr:write("refusing to start capture: unsafe lock directory " .. LOCK_ROOT .. "\n")
+    io.stderr:write("захват не запущен: небезопасный каталог блокировок " .. LOCK_ROOT .. "\n")
     os.exit(1)
   end
   exec_ok("mkdir -m 0700 " .. shellescape(CAPTURE_DIR) .. " >/dev/null 2>&1")
   if not exec_ok("[ -d " .. shellescape(CAPTURE_DIR) .. " ]") then
-    io.stderr:write("refusing to start capture: could not prepare " .. CAPTURE_DIR .. "\n")
+    io.stderr:write("захват не запущен: не удалось подготовить " .. CAPTURE_DIR .. "\n")
     os.exit(1)
   end
 
@@ -1392,12 +1452,12 @@ local function command_capture_start(ttl, port, log_path)
     and uci_set("watchdog_happ_capture_log", log_path)
   if not staged then
     uci_revert()
-    io.stderr:write("could not stage the capture settings\n")
+    io.stderr:write("не удалось подготовить настройки захвата\n")
     os.exit(1)
   end
   if not uci_commit() then
     uci_revert()
-    io.stderr:write("could not save the capture settings\n")
+    io.stderr:write("не удалось сохранить настройки захвата\n")
     os.exit(1)
   end
   local cmd = string.format("(%s capture-serve %s %s %s %s >%s 2>&1 </dev/null & echo $! >%s)",
@@ -1413,7 +1473,7 @@ local function command_capture_start(ttl, port, log_path)
   local pid = trim(read_file(CAPTURE_PID))
   if not pid:match("^%d+$") or not exec_ok("kill -0 " .. shellescape(pid) .. " >/dev/null 2>&1") then
     local out = trim(read_file(CAPTURE_OUT))
-    local reason = out ~= "" and out or "capture service did not start"
+    local reason = out ~= "" and out or "служба захвата не запустилась"
     -- The flag was never set to 1 above (see the ordering comment there), but
     -- clear it explicitly in case an earlier run left it on, and say so if that
     -- fails: reporting only "did not start" would hide a live endpoint.
@@ -1430,7 +1490,7 @@ local function command_capture_start(ttl, port, log_path)
   if not uci_set("watchdog_happ_capture_enabled", "1") or not uci_commit() then
     uci_revert()
     capture_stop()
-    return false, "capture started but the enabled flag could not be saved"
+    return false, "захват запущен, но не удалось сохранить признак включения"
   end
   print("TOKEN=" .. token)
   print("PORT=" .. tostring(port))
@@ -1494,7 +1554,7 @@ elseif mode == "capture-stop" then
   capture_stop()
   local cleared, cerr = capture_disable()
   if cleared then
-    ok, detail = true, "capture stopped"
+    ok, detail = true, "захват остановлен"
   else
     -- The server is down but the endpoint is still marked enabled: saying
     -- "stopped" here is exactly the false success this reports on.

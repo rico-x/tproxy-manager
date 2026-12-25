@@ -420,7 +420,7 @@ jobs:
             fi
           }
           IPK_DATA_LIST="$(get_ipk_data_list "$IPK")"
-          grep -Eq '(^|/)usr/lib/lua/luci/i18n/tproxy-manager\.ru\.lmo$' <<< "$IPK_DATA_LIST"
+          grep -Eq '(^|/)usr/share/tproxy-manager/i18n/ru/tproxy-manager\.tpm\.lmo$' <<< "$IPK_DATA_LIST"
 
       - name: Validate apk metadata and apk feed
         shell: bash
@@ -433,12 +433,14 @@ jobs:
           [ -n "$ADB" ] && [ -f "$ADB" ]
           [ -n "$KEY" ] && [ -f "$KEY" ]
           DUMP="$(./.apk-tools/apk.static adbdump "$APK")"
-          printf '%s\n' "$DUMP" | grep -q 'tproxy-manager'
-          printf '%s\n' "$DUMP" | grep -Eq 'noarch|arch: noarch'
-          printf '%s\n' "$DUMP" | grep -q 'ca-bundle'
-          printf '%s\n' "$DUMP" | grep -q 'busybox'
-          printf '%s\n' "$DUMP" | grep -Eq 'post-install|post-upgrade|pre-deinstall|pre-upgrade'
-          printf '%s\n' "$DUMP" | grep -q 'tproxy-manager\.ru\.lmo'
+          # Not a pipe: grep -q leaves at the first match, and pipefail would report
+          # the interrupted printf as a failure.
+          grep -q 'tproxy-manager' <<< "$DUMP"
+          grep -Eq 'noarch|arch: noarch' <<< "$DUMP"
+          grep -q 'ca-bundle' <<< "$DUMP"
+          grep -q 'busybox' <<< "$DUMP"
+          grep -Eq 'post-install|post-upgrade|pre-deinstall|pre-upgrade' <<< "$DUMP"
+          grep -q 'tproxy-manager\.tpm\.lmo' <<< "$DUMP"
           mkdir -p /tmp/apk-keys
           cp "$KEY" /tmp/apk-keys/
           ./.apk-tools/apk.static --keys-dir /tmp/apk-keys verify "$ADB"

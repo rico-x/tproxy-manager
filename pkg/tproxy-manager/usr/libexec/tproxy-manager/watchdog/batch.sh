@@ -45,7 +45,7 @@ render_batch_test_config() {
     batch_template="$(batch_template_for_protocol "$protocol")"
 
     if [ ! -f "$batch_template" ]; then
-        log_msg "ошибка: не найден batch-шаблон $batch_template"
+        log_msg "ошибка: не найден шаблон пакетной проверки $batch_template"
         return 1
     fi
 
@@ -91,12 +91,17 @@ build_batch_config() {
     outbounds_json="$TEST_DIR/outbounds.json"
     rules_json="$TEST_DIR/rules.json"
     generated_count=0
+    unsupported_count=0
     idx=0
 
     : > "$inbounds_entries"
     : > "$outbounds_entries"
     : > "$rules_entries"
     : > "$probe_map"
+
+    # Asked once per chunk: starting Xray for every link is slow on a router.
+    XRAY_VERSION="$(xray version 2>/dev/null | sed -n 1p)"
+    export XRAY_VERSION
 
     while IFS="$(printf '\t')" read -r hash link comment lineno; do
         [ -n "$hash" ] || continue
@@ -107,6 +112,7 @@ build_batch_config() {
 
         if [ "$port" -gt 65535 ]; then
             mark_link_dead "$hash" "000" "0" "port-overflow"
+            scan_progress_note failed
             continue
         fi
 
@@ -115,14 +121,26 @@ build_batch_config() {
         printf '%s\n' "$link" > "$single_link_file"
 
         render_template="$(outbound_template_for_link "$link")"
-        if ! "$VLESS2JSON" -r "$single_link_file" -t "$render_template" --one-outbound --tag "$tag" > "$outbound_file" 2>"$TEST_DIR/render-$tag.err"; then
+        rc=0
+        "$VLESS2JSON" -r "$single_link_file" -t "$render_template" --one-outbound --tag "$tag" > "$outbound_file" 2>"$TEST_DIR/render-$tag.err" || rc=$?
+        if [ "$rc" -eq 3 ]; then
+            reason="$(sed -n 's/^skipping link: //p' "$TEST_DIR/render-$tag.err" | head -1)"
+            mark_link_unsupported "$hash" "${reason:-$(link_protocol "$link")}"
+            log_msg "пакетная проверка: ссылка $hash не поддерживается ядром $PROBE_LABEL: $(printf '%s' "$reason" | converter_text)"
+            unsupported_count=$((unsupported_count + 1))
+            scan_progress_note unsupported
+            continue
+        fi
+        if [ "$rc" -ne 0 ]; then
             mark_link_dead "$hash" "000" "0" "render-error"
-            log_msg "batch: не удалось сгенерировать outbound для $hash"
+            scan_progress_note failed
+            log_msg "пакетная проверка: не удалось сгенерировать outbound для $hash"
             continue
         fi
         if ! grep -q '^[[:space:]]*{' "$outbound_file" 2>/dev/null; then
             mark_link_dead "$hash" "000" "0" "render-error"
-            log_msg "batch: конвертер вернул неожидаемый outbound для $hash"
+            scan_progress_note failed
+            log_msg "пакетная проверка: конвертер вернул неожидаемый outbound для $hash"
             continue
         fi
 
@@ -132,9 +150,13 @@ build_batch_config() {
         printf '%s\t%s\t%s\n' "$hash" "$port" "$tag" >> "$probe_map"
         generated_count=$((generated_count + 1))
     done < "$chunk_file"
+    unset XRAY_VERSION
+
+    # Nothing left to probe, and that is not a failure of the batch run.
+    [ "$generated_count" -gt 0 ] || [ "$unsupported_count" -eq 0 ] || return 0
 
     if [ "$generated_count" -eq 0 ]; then
-        log_msg "batch: нет сгенерированных outbound в пачке"
+        log_msg "пакетная проверка: нет созданных outbound в пачке"
         return 1
     fi
 
@@ -165,6 +187,7 @@ build_batch_config_converter() {
         idx=$((idx + 1))
         if [ "$port" -gt 65535 ]; then
             mark_link_dead "$hash" "000" "0" "port-overflow"
+            scan_progress_note failed
             continue
         fi
         printf '%s\t%s\n' "$port" "$link" >> "$ports_file"
@@ -172,7 +195,7 @@ build_batch_config_converter() {
     done < "$chunk_file"
 
     if [ ! -s "$ports_file" ]; then
-        log_msg "batch: нет ссылок в пачке"
+        log_msg "пакетная проверка: нет ссылок в пачке"
         return 1
     fi
 
@@ -197,7 +220,7 @@ build_batch_config_converter() {
     err_file="$TEST_DIR/converter.err"
     "$converter" "$@" > "$config_file" 2>"$err_file"
     rc=$?
-    [ -s "$err_file" ] && cat "$err_file" >> "$LOG_FILE"
+    converter_log "$err_file"
 
     # Links the engine cannot run are named by port. They are reported as
     # unsupported and dropped from the map, so the rest of the chunk still gets
@@ -212,6 +235,7 @@ build_batch_config_converter() {
                     bad_hash="$(awk -F '\t' -v p="$bad_port" '$2 == p { print $1; exit }' "$probe_map")"
                     if [ -n "$bad_hash" ]; then
                         mark_link_unsupported "$bad_hash" "$reason"
+                        scan_progress_note unsupported
                         grep -v "^$bad_hash	" "$probe_map" > "$probe_map.keep" 2>/dev/null
                         mv "$probe_map.keep" "$probe_map"
                     fi
@@ -227,11 +251,34 @@ build_batch_config_converter() {
         return 0
     fi
     if [ "$rc" -ne 0 ]; then
-        log_msg "batch: не удалось сгенерировать конфиг $label"
+        log_msg "пакетная проверка: не удалось сгенерировать конфиг $label"
         return 1
     fi
     [ -s "$config_file" ] || return 1
     return 0
+}
+
+# Waits for one running check of the chunk. curl limits itself to MAX_TIME, so the
+# timeout here only covers a check that was killed.
+batch_collect_one() {
+    if ! read -r -t $((MAX_TIME + 30)) done_hash <&9; then
+        lost="$running"
+        running=0
+        SCAN_NOW=0
+        scan_progress_note failed "$lost"
+        return 0
+    fi
+    running=$((running - 1))
+    done_code=""; done_urls=""; done_failed=""
+    [ ! -f "$result_dir/$done_hash" ] \
+        || IFS="$(printf '\t')" read -r done_code done_ms done_text done_urls done_failed < "$result_dir/$done_hash"
+    SCAN_NOW="$running"
+    if probe_code_ok "$done_code"; then scan_progress_note ok; else scan_progress_note failed; fi
+    COUNTRY_OUT=""
+    [ "${COUNTRY_CHECK:-1}" = "0" ] || COUNTRY_OUT="$result_dir/$done_hash.country"
+    read_country "$COUNTRY_OUT"
+    note_link_probe "$done_code" "$done_urls" "$done_failed" "$COUNTRY"
+    COUNTRY_OUT=""
 }
 
 probe_batch_chunk() {
@@ -261,7 +308,7 @@ probe_batch_chunk() {
             build_batch_config "$chunk_file" "$config_file" "$probe_map" "$protocol" || return 1
             ;;
         *)
-            log_msg "batch: неизвестный способ проверки '$PROBE_KIND'"
+            log_msg "пакетная проверка: неизвестный способ проверки '$PROBE_KIND'"
             return 1
             ;;
     esac
@@ -274,47 +321,46 @@ probe_batch_chunk() {
     fi
     start_test_instance "$config_file" "$log_file" || return 1
 
+    # Every finished check writes its hash here, and the next link starts at once:
+    # one slow link must not hold the others back.
+    done_fifo="$TEST_DIR/done"
+    mkfifo "$done_fifo" && exec 9<>"$done_fifo" || {
+        log_msg "пакетная проверка: не удалось создать очередь проверок"
+        cleanup_test_instance
+        return 1
+    }
     running=0
-    pid_file="$TEST_DIR/curl-pids"
-    : > "$pid_file"
+    pids=""
     while IFS="$(printf '\t')" read -r hash port tag; do
         [ -n "$hash" ] || continue
+        [ "$running" -lt "$BATCH_CHECK_CONCURRENCY" ] || batch_collect_one
         (
-            result="$(probe_proxy_url_with_time "socks5h://127.0.0.1:$port")"
-            printf '%s\n' "$result" > "$result_dir/$hash"
+            [ "${COUNTRY_CHECK:-1}" = "0" ] || COUNTRY_OUT="$result_dir/$hash.country"
+            probe_proxy_url_with_time "socks5h://127.0.0.1:$port" > "$result_dir/$hash"
+            printf '%s\n' "$hash" >&9
         ) &
-        printf '%s\n' "$!" >> "$pid_file"
+        pids="$pids $!"
         running=$((running + 1))
-        if [ "$running" -ge "$BATCH_CHECK_CONCURRENCY" ]; then
-            while IFS= read -r pid; do
-                [ -n "$pid" ] || continue
-                wait "$pid" 2>/dev/null || true
-            done < "$pid_file"
-            : > "$pid_file"
-            running=0
-        fi
+        scan_progress_now "$running"
     done < "$probe_map"
-    while IFS= read -r pid; do
-        [ -n "$pid" ] || continue
-        wait "$pid" 2>/dev/null || true
-    done < "$pid_file"
+    while [ "$running" -gt 0 ]; do batch_collect_one; done
+    exec 9>&-
+    for pid in $pids; do wait "$pid" 2>/dev/null || true; done
 
     BATCH_CHUNK_ALIVE=0
     while IFS="$(printf '\t')" read -r hash port tag; do
         [ -n "$hash" ] || continue
-        if [ -f "$result_dir/$hash" ]; then
-            result="$(cat "$result_dir/$hash")"
-            code="$(printf '%s\n' "$result" | awk -F '\t' '{print $1}')"
-            request_ms="$(printf '%s\n' "$result" | awk -F '\t' '{print $2}')"
-            request_text="$(printf '%s\n' "$result" | awk -F '\t' '{print $3}')"
-        else
-            code="000"
-            request_ms="0"
-            request_text="timeout"
+        code=""
+        [ ! -f "$result_dir/$hash" ] \
+            || IFS="$(printf '\t')" read -r code request_ms request_text urls urls_failed < "$result_dir/$hash"
+        if [ -z "$code" ]; then
+            code="000"; request_ms="0"; request_text="timeout"
         fi
-        if [ "$code" = "200" ]; then
-            mark_link_alive "$hash" "$code" "$request_ms" "$request_text"
+        if probe_code_ok "$code"; then
+            mark_link_alive "$hash" "$code" "$request_ms" "$request_text" "$urls" "$urls_failed"
             BATCH_CHUNK_ALIVE=$((BATCH_CHUNK_ALIVE + 1))
+            read_country "$result_dir/$hash.country"
+            [ -z "$COUNTRY" ] || printf '%s %s\n' "$hash" "$COUNTRY" >> "$BATCH_DIR/countries"
         else
             mark_link_dead "$hash" "$code" "$request_ms" "$request_text"
         fi
@@ -364,7 +410,8 @@ probe_links_batch_protocol_runtime() {
 }
 
 probe_links_batch_runtime() {
-    input_file="$1"
+    # Not input_file: the steps below use that name for their own lists.
+    batch_index="$1"
     BATCH_ALIVE=0
     BATCH_TOTAL=0
     BATCH_CHUNKS=0
@@ -374,7 +421,7 @@ probe_links_batch_runtime() {
     # not a privilege of Xray. Every engine that says it can, does; the sequential
     # fallback is for one that says it cannot.
     if [ "$PROBE_BATCH" != "1" ]; then
-        log_msg "batch: ядро $PROBE_LABEL не поддерживает пакетную проверку, используется индивидуальная"
+        log_msg "пакетная проверка: ядро $PROBE_LABEL не поддерживает пакетную проверку, используется индивидуальная"
         return 1
     fi
     case "$PROBE_KIND" in
@@ -389,7 +436,7 @@ probe_links_batch_runtime() {
 
     BATCH_DIR="$(mktemp -d /tmp/tproxy-manager-watchdog-batch.XXXXXX 2>/dev/null || printf '')"
     if [ -z "$BATCH_DIR" ] || [ ! -d "$BATCH_DIR" ]; then
-        log_msg "batch: не удалось создать временный каталог"
+        log_msg "пакетная проверка: не удалось создать временный каталог"
         return 1
     fi
 
@@ -411,7 +458,7 @@ probe_links_batch_runtime() {
                 hy2) printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$hy2_input" ;;
                 *) printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$vless_input" ;;
             esac
-        done < "$input_file"
+        done < "$batch_index"
 
         for protocol in vless hy2; do
             protocol_input="$BATCH_DIR/input-$protocol.tsv"
@@ -421,15 +468,20 @@ probe_links_batch_runtime() {
             fi
         done
     else
-        if ! probe_links_batch_protocol_runtime "mixed" "$input_file"; then
+        if ! probe_links_batch_protocol_runtime "mixed" "$batch_index"; then
             rm -rf "$BATCH_DIR"
             return 1
         fi
     fi
 
+    if [ -s "$BATCH_DIR/countries" ]; then
+        save_countries "$BATCH_DIR/countries" "$batch_index"
+        ensure_home_country
+    fi
+
     finished="$(now_ts)"
     duration=$((finished - started))
-    log_msg "batch-проверка завершена: alive=$BATCH_ALIVE total=$BATCH_TOTAL chunks=$BATCH_CHUNKS batch_size=$BATCH_CHECK_BATCH_SIZE concurrency=$BATCH_CHECK_CONCURRENCY duration=${duration}s"
+    log_msg "пакетная проверка завершена: рабочих $BATCH_ALIVE из $BATCH_TOTAL, пачек $BATCH_CHUNKS по $BATCH_CHECK_BATCH_SIZE, одновременно $BATCH_CHECK_CONCURRENCY, время ${duration} с"
     rm -rf "$BATCH_DIR"
     return 0
 }

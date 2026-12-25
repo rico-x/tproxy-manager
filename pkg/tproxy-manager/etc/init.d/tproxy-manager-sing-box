@@ -4,15 +4,15 @@ USE_PROCD=1
 START=99
 STOP=15
 
-CONFIG_DIR="/etc/sing-box/tproxy-manager.d"
-CONFIG_FILE="/etc/sing-box/tproxy-manager.json"
 BIN="/usr/bin/sing-box"
+JOURNAL_LOG_CONFIG="/var/run/tproxy-manager-journal/sing-box.json"
 
 start_service() {
   [ -x "$BIN" ] || return 1
   config_load tproxy-manager
-  config_get CONFIG_DIR main singbox_profile_config_dir "/etc/sing-box/tproxy-manager.d"
-  config_get CONFIG_FILE main singbox_profile_config_file "/etc/sing-box/tproxy-manager.json"
+  . /usr/share/tproxy-manager/engines.conf
+  config_get CONFIG_DIR main singbox_profile_config_dir "$ENGINE_singbox_config_dir"
+  config_get CONFIG_FILE main singbox_profile_config_file "$ENGINE_singbox_config_file"
   procd_open_instance
   # Каталог фрагментов по ролям, если он есть: sing-box сливает их сам, включая
   # массивы, поэтому пользовательские outbound живут в своём файле и не зависят
@@ -25,6 +25,10 @@ start_service() {
     [ -f "$CONFIG_FILE" ] || return 1
     procd_set_param command "$BIN" run -c "$CONFIG_FILE"
   fi
+  # Журнал подключений: ещё один фрагмент с подробным логом. При слиянии sing-box
+  # сортирует файлы по пути, а скалярные поля берёт из первого, поэтому путь
+  # начинается с "/./" -- так он идёт раньше /etc. Без журнала файла нет.
+  [ -f "$JOURNAL_LOG_CONFIG" ] && procd_append_param command -c "/.$JOURNAL_LOG_CONFIG"
   procd_set_param stdout 1
   procd_set_param stderr 1
   procd_set_param respawn 3600 5 5

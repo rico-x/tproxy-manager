@@ -39,11 +39,11 @@ render_engine_test_config() {
     rc=$?
     RENDER_UNSUPPORTED_REASON=""
     if [ "$rc" -eq 0 ]; then
-        [ -s "$converter_err" ] && cat "$converter_err" >> "$LOG_FILE"
+        converter_log "$converter_err"
         rm -f "$converter_err"
         return 0
     fi
-    [ -s "$converter_err" ] && cat "$converter_err" >> "$LOG_FILE"
+    converter_log "$converter_err"
     # 3 means the engine itself cannot run this link -- a transport it does not
     # implement, not a server that is down. Kept distinct all the way up so the
     # caller can report it instead of burying it as a failed check.
@@ -75,18 +75,18 @@ start_test_instance() {
     log_file="$2"
     cmd="$(build_test_command "$config_file")"
     if [ -z "$cmd" ]; then
-        log_msg "ошибка: не задана команда запуска test-instance"
+        log_msg "ошибка: не задана команда запуска проверочного ядра"
         return 1
     fi
 
-    log_msg "test-instance command: $cmd"
+    log_msg "команда запуска проверочного ядра: $cmd"
     sh -c "$cmd" > "$log_file" 2>&1 &
     TEST_PID="$!"
     sleep 2
     if ! kill -0 "$TEST_PID" 2>/dev/null; then
         rc=0
         wait "$TEST_PID" >/dev/null 2>&1 || rc=$?
-        log_msg "ошибка: test-instance завершился преждевременно, rc=$rc"
+        log_msg "ошибка: проверочное ядро завершилось преждевременно, код $rc"
         return 1
     fi
     return 0
@@ -95,10 +95,11 @@ start_test_instance() {
 probe_link_runtime() {
     hash="$1"
     link="$2"
+    PROBE_URLS=""; PROBE_FAILED=""
 
     TEST_DIR="$(mktemp -d /tmp/tproxy-manager-watchdog-test.XXXXXX 2>/dev/null || printf '')"
     if [ -z "$TEST_DIR" ] || [ ! -d "$TEST_DIR" ]; then
-        log_msg "ошибка: не удалось создать временный каталог для test-instance"
+        log_msg "ошибка: не удалось создать временный каталог для проверочного ядра"
         return 1
     fi
 
@@ -137,7 +138,7 @@ probe_link_runtime() {
                     # The converter knows the engine's real limits: sing-box, for one,
                     # implements no XHTTP transport while Xray and Mihomo both do.
                     mark_link_unsupported "$hash" "${RENDER_UNSUPPORTED_REASON:-$protocol}"
-                    log_msg "ссылка $hash не поддерживается ядром $PROBE_LABEL: ${RENDER_UNSUPPORTED_REASON:-$protocol}"
+                    log_msg "ссылка $hash не поддерживается ядром $PROBE_LABEL: $(printf '%s' "${RENDER_UNSUPPORTED_REASON:-$protocol}" | converter_text)"
                     return 1
                     ;;
                 *)
@@ -159,7 +160,7 @@ probe_link_runtime() {
                     # The converter knows the engine's real limits: sing-box, for one,
                     # implements no XHTTP transport while Xray and Mihomo both do.
                     mark_link_unsupported "$hash" "${RENDER_UNSUPPORTED_REASON:-$protocol}"
-                    log_msg "ссылка $hash не поддерживается ядром $PROBE_LABEL: ${RENDER_UNSUPPORTED_REASON:-$protocol}"
+                    log_msg "ссылка $hash не поддерживается ядром $PROBE_LABEL: $(printf '%s' "${RENDER_UNSUPPORTED_REASON:-$protocol}" | converter_text)"
                     return 1
                     ;;
                 *)
@@ -169,10 +170,19 @@ probe_link_runtime() {
             esac
             ;;
         template)
-            generate_rendered_config "$single_links_file" "$rendered_file" "$link" || {
-                mark_link_dead "$hash" "000" "0" "render error"
-                return 1
-            }
+            generate_rendered_config "$single_links_file" "$rendered_file" "$link"
+            case $? in
+                0) : ;;
+                3)
+                    mark_link_unsupported "$hash" "${RENDER_UNSUPPORTED_REASON:-$protocol}"
+                    log_msg "ссылка $hash не поддерживается ядром $PROBE_LABEL: $(printf '%s' "${RENDER_UNSUPPORTED_REASON:-$protocol}" | converter_text)"
+                    return 1
+                    ;;
+                *)
+                    mark_link_dead "$hash" "000" "0" "render error"
+                    return 1
+                    ;;
+            esac
             extract_outbounds_array "$rendered_file" "$array_file" || {
                 mark_link_dead "$hash" "000" "0" "render error"
                 return 1
@@ -192,12 +202,19 @@ probe_link_runtime() {
         return 1
     }
 
+    COUNTRY_OUT=""
+    [ "${COUNTRY_CHECK:-1}" = "0" ] || COUNTRY_OUT="$TEST_DIR/country"
     probe_result="$(probe_proxy_url_with_time "socks5h://127.0.0.1:$TEST_PORT")"
-    code="$(printf '%s\n' "$probe_result" | awk -F '\t' '{print $1}')"
-    request_ms="$(printf '%s\n' "$probe_result" | awk -F '\t' '{print $2}')"
-    request_text="$(printf '%s\n' "$probe_result" | awk -F '\t' '{print $3}')"
-    if [ "$code" = "200" ]; then
-        mark_link_alive "$hash" "$code" "$request_ms" "$request_text"
+    IFS="$(printf '\t')" read -r code request_ms request_text PROBE_URLS PROBE_FAILED <<EOF
+$probe_result
+EOF
+    read_country "$COUNTRY_OUT"
+    note_link_probe "$code" "$PROBE_URLS" "$PROBE_FAILED" "$COUNTRY"
+    # The next check of the working proxy does not ask for the country.
+    COUNTRY_OUT=""
+    [ -z "$COUNTRY" ] || set_country "$hash" "$COUNTRY"
+    if probe_code_ok "$code"; then
+        mark_link_alive "$hash" "$code" "$request_ms" "$request_text" "$PROBE_URLS" "$PROBE_FAILED"
         return 0
     fi
 

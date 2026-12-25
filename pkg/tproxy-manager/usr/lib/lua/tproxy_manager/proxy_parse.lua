@@ -83,11 +83,20 @@ local function parse_hostport(hostport, fallback_port)
   return trim(address), first_port or tonumber(fallback_port) or 443, port
 end
 
+-- Schemes handled by proxy_uri.lua; loaded only when a list has such a link.
+local EXTRA = { vmess = true, trojan = true, ss = true, tuic = true, anytls = true }
+
 function M.parse(line)
   local raw_link, external_comment = split_link_comment(line)
   local scheme, body, query, fragment = split_uri(raw_link)
   if scheme ~= "vless" and scheme ~= "hysteria2" and scheme ~= "hy2" then
-    return nil, "unsupported scheme"
+    if not EXTRA[scheme] then return nil, "unsupported scheme" end
+    local link, reason = require("tproxy_manager.proxy_uri").parse(scheme, raw_link)
+    -- The third value marks a link that was recognised but cannot be used.
+    if not link then return nil, reason, true end
+    if link.remarks == "" then link.remarks = urldecode(fragment) end
+    if link.remarks == "" then link.remarks = external_comment end
+    return link
   end
 
   local authority = (body or ""):gsub("/.*$", "")
@@ -163,16 +172,19 @@ function M.load_first(path)
   return nil, "no supported proxy links found"
 end
 
+-- The second value lists the reasons of the links that were recognised but are
+-- unusable, so that a converter can name them.
 function M.load_all(path)
-  local out = {}
+  local out, rejected = {}, {}
   local fh = io.open(path, "r")
-  if not fh then return out end
+  if not fh then return out, rejected end
   for line in fh:lines() do
-    local parsed = M.parse(line)
-    if parsed then out[#out + 1] = parsed end
+    local parsed, reason, known = M.parse(line)
+    if parsed then out[#out + 1] = parsed
+    elseif known then rejected[#rejected + 1] = reason end
   end
   fh:close()
-  return out
+  return out, rejected
 end
 
 M.trim = trim

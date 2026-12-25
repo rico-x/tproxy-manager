@@ -73,10 +73,10 @@ __REALITY__
 __TRANSPORT__
 EOF
 
-for mode in provider runtime single batch; do
+for mode in provider builtin single batch; do
   case "$mode" in
     provider) "$P2M" -r "$BASE/vless.links" --provider --vless-template "$BASE/mihomo.yaml" > "$BASE/m-vless-$mode" ;;
-    runtime)  "$P2M" -r "$BASE/vless.links" --runtime --tproxy-port 61219 --vless-template "$BASE/mihomo.yaml" > "$BASE/m-vless-$mode" ;;
+    builtin)  "$P2M" -r "$BASE/vless.links" --test --port 10881 --vless-template "$BASE/mihomo.yaml" > "$BASE/m-vless-$mode" ;;
     single)   "$P2M" -r "$BASE/vless.links" --test --port 10881 --template "$SHARE/watchdog-mihomo-test-config.template.yaml" --vless-template "$BASE/mihomo.yaml" > "$BASE/m-vless-$mode" ;;
     batch)    "$P2M" --batch --ports "$BASE/vless.ports" --template "$SHARE/watchdog-mihomo-batch-test-config.template.yaml" --vless-template "$BASE/mihomo.yaml" > "$BASE/m-vless-$mode" ;;
   esac
@@ -94,10 +94,10 @@ cat > "$BASE/mihomo-hy2.yaml" <<'EOF'
 __OPTIONAL__
 EOF
 
-for mode in provider runtime single batch; do
+for mode in provider builtin single batch; do
   case "$mode" in
     provider) "$P2M" -r "$BASE/hy2.links" --provider --hy2-template "$BASE/mihomo-hy2.yaml" > "$BASE/m-hy2-$mode" ;;
-    runtime)  "$P2M" -r "$BASE/hy2.links" --runtime --tproxy-port 61219 --hy2-template "$BASE/mihomo-hy2.yaml" > "$BASE/m-hy2-$mode" ;;
+    builtin)  "$P2M" -r "$BASE/hy2.links" --test --port 10881 --hy2-template "$BASE/mihomo-hy2.yaml" > "$BASE/m-hy2-$mode" ;;
     single)   "$P2M" -r "$BASE/hy2.links" --test --port 10881 --template "$SHARE/watchdog-mihomo-test-config.template.yaml" --hy2-template "$BASE/mihomo-hy2.yaml" > "$BASE/m-hy2-$mode" ;;
     batch)    "$P2M" --batch --ports "$BASE/hy2.ports" --template "$SHARE/watchdog-mihomo-batch-test-config.template.yaml" --hy2-template "$BASE/mihomo-hy2.yaml" > "$BASE/m-hy2-$mode" ;;
   esac
@@ -110,10 +110,10 @@ cat > "$BASE/singbox.jsonc" <<'EOF'
 }
 EOF
 
-for mode in outbounds runtime single batch; do
+for mode in outbounds builtin single batch; do
   case "$mode" in
     outbounds) "$P2S" -r "$BASE/vless.links" --outbounds --vless-template "$BASE/singbox.jsonc" > "$BASE/s-vless-$mode" ;;
-    runtime)   "$P2S" -r "$BASE/vless.links" --runtime --tproxy-port 61219 --vless-template "$BASE/singbox.jsonc" > "$BASE/s-vless-$mode" ;;
+    builtin)   "$P2S" -r "$BASE/vless.links" --test --port 10881 --vless-template "$BASE/singbox.jsonc" > "$BASE/s-vless-$mode" ;;
     single)    "$P2S" -r "$BASE/vless.links" --test --port 10881 --template "$SHARE/watchdog-singbox-test-config.template.jsonc" --vless-template "$BASE/singbox.jsonc" > "$BASE/s-vless-$mode" ;;
     batch)     "$P2S" --batch --ports "$BASE/vless.ports" --template "$SHARE/watchdog-singbox-batch-test-config.template.jsonc" --vless-template "$BASE/singbox.jsonc" > "$BASE/s-vless-$mode" ;;
   esac
@@ -126,10 +126,10 @@ cat > "$BASE/singbox-hy2.jsonc" <<'EOF'
 }
 EOF
 
-for mode in outbounds runtime single batch; do
+for mode in outbounds builtin single batch; do
   case "$mode" in
     outbounds) "$P2S" -r "$BASE/hy2.links" --outbounds --hy2-template "$BASE/singbox-hy2.jsonc" > "$BASE/s-hy2-$mode" ;;
-    runtime)   "$P2S" -r "$BASE/hy2.links" --runtime --tproxy-port 61219 --hy2-template "$BASE/singbox-hy2.jsonc" > "$BASE/s-hy2-$mode" ;;
+    builtin)   "$P2S" -r "$BASE/hy2.links" --test --port 10881 --hy2-template "$BASE/singbox-hy2.jsonc" > "$BASE/s-hy2-$mode" ;;
     single)    "$P2S" -r "$BASE/hy2.links" --test --port 10881 --template "$SHARE/watchdog-singbox-test-config.template.jsonc" --hy2-template "$BASE/singbox-hy2.jsonc" > "$BASE/s-hy2-$mode" ;;
     batch)     "$P2S" --batch --ports "$BASE/hy2.ports" --template "$SHARE/watchdog-singbox-batch-test-config.template.jsonc" --hy2-template "$BASE/singbox-hy2.jsonc" > "$BASE/s-hy2-$mode" ;;
   esac

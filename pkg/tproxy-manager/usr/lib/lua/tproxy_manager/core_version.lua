@@ -1,4 +1,5 @@
 local jsonc = require "luci.jsonc"
+local engine_service = require "tproxy_manager.engine_service"
 
 local M = {}
 
@@ -25,12 +26,15 @@ local function read_file(path)
   return data
 end
 
+-- Lua 5.1 returns true from close() whatever the command did, so the exit code is
+-- printed by the shell itself.
 local function exec_capture(cmd)
-  local p = io.popen(cmd .. " 2>&1")
+  local p = io.popen("( " .. cmd .. " ) 2>&1; printf '\\n%d' $?")
   if not p then return 1, "" end
   local out = p:read("*a") or ""
-  local ok, _, code = p:close()
-  return ok and 0 or tonumber(code) or 1, trim(out)
+  p:close()
+  local body, code = out:match("^(.*)\n(%d+)$")
+  return tonumber(code) or 1, trim(body or out)
 end
 
 local function exec_ok(cmd)
@@ -307,9 +311,15 @@ local function parse_releases(cfg, force)
   return parsed
 end
 
+local machine_name
+local function machine()
+  if not machine_name then machine_name = command_output("uname -m") end
+  return machine_name
+end
+
 local function asset_for_release(cfg, release)
   if type(release) ~= "table" or type(release.assets) ~= "table" then return nil end
-  local wanted = cfg.asset_name(release.tag_name or "", command_output("uname -m"))
+  local wanted = cfg.asset_name(release.tag_name or "", machine())
   for _, asset in ipairs(release.assets) do
     if type(asset) == "table" and asset.name == wanted then
       return {
@@ -325,6 +335,34 @@ local function asset_for_release(cfg, release)
   return nil
 end
 
+-- The page needs four fields per release, and the raw GitHub answer is 2.6 MB of
+-- JSON. The short list is stored next to it on every download, and a page view
+-- reads only that and never the network: opening the tab with no cache and
+-- GitHub unreachable used to wait for curl four times over.
+local function index_path(cache_file)
+  return (cache_file:gsub("%.json$", "")) .. ".index"
+end
+
+local function write_index(cache_file, items)
+  local lines = {}
+  for _, item in ipairs(items) do
+    lines[#lines + 1] = table.concat({ item.tag, item.published_at,
+      item.prerelease and "1" or "0", item.name }, "\t")
+  end
+  write_file(index_path(cache_file), table.concat(lines, "\n") .. "\n")
+end
+
+local function read_index(cache_file)
+  local items = {}
+  for line in read_trusted_file(index_path(cache_file)):gmatch("[^\n]+") do
+    local tag, published, pre, asset = line:match("^([^\t]*)\t([^\t]*)\t([01])\t(.*)$")
+    if tag then
+      items[#items + 1] = { tag = tag, published_at = published, prerelease = pre == "1", name = asset }
+    end
+  end
+  return items
+end
+
 local function items_with_asset(cfg, force)
   local releases, err = parse_releases(cfg, force)
   if not releases then return nil, err end
@@ -333,7 +371,21 @@ local function items_with_asset(cfg, force)
     local item = asset_for_release(cfg, release)
     if item then out[#out + 1] = item end
   end
+  local _, cache_file = resolve_cache(cfg)
+  if #out > 0 and cache_file and trusted_file(cache_file) then write_index(cache_file, out) end
   return out
+end
+
+-- Items for a page view: the short list, or the cached answer of an older
+-- version of this script, or nothing.
+local function cached_items(cfg)
+  local dir, cache_file = resolve_cache(cfg)
+  if not dir or not ensure_private_dir(dir) then return {} end
+  local items = read_index(cache_file)
+  if #items == 0 and read_trusted_file(cache_file) ~= "" then
+    items = items_with_asset(cfg, false) or {}
+  end
+  return items
 end
 
 local function latest_stable(items)
@@ -454,28 +506,21 @@ local function replace_binary(cfg, bin, unpacked, old_version)
   -- very little free overlay space; do not "fix" it by holding both copies
   -- on the main partition at once.
   if have_old then remove_path(bin) end
+  local function undo()
+    remove_path(bin)
+    if not have_old or engine_service.put_back(backup_file, bin) then return "" end
+    return "; the previous binary could not be restored, its copy is " .. backup_file
+  end
 
   local rc, out = exec_capture("cp " .. shellescape(unpacked) .. " " .. shellescape(bin) ..
     " && chmod 0755 " .. shellescape(bin))
   if rc ~= 0 then
-    remove_path(bin)
-    if have_old then
-      exec_capture("cp " .. shellescape(backup_file) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
-    end
-    return false, "unable to install binary: " .. out
+    return false, "unable to install binary: " .. out .. undo()
   end
 
   local new_version, new_raw = current_version(cfg, bin)
   if new_version == "" then
-    remove_path(bin)
-    if have_old then
-      exec_capture("cp " .. shellescape(backup_file) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
-    else
-      remove_path(bin)
-    end
-    return false, "installed binary is not executable on this system: " .. tostring(new_raw)
+    return false, "installed binary is not executable on this system: " .. tostring(new_raw) .. undo()
   end
 
   return true, new_version
@@ -485,10 +530,17 @@ local function print_kv(k, v)
   print(tostring(k) .. "=" .. tostring(v or ""))
 end
 
-function M.status(cfg, force)
+local function print_items(items)
+  for _, item in ipairs(items) do
+    print(table.concat({ item.tag, item.published_at, item.prerelease and "1" or "0", item.name }, "\t"))
+  end
+end
+
+function M.status(cfg, force, cached)
   local bin = detect_bin(cfg)
   local cur_version, raw_version = current_version(cfg, bin)
-  local items, err = items_with_asset(cfg, force)
+  local items, err
+  if cached then items = cached_items(cfg) else items, err = items_with_asset(cfg, force) end
   local latest = items and latest_stable(items) or nil
   local latest_version = latest and version_string(latest.tag) or ""
   local cmp = latest_version ~= "" and cur_version ~= "" and compare_versions(cur_version, latest_version) or nil
@@ -499,8 +551,8 @@ function M.status(cfg, force)
   print_kv("BIN", bin)
   print_kv("CURRENT_VERSION", cur_version)
   print_kv("CURRENT_VERSION_RAW", raw_version:gsub("\n", " | "))
-  print_kv("ARCH", command_output("uname -m"))
-  print_kv("ASSET", latest and latest.name or cfg.asset_name("", command_output("uname -m")))
+  print_kv("ARCH", machine())
+  print_kv("ASSET", latest and latest.name or cfg.asset_name("", machine()))
   print_kv("LATEST_TAG", latest and latest.tag or "")
   print_kv("LATEST_VERSION", latest_version)
   print_kv("STATUS", status)
@@ -508,14 +560,64 @@ function M.status(cfg, force)
   print_kv("BACKUP_FILE", file_exists(cfg.backup_file) and cfg.backup_file or "")
   print_kv("BACKUP_VERSION", trim(read_file(cfg.backup_meta)))
   if err then print_kv("ERROR", err) end
+  return items or {}
+end
+
+-- Everything the LuCI tab shows, in one run and from the cache only.
+function M.overview(cfg)
+  print_items(M.status(cfg, false, true))
 end
 
 function M.list(cfg, force)
   local items, err = items_with_asset(cfg, force)
   if not items then io.stderr:write(tostring(err) .. "\n"); os.exit(1) end
-  for _, item in ipairs(items) do
-    print(table.concat({ item.tag, item.published_at, item.prerelease and "1" or "0", item.name }, "\t"))
+  print_items(items)
+end
+
+-- After the binary has been replaced: the engine has to start, otherwise the previous
+-- binary (copy) comes back. Returns ok, then the error or a remark.
+local function finish_change(cfg, bin, copy, before)
+  local ok, why = engine_service.restart(cfg.engine, before)
+  if ok then
+    return true, why and "; it was not running before the change and still is not: " .. why or ""
   end
+  return false, engine_service.undo(cfg.engine, bin, copy, before, why)
+end
+
+-- cfg.check is a shell command: does the installed version accept the config on disk?
+-- It is what comes back when the other version does not start.
+local function can_go_back(cfg, bin, before)
+  if not before or not cfg.check or not file_exists(bin) then return true end
+  local rc, out = exec_capture("sh -c " .. shellescape(cfg.check))
+  if rc == 0 then return true end
+  -- Mihomo ends with "... test failed", the reason is above it; sing-box writes in colour.
+  local reason
+  for line in out:gsub("\27%[[%d;]*m", ""):gmatch("[^\n]+") do
+    if not reason or not line:match("test failed$") then reason = line end
+  end
+  return false, engine_service.no_way_back(cfg.engine, reason or "code " .. rc)
+end
+
+local function swap_release(cfg, item, unpacked, work)
+  local bin = detect_bin(cfg)
+  local had_old = file_exists(bin)
+  local before = engine_service.state(cfg.engine)
+  local safe, why = can_go_back(cfg, bin, before)
+  if not safe then return false, "not installed: " .. why end
+  local replaced, new_version = replace_binary(cfg, bin, unpacked, (current_version(cfg, bin)))
+  if not replaced then return false, new_version end
+  -- The unpacked copy takes a lot of memory: free it before the engine starts.
+  remove_path(work)
+  local finished, note = finish_change(cfg, bin, had_old and cfg.backup_file or nil, before)
+  if not finished then
+    -- The copy is the running version again, so there is nothing to roll back to.
+    if had_old and exec_ok("cmp -s " .. shellescape(cfg.backup_file) .. " " .. shellescape(bin)) then
+      remove_path(cfg.backup_file)
+      remove_path(cfg.backup_meta)
+    end
+    return false, "not installed: " .. note
+  end
+  return true, "installed " .. item.tag .. " (" .. tostring(new_version) .. ")" .. note
 end
 
 function M.install(cfg, tag)
@@ -538,17 +640,9 @@ function M.install(cfg, tag)
     return false, "downloaded binary is not executable on this system: " .. tostring(unpacked_raw)
   end
 
-  local bin = detect_bin(cfg)
-  local old_version = current_version(cfg, bin)
-  local replaced, replace_msg = replace_binary(cfg, bin, unpacked, old_version)
-  if not replaced then
-    remove_path(work)
-    return false, replace_msg
-  end
-  local new_version = replace_msg
+  ok, msg = engine_service.without_watchdog(function() return swap_release(cfg, item, unpacked, work) end)
   remove_path(work)
-  if cfg.restart_service then exec_ok(cfg.restart_service .. " >/dev/null 2>&1") end
-  return true, "installed " .. item.tag .. " (" .. tostring(new_version) .. ")"
+  return ok, msg
 end
 
 function M.rollback(cfg)
@@ -570,6 +664,9 @@ function M.rollback(cfg)
       " is not a regular file owned by root only"
   end
   local bin = detect_bin(cfg)
+  local before = engine_service.state(cfg.engine)
+  local safe, why = can_go_back(cfg, bin, before)
+  if not safe then return false, "not rolled back: " .. why end
   local swap = store .. "/" .. tostring(cfg.binary or "binary") .. ".current." .. tostring(os.time())
   if file_exists(bin) then
     local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(swap) ..
@@ -580,12 +677,16 @@ function M.rollback(cfg)
   local rc, out = exec_capture("cp " .. shellescape(cfg.backup_file) .. " " .. shellescape(bin) ..
     " && chmod 0755 " .. shellescape(bin))
   if rc ~= 0 then
-    if file_exists(swap) then
-      exec_capture("cp " .. shellescape(swap) .. " " .. shellescape(bin) ..
-        " && chmod 0755 " .. shellescape(bin))
+    if file_exists(swap) and not engine_service.put_back(swap, bin) then
+      return false, "unable to restore backup; the current binary is kept in " .. swap
     end
     remove_path(swap)
     return false, "unable to restore backup"
+  end
+  local finished, note = finish_change(cfg, bin, file_exists(swap) and swap or nil, before)
+  if not finished then
+    if exec_ok("cmp -s " .. shellescape(swap) .. " " .. shellescape(bin)) then remove_path(swap) end
+    return false, "not rolled back: " .. note
   end
   if file_exists(swap) then
     remove_path(cfg.backup_file)
@@ -593,24 +694,26 @@ function M.rollback(cfg)
     local cur_version = current_version(cfg, cfg.backup_file)
     write_file(cfg.backup_meta, cur_version or "")
   end
-  if cfg.restart_service then exec_ok(cfg.restart_service .. " >/dev/null 2>&1") end
-  return true, "rollback completed"
+  return true, "rollback completed" .. note
 end
 
 function M.dispatch(cfg, argv)
   local mode = argv and argv[1] or "status"
   if mode == "status" then M.status(cfg, argv and argv[2] == "--refresh")
+  elseif mode == "overview" then M.overview(cfg)
   elseif mode == "list" then M.list(cfg, argv and argv[2] == "--refresh")
   elseif mode == "install" then
     local tag = trim(argv and argv[2])
     if tag == "" then io.stderr:write("install requires release tag\n"); os.exit(1) end
-    local ok, msg = M.install(cfg, tag)
+    local ok, msg = engine_service.change(cfg.engine, function() return M.install(cfg, tag) end)
     if ok then print(msg) else io.stderr:write(tostring(msg) .. "\n"); os.exit(1) end
   elseif mode == "rollback" then
-    local ok, msg = M.rollback(cfg)
+    local ok, msg = engine_service.change(cfg.engine, function()
+      return engine_service.without_watchdog(function() return M.rollback(cfg) end)
+    end)
     if ok then print(msg) else io.stderr:write(tostring(msg) .. "\n"); os.exit(1) end
   else
-    io.stderr:write("usage: status|list|install <tag>|rollback\n")
+    io.stderr:write("usage: status|list|overview|install <tag>|rollback\n")
     os.exit(1)
   end
 end

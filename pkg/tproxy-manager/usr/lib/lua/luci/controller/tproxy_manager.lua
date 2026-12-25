@@ -476,6 +476,43 @@ function action_subscription_share()
     http.write(payload)
 end
 
+-- Data for the connection journal tab, polled every two seconds while it is
+-- open. Read-only; under "admin", so it requires a LuCI session.
+function action_journal_data()
+    local journal = require "tproxy_manager.journal"
+    if http.getenv("REQUEST_METHOD") == "POST" then
+        local token = csrf_token()
+        local ok = token ~= "" and http.formvalue("token") == token and http.formvalue("clear") == "1"
+        if not ok then
+            http.status(403, "Forbidden")
+        elseif sys.call("/usr/libexec/tproxy-manager/journal clear >/dev/null 2>&1") ~= 0 then
+            http.status(500, "Internal Server Error")
+        end
+        http.prepare_content("text/plain")
+        http.write("")
+        return
+    end
+    local payload = require("luci.jsonc").stringify(journal.snapshot(fs.readfile))
+    if http.header then http.header("Cache-Control", "no-store") end
+    http.prepare_content("application/json")
+    http.write(payload)
+end
+
+-- Progress of the full link check, polled by the Watchdog tab only while a check
+-- is running. Read-only; under "admin", so it requires a LuCI session.
+function action_scan_progress()
+    local scan = require "tproxy_manager.scan_progress"
+    local p = scan.read(fs.readfile)
+    if http.header then http.header("Cache-Control", "no-store") end
+    http.prepare_content("application/json")
+    http.write(require("luci.jsonc").stringify({
+        active = p.state == "running",
+        html = scan.html(p, _),
+        last = p.last_human,
+        result = scan.result(p, _),
+    }))
+end
+
 function index()
     if not fs.access("/etc/config/tproxy-manager") then
         entry({"admin","network","tproxy_manager"}, firstchild(), _("TPROXY Manager"), 90)
@@ -484,6 +521,8 @@ function index()
     entry({"admin","network","tproxy_manager"}, form("tproxy_manager/manage"), _("TPROXY Manager"), 90).leaf = true
     entry({"admin","network","tproxy_manager_backup_export"}, call("action_backup_export"), nil).leaf = true
     entry({"admin","network","tproxy_manager_backup_upload"}, call("action_backup_upload"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_journal"}, call("action_journal_data"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_scan"}, call("action_scan_progress"), nil).leaf = true
     entry({"tproxy-manager","happ-capture"}, call("action_happ_capture"), nil).leaf = true
     entry({"tproxy-manager","subscription"}, call("action_subscription_share"), nil).leaf = true
 end

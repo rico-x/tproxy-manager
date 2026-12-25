@@ -4,17 +4,20 @@
       "type": "mixed",
       "tag": "mixed-in",
       "listen": "127.0.0.1",
-      "listen_port": 10808,
-      "sniff": true,
-      "sniff_override_destination": true
+      "listen_port": 10808
     },
     {
       "type": "tproxy",
       "tag": "tproxy-in",
       "listen": "::",
-      "listen_port": 61219,
-      "sniff": true,
-      "sniff_override_destination": true
+      "listen_port": 61219
     }
-  ]
+  ],
+  // Inbound "sniff" fields were removed in sing-box 1.13. Fragments are merged
+  // in file-name order, so this rule runs before those in 05-routing.json.
+  "route": {
+    "rules": [
+      { "action": "sniff" }
+    ]
+  }
 }

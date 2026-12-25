@@ -17,6 +17,7 @@ local pcdata = xml.pcdata
 local BASE_DIR     = "/etc/tproxy-manager"
 local GEO_CFG      = BASE_DIR .. "/geo-sources.conf"
 local GEO_SCRIPT   = "/usr/bin/tproxy-manager-geo-update.sh"
+local GEO_FETCH    = "/usr/libexec/tproxy-manager/geo-fetch"
 local CRON_FILE    = "/etc/crontabs/root"
 local CRON_TAG     = "# tproxy-manager-geo-update"
 local SYSLOG_TAG   = "tproxy-manager-geoip-update"
@@ -94,31 +95,14 @@ local function fetch_to(url, dest)
     log_sys(string.format("FAIL: unsafe dest rejected: %s", dest or ""))
     return false
   end
-  local tmp = dest .. ".tmp"
-  local cmd = string.format("(command -v curl >/dev/null && curl -L --fail --silent --show-error -o %s %s) " ..
-                            "|| (command -v wget >/dev/null && wget -O %s %s)",
-                            shellescape(tmp), shellescape(url),
-                            shellescape(tmp), shellescape(url))
-  local ok = (sys.call(cmd .. " >/dev/null 2>&1") == 0)
-  if ok then
-    local dir = dest:match("^(.*)/[^/]+$")
-    if dir and not fs.access(dir) then sys.call("mkdir -p '"..dir:gsub("'", "'\\''").."'") end
-    -- utils.promote_file() falls back to copy+remove if a bare rename fails
-    -- (observed: ESTALE from nixio.fs.rename on some flash filesystems) —
-    -- without it, the download succeeds but only the ".tmp" file is left
-    -- behind while this still reported "OK".
-    ok = utils.promote_file(tmp, dest)
-    if ok then
-      log_sys(string.format("OK: %s -> %s", url or "", dest or ""))
-    else
-      fs.remove(tmp)
-      log_sys(string.format("FAIL: unable to move downloaded file into place: %s", dest or ""))
-    end
-  else
-    fs.remove(tmp)
-    log_sys(string.format("FAIL: %s", url or ""))
+  local out = sys.exec(string.format("%s %s %s 2>&1 && echo __OK__",
+    GEO_FETCH, shellescape(url), shellescape(dest))) or ""
+  if out:find("__OK__", 1, true) then
+    log_sys(string.format("OK: %s -> %s", url, dest))
+    return true
   end
-  return ok
+  log_sys(string.format("FAIL: %s: %s", url, utils.trim(out)))
+  return false
 end
 
 -- ---------- CRON ----------
@@ -353,35 +337,12 @@ local function write_geo_script(rows)
         local dq_dest = dq_escape(r.dest)
         lines[#lines+1] = string.format([[
 : %s
-if command -v curl >/dev/null; then
-  tmp=%s.tmp
-  mkdir -p "$(dirname %s)"
-  if curl -L --fail --silent --show-error -o "$tmp" %s; then
-    mv "$tmp" %s
-    logger -t %s "OK: %s -> %s"
-  else
-    rm -f "$tmp"
-    logger -t %s "FAIL: %s"
-  fi
-elif command -v wget >/dev/null; then
-  tmp=%s.tmp
-  mkdir -p "$(dirname %s)"
-  if wget -q -O "$tmp" %s; then
-    mv "$tmp" %s
-    logger -t %s "OK: %s -> %s"
-  else
-    rm -f "$tmp"
-    logger -t %s "FAIL: %s"
-  fi
+if err="$(%s %s %s 2>&1)"; then
+  logger -t %s "OK: %s -> %s"
 else
-  logger -t %s "FAIL: no curl/wget"
+  logger -t %s "FAIL: %s: $err"
 fi
-]], q_name,
-        q_dest, q_dest, q_url, q_dest, SYSLOG_TAG, dq_url, dq_dest,
-        SYSLOG_TAG, dq_url,
-        q_dest, q_dest, q_url, q_dest, SYSLOG_TAG, dq_url, dq_dest,
-        SYSLOG_TAG, dq_url,
-        SYSLOG_TAG)
+]], q_name, GEO_FETCH, q_url, q_dest, SYSLOG_TAG, dq_url, dq_dest, SYSLOG_TAG, dq_url)
       end
     end
   end
@@ -521,17 +482,20 @@ local function render(ctx)
    declared here as well, with their own hardcoded colours, so the two copies
    could drift apart. (Do not write an editor-* wildcard here: the star-slash
    would close this comment early and swallow the first rule below.) */
-.small-btn{padding:var(--tpm-1) .55rem}
 .inline-edit{display:flex;gap:var(--tpm-3);align-items:center;flex-wrap:wrap;margin:var(--tpm-3) 0}
 .inline-edit input[type="text"]{width:28%;min-width:180px}
-.btn-green{background:var(--tpm-ok)!important;border-color:var(--tpm-ok)!important;color:var(--background-color-high,#fff)!important;font-weight:700!important}
 /* GEO source table */
-table.geo-table{width:100%;border-collapse:collapse; table-layout:fixed; word-break:break-all}
+table.geo-table{width:100%;border-collapse:collapse; table-layout:fixed}
+table.geo-table code{overflow-wrap:anywhere;word-break:break-all}
 table.geo-table th, table.geo-table td{border:1px solid var(--tpm-line);padding:.35rem;text-align:left;vertical-align:top}
 table.geo-table th{background:var(--tpm-surface); color:inherit}
 table.geo-table.geo-upd{ table-layout:auto }
 table.geo-table.geo-upd col.col-idx{ width:auto }
 table.geo-table.geo-upd th:first-child, table.geo-table.geo-upd td:first-child{ white-space:nowrap }
+table.geo-table .geo-act{width:16rem}
+table.geo-table .geo-act .cbi-button{margin-bottom:2px}
+.inline-edit > div{display:flex;align-items:center;gap:var(--tpm-1)}
+@media (max-width:760px){.inline-edit > div,.inline-edit input[type=text]{width:100%!important;flex-wrap:wrap}}
 </style>]]
     end
   end
@@ -552,10 +516,10 @@ table.geo-table.geo-upd th:first-child, table.geo-table.geo-upd td:first-child{ 
           "<tr><td data-th='#' class='tpm-num'>%s</td><td data-th='" .. _("Name") .. "'>%s</td>" ..
           "<td data-th='URL'><code>%s</code></td><td data-th='" .. _("Path") .. "'><code>%s</code></td>" ..
           "<td data-th='" .. _("Updated at") .. "'>%s</td>" ..
-          "<td>" ..
-          "<button class='cbi-button cbi-button-apply btn-green small-btn' name='_geo_update_one' value='%s'>" .. _("Update") .. "</button> " ..
-          "<button class='cbi-button cbi-button-action small-btn' name='_geo_edit' value='%s'>" .. _("Edit") .. "</button> " ..
-          "<button class='cbi-button cbi-button-remove small-btn' name='_geo_delete' value='%s' onclick=\"return confirm('" .. _("Delete source #") .. "%s?')\">" .. _("Delete") .. "</button>" ..
+          "<td class='geo-act'>" ..
+          "<button class='cbi-button cbi-button-apply' name='_geo_update_one' value='%s'>" .. _("Update") .. "</button> " ..
+          "<button class='cbi-button cbi-button-action' name='_geo_edit' value='%s'>" .. _("Edit") .. "</button> " ..
+          "<button class='cbi-button cbi-button-remove' name='_geo_delete' value='%s' onclick=\"return confirm('" .. _("Delete source #") .. "%s?')\">" .. _("Delete") .. "</button>" ..
           "</td></tr>",
           tostring(i),
           pcdata(r.name or ""),
@@ -586,8 +550,8 @@ table.geo-table.geo-upd th:first-child, table.geo-table.geo-upd td:first-child{ 
         <option value="30 4 * * 0">%s</option>
         <option value="0 3 1 * *">%s</option>
       </select>
-      <button class="cbi-button cbi-button-apply small-btn" name="_geo_install_cron" value="1">%s</button>
-      <button class="cbi-button cbi-button-remove small-btn" name="_geo_remove_cron" value="1">%s</button>
+      <button class="cbi-button cbi-button-apply" name="_geo_install_cron" value="1">%s</button>
+      <button class="cbi-button cbi-button-remove" name="_geo_remove_cron" value="1">%s</button>
     </div>
     <div style='margin-top:.2rem; color:var(--tpm-muted)'>%s</div>
     <div style='margin-top:.1rem; color:var(--tpm-muted)'>%s: <code>min hour dom month dow</code>, %s: <code>0 5 * * *</code> (%s), <code>30 4 * * 0</code> (%s)</div>
@@ -602,7 +566,7 @@ table.geo-table.geo-upd th:first-child, table.geo-table.geo-upd td:first-child{ 
     </script>
   </td>
   <td>
-    <button class="cbi-button cbi-button-apply btn-green" name="_geo_update_all" value="1">%s</button>
+    <button class="cbi-button cbi-button-apply" name="_geo_update_all" value="1">%s</button>
   </td>
 </tr>]],
         pcdata(_("Total")), tostring(#cfg),

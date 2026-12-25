@@ -12,15 +12,13 @@
       "tag": "proxy-ru",
       "protocol": "vless",
       "settings": {
-        "vnext": [
-          {
-            "address": "192.0.2.10",
-            "port": 443,
-            "users": [
-              { "id": "00000000-0000-0000-0000-000000000000", "flow": "xtls-rprx-vision", "encryption": "none" }
-            ]
-          }
-        ]
+        // Плоская форма: Xray 25.9.11 и новее. Для более старых (в feed OpenWrt
+        // 24.10 лежит 25.1.30) нужна вложенная: settings.vnext[].users[].
+        "address": "192.0.2.10",
+        "port": 443,
+        "id": "00000000-0000-0000-0000-000000000000",
+        "flow": "xtls-rprx-vision",
+        "encryption": "none"
       },
       "streamSettings": {
         "network": "tcp",

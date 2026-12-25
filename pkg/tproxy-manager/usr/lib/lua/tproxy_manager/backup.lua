@@ -158,6 +158,34 @@ local function list_dir_matching(dir, suffix)
   return out
 end
 
+-- Role-fragment directories: the layout every fresh install uses. The user's
+-- own proxies and routing rules live only there.
+local FRAGMENT_DIRS = {
+  mihomo  = { key = "mihomo_profile_config_dir",  default = MIHOMO_DIR .. "/tproxy-manager.d",  suffix = ".yaml" },
+  singbox = { key = "singbox_profile_config_dir", default = SINGBOX_DIR .. "/tproxy-manager.d", suffix = ".json" },
+}
+
+-- An option may only add a directory that is absolute, normalised and dedicated:
+-- a backup is written as root, so "/etc" or "/etc/init.d/.." must never qualify.
+local function usable_fragment_dir(dir)
+  dir = trim(dir or ""):gsub("/+$", "")
+  if not utils.is_abs_path(dir) or dir:find("//", 1, true) or dir:find("/./", 1, true) then return nil end
+  if not dir:match("^/etc/[^/]+/.+%.d$") then return nil end
+  return dir
+end
+
+local function fragment_dir(module_id, uci_map)
+  local spec = FRAGMENT_DIRS[module_id]
+  return usable_fragment_dir(uci_map[spec.key]) or spec.default
+end
+
+-- Watchdog templates always sit in BASE_DIR under this name shape, whichever
+-- option points at them.
+local function is_template_name(name)
+  return name:match("^watchdog%-[%w%-]+%.template%.jsonc$") ~= nil
+    or name:match("^watchdog%-[%w%-]+%.template%.yaml$") ~= nil
+end
+
 --------------------------------------------------------------------------
 -- collecting current live state
 --------------------------------------------------------------------------
@@ -200,9 +228,15 @@ function M.list_files(uci_map)
     add("core", core_file_path(uci_map, key))
   end
 
-  for _, p in ipairs(list_dir_matching(XRAY_DIR, ".json")) do add("xray", p) end
+  for _, p in ipairs(list_dir_matching(XRAY_DIR, ".json")) do
+    -- The connection journal's temporary log fragment is not configuration.
+    if p ~= XRAY_DIR .. "/zz-tproxy-manager-journal.json" then add("xray", p) end
+  end
   for _, p in ipairs(list_dir_matching(MIHOMO_DIR, ".yaml")) do add("mihomo", p) end
   for _, p in ipairs(list_dir_matching(SINGBOX_DIR, ".json")) do add("singbox", p) end
+  for id, spec in pairs(FRAGMENT_DIRS) do
+    for _, p in ipairs(list_dir_matching(fragment_dir(id, uci_map), spec.suffix)) do add(id, p) end
+  end
 
   local links_file = trim(uci_map.watchdog_links_file or "")
   if links_file == "" then links_file = DEFAULT_LINKS_FILE end
@@ -213,6 +247,11 @@ function M.list_files(uci_map)
   add("watchdog", share_file)
 
   add("watchdog", DEFAULT_SUBS_FILE)
+  for _, suffix in ipairs({ ".template.jsonc", ".template.yaml" }) do
+    for _, p in ipairs(list_dir_matching(BASE_DIR, suffix)) do
+      if is_template_name(p:match("([^/]+)$")) then add("watchdog", p) end
+    end
+  end
 
   add("geo", GEO_CFG)
 
@@ -275,15 +314,24 @@ function M.is_allowed_path(module_id, rel, current_uci)
     return name
   end
 
+  -- The default directory is always a legal target; a custom one only when this
+  -- router's own UCI already names it, the same rule core paths follow.
+  local function fragment_name()
+    local spec = FRAGMENT_DIRS[module_id]
+    local name = flat_name(rel_path(spec.default) .. "/")
+      or flat_name(rel_path(fragment_dir(module_id, current_uci)) .. "/")
+    return name ~= nil and name:sub(1, 1) ~= "." and name:sub(- #spec.suffix) == spec.suffix
+  end
+
   if module_id == "xray" then
     local name = flat_name("etc/xray/")
     return name ~= nil and name:match("%.json$") ~= nil
   elseif module_id == "mihomo" then
     local name = flat_name("etc/mihomo/")
-    return name ~= nil and name:match("%.yaml$") ~= nil
+    return (name ~= nil and name:match("%.yaml$") ~= nil) or fragment_name()
   elseif module_id == "singbox" then
     local name = flat_name("etc/sing-box/")
-    return name ~= nil and name:match("%.json$") ~= nil
+    return (name ~= nil and name:match("%.json$") ~= nil) or fragment_name()
   elseif module_id == "geo" then
     return rel == rel_path(GEO_CFG) or rel == "etc/tproxy-manager/.geo-cron-line"
   elseif module_id == "watchdog" or module_id == "core" then
@@ -304,6 +352,8 @@ function M.is_allowed_path(module_id, rel, current_uci)
       or rel == rel_path(DEFAULT_SUBS_FILE) then
       return true
     end
+    local template = flat_name(rel_path(BASE_DIR) .. "/")
+    if module_id == "watchdog" and template and is_template_name(template) then return true end
     for key, default_path in pairs(CORE_FILE_DEFAULTS) do
       if rel == rel_path(default_path) or rel == rel_path(core_file_path(current_uci, key)) then
         return true
@@ -354,6 +404,12 @@ end
 local function package_version()
   local out = sys.exec("apk info -v " .. utils.shellescape(PKG) .. " 2>/dev/null") or ""
   out = trim(out)
+  -- OpenWrt 24.10 has opkg instead of apk.
+  if out == "" then
+    out = trim(sys.exec("opkg status " .. utils.shellescape(PKG) .. " 2>/dev/null") or "")
+    local version = out:match("Version:%s*(%S+)")
+    out = version and (PKG .. "-" .. version) or ""
+  end
   if out == "" then return "unknown" end
   return out
 end

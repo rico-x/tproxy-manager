@@ -1,0 +1,24 @@
+{
+  // Package file: the frame for VMess, Trojan and Shadowsocks links in Xray.
+  // The converter builds the first outbound as a whole.
+  "remarks": "__REMARKS__",
+  "outbounds": [
+    "__OUTBOUND__",
+    {
+      "protocol": "freedom",
+      "tag": "direct",
+      "settings": {
+        "domainStrategy": "AsIs"
+      }
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block",
+      "settings": {
+        "response": {
+          "type": "http"
+        }
+      }
+    }
+  ]
+}
