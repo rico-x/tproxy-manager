@@ -1,0 +1,39 @@
+#!/bin/sh /etc/rc.common
+# The nfqws2 strategy of the link that has the traffic now. Switched on and off by the
+# Watchdog when a link is applied; it runs only while DPI bypass is on in the settings and
+# Xray is the active engine.
+
+USE_PROCD=1
+START=95
+STOP=16
+
+LANE=/usr/libexec/tproxy-manager/watchdog/dpi_lane.sh
+
+start_service() {
+  . "$LANE"
+  # Also the answer to a change of the settings: without an instance procd stops the old.
+  if ! dpi_enabled || ! engine_is_xray || ! live_read || [ ! -x "$DPI_NFQWS" ] || ! dpi_library_args; then
+    live_remove_table
+    return 0
+  fi
+  # The rules let packets pass while nobody listens to the queue.
+  if ! live_load_table; then
+    logger -t tproxy-manager -p daemon.err "DPI bypass: the firewall rules could not be loaded"
+    return 1
+  fi
+  procd_open_instance
+  # shellcheck disable=SC2086
+  procd_set_param command "$DPI_NFQWS" --comment=tpm-dpi-live --qnum="$LIVE_QUEUE" \
+    --fwmark="$LIVE_G" $LIBRARY_ARGS --filter-l3=ipv4 --filter-l7=tls $LIVE_ARGS
+  procd_set_param respawn 3600 5 0
+  procd_close_instance
+}
+
+stop_service() {
+  . "$LANE"
+  live_remove_table
+}
+
+service_triggers() {
+  procd_add_reload_trigger "tproxy-manager"
+}

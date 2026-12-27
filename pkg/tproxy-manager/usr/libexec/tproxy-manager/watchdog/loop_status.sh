@@ -107,7 +107,8 @@ run_test_link() {
     return $rc
 }
 
-run_apply_link() {
+# if-active: applies the link again, and only while it has the traffic. 75: try later.
+run_apply_link() { # <link hash> [if-active]
     hash="$1"
     entry="$(find_link_by_hash "$hash")"
     if [ -z "$entry" ]; then
@@ -116,13 +117,21 @@ run_apply_link() {
     fi
     link="$(printf '%s\n' "$entry" | awk -F '\t' '{print $2}')"
 
-    with_lock_begin || return 1
+    if [ "${2:-}" = if-active ]; then
+        with_lock_begin || return 75
+        APPLY_ONLY_ACTIVE=1
+        if ! still_active "$hash"; then with_lock_end; return 0; fi
+    else
+        with_lock_begin || return 1
+    fi
     apply_link_runtime "$hash" "$link"
     rc=$?
     if [ $rc -eq 0 ]; then
         # The link the user picked sets the country rotations come back to.
-        home_country="$(country_of "$hash")"
-        set_country home "${home_country:--}"
+        if [ "${APPLY_ONLY_ACTIVE:-0}" != 1 ]; then
+            home_country="$(country_of "$hash")"
+            set_country home "${home_country:--}"
+        fi
         # Ссылка прошла тест отдельно; здесь проверяется уже рабочее ядро.
         live_code="$(probe_proxy_url "$PROXY_URL")"
         if probe_code_ok "$live_code"; then

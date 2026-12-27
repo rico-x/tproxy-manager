@@ -175,6 +175,35 @@ do
   t("no file is listed twice", repeated, 0)
 end
 
+group("RESTART: the init script an archive names")
+do
+  local engines = require "tproxy_manager.engines"
+  local base = os.tmpname(); os.remove(base)
+  fs.mkdir(base); fs.mkdir(base .. "/init.d")
+  local function script(path, mode) fs.writefile(path, "#!/bin/sh\n"); fs.chmod(path, mode) end
+  script(base .. "/init.d/mine", "0755"); script(base .. "/init.d/off", "0644"); script(base .. "/own.sh", "0755")
+  script(base .. "/init.d/a b", "0755"); fs.mkdir(base .. "/init.d/dir")
+  local function target(options, id, known)
+    local path, allowed = engines.restart_target({ get = function(_, _, _, key) return options[key] end }, "x", id or "xray", known)
+    return path:gsub("^" .. base:gsub("%p", "%%%0"), "") .. " " .. tostring(allowed)
+  end
+  local function live(path, known) return target({ watchdog_service_path = path }, "xray", known) end
+  t("a path of the user's own", live(base .. "/init.d/mine"), "/init.d/mine true")
+  t("not executable", live(base .. "/init.d/off"), "/init.d/off false")
+  t("a directory", live(base .. "/init.d/dir"), "/init.d/dir false")
+  t("no such file: not the usual one instead", live(base .. "/init.d/none"), "/init.d/none false")
+  t("a space", live(base .. "/init.d/a b"), "/init.d/a b false")
+  t("a command", live(base .. "/init.d/mine;reboot"), "/init.d/mine;reboot false")
+  t("a substitution", live("/etc/init.d/$(reboot)"), "/etc/init.d/$(reboot) false")
+  t("a way round", live(base .. "/init.d/../own.sh"), "/init.d/../own.sh false")
+  t("some other program", live(base .. "/own.sh"), "/own.sh false")
+  t("the one this router had before", live(base .. "/own.sh", base .. "/own.sh"), "/own.sh true")
+  t("with another engine: from the profile",
+    target({ proxy_engine = "singbox", watchdog_service_path = "/x", xray_profile_service_path = base .. "/init.d/mine" }), "/init.d/mine true")
+  for _, name in ipairs({ "init.d/mine", "init.d/off", "init.d/a b", "own.sh" }) do os.remove(base .. "/" .. name) end
+  fs.rmdir(base .. "/init.d/dir"); fs.rmdir(base .. "/init.d"); fs.rmdir(base)
+end
+
 group("CLEANUP: discard_export removes the whole private directory")
 backup.discard_export(archive)
 t("the private directory is gone", fs.stat(outdir), nil)

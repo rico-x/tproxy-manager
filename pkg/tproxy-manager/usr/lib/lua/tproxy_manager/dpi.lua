@@ -124,8 +124,11 @@ end
 
 local MARK_BITS = {
   0x08000000, 0x04000000, 0x02000000, 0x01000000, 0x00800000, 0x00400000,
-  0x00200000, 0x00100000, 0x00080000, 0x00040000, 0x10000000, 0x20000000,
+  0x00200000, 0x00100000, 0x00080000, 0x00040000, 0x10000000,
 }
+-- zapret2 leaves packets with this mark alone. Its other mark, 0x20000000, switches
+-- connection tracking off and is not in the list above.
+local ZAPRET_MARK = 0x40000000
 local QUEUE_FIRST, QUEUE_LAST = 61000, 61063
 
 -- Whether "443", "{ 80, 443 }" or "1000-2000" has the port; nil when unknown.
@@ -141,24 +144,33 @@ local function port_in(text, port)
 end
 
 -- True when a rule that sends packets to a queue certainly leaves IPv4 TCP packets to
--- and from the port of the server alone. Conditions of the calling chains are not
+-- and from the ports of the servers alone. Conditions of the calling chains are not
 -- looked at, so a doubt counts as "may take them".
-local function spares(line, port)
+local function spares(line, ports)
   if line:find("udp [ds]port") or line:find("l4proto udp") or line:find("icmp") or line:find("nfproto ipv6")
     or line:find("ip6 ") then return true end
-  if line:find("mark & 0x%x+ != 0x0+%f[%X]") then return true end -- a mark ours does not have
+  -- Marks ours do not have.
+  if line:find("mark & 0x%x+ != 0x0+%f[%X]") or line:find("mark & 0x%x+ == 0x0*[1-9a-f]") then return true end
   for _, field in ipairs({ "tcp dport ", "th dport ", "tcp sport ", "th sport " }) do
     local _, stop = line:find(field, 1, true)
-    if stop and port_in(line:sub(stop + 1), port) == false then return true end
+    local outside = stop and #ports > 0
+    for _, port in ipairs(outside and ports or {}) do
+      outside = outside and port_in(line:sub(stop + 1), port) == false
+    end
+    if outside then return true end
   end
   return false
 end
 
 -- Looks for three mark bits and a queue nobody uses. ruleset: `nft list ruleset`, and
 -- iptables-save where legacy tables exist; rules: `ip rule` of both families; queues:
--- /proc/net/netfilter/nfnetlink_queue. Returns { m, g, h, queue } or nil and a reason.
-function M.network(ruleset, rules, queues, port, reserved)
-  local used, queue_used = {}, {}
+-- /proc/net/netfilter/nfnetlink_queue. port: of the server, or a list. Returns
+-- { m, g, h, queue, aside } or nil and a reason. aside: bits that keep a handler such as
+-- zapret2 away from packets that have them. last: takes the last free ones, so that a
+-- working strategy and a test do not reach for the same.
+function M.network(ruleset, rules, queues, port, reserved, last)
+  local used, queue_used, aside, routed = {}, {}, ZAPRET_MARK, 0
+  local ports = type(port) == "table" and port or { port }
   local function use(value)
     if value then used[#used + 1] = value end
   end
@@ -169,6 +181,7 @@ function M.network(ruleset, rules, queues, port, reserved)
       use(tonumber(mark))
       -- Without a mask the whole mark is compared: only that very value matches.
       use(tonumber(mask))
+      if has_bit(tonumber(mask) or tonumber(mark) or 0, ZAPRET_MARK) then routed = ZAPRET_MARK end
     end
   end
   for raw in ruleset:gmatch("[^\n]+") do
@@ -182,23 +195,28 @@ function M.network(ruleset, rules, queues, port, reserved)
     if raw:find("NFQUEUE", 1, true) then return nil, "foreign_queue" end
     local to = line:match("%f[%w]queue .-to ([%d%-]+)") or line:match("%f[%w]queue num ([%d%-]+)")
     if to or line:find("%f[%w]queue flags") or line:find("%f[%w]queue to") then
-      if not spares(line, port) then return nil, "foreign_queue" end
+      if not spares(line, ports) then
+        -- Only packets without this bit are taken.
+        local bit = tonumber(line:match("mark & (0x%x+) == 0x0+%f[%X]") or "")
+        if bit ~= ZAPRET_MARK or routed ~= 0 then return nil, "foreign_queue" end
+      end
       local from, last = tostring(to):match("^(%d+)%-?(%d*)$")
       for n = tonumber(from) or QUEUE_FIRST, from and (tonumber(last) or tonumber(from)) or QUEUE_LAST do
         queue_used[n] = true
       end
     end
   end
+  if routed ~= 0 then aside = 0 end
   local free = {}
-  for _, bit in ipairs(MARK_BITS) do
-    local taken = false
+  for i = 1, #MARK_BITS do
+    local bit, taken = MARK_BITS[last and #MARK_BITS + 1 - i or i], false
     for _, value in ipairs(used) do taken = taken or has_bit(value, bit) end
     if not taken and #free < 3 then free[#free + 1] = bit end
   end
   if #free < 3 then return nil, "mark_conflict" end
   for line in queues:gmatch("[^\n]+") do queue_used[tonumber(line:match("^%s*(%d+)")) or -1] = true end
-  for n = QUEUE_FIRST, QUEUE_LAST do
-    if not queue_used[n] then return { m = free[1], g = free[2], h = free[3], queue = n } end
+  for n = last and QUEUE_LAST or QUEUE_FIRST, last and QUEUE_FIRST or QUEUE_LAST, last and -1 or 1 do
+    if not queue_used[n] then return { m = free[1], g = free[2], h = free[3], queue = n, aside = aside } end
   end
   return nil, "queue_busy"
 end
@@ -208,7 +226,8 @@ end
 function M.network_same(ruleset, rules, queues, port, reserved, marks)
   local now, why = M.network(ruleset, rules, queues, port, reserved)
   if not now then return false, why end
-  return now.m == marks.m and now.g == marks.g and now.h == marks.h, "mark_conflict"
+  return now.m == marks.m and now.g == marks.g and now.h == marks.h
+    and (not marks.aside or now.aside == marks.aside), "mark_conflict"
 end
 
 --------------------------------------------------------------------------
@@ -246,6 +265,174 @@ function M.ruleset(o)
   out[#out + 1] = "  }"
   out[#out + 1] = "}"
   return table.concat(out, "\n") .. "\n"
+end
+
+-- The table of a strategy in use: packets with mark m go to the handler, those it sent
+-- have mark g as well. The first packets of a connection are enough, as in zapret2. The
+-- strategy is checked over IPv4 only, so IPv6 is refused and Xray takes the other address.
+function M.lane(o)
+  return string.format([[
+table inet %s {
+  chain out {
+    type filter hook output priority 0; policy accept;
+    meta nfproto ipv6 meta l4proto tcp meta mark & %d == %d reject with tcp reset
+  }
+  chain post {
+    type filter hook postrouting priority 101; policy accept;
+    meta nfproto ipv4 meta l4proto tcp meta mark & %d == %d ct original packets 1-20 counter queue num %d bypass
+  }
+}
+]], o.table, o.m, o.m, o.m + o.g, o.m, o.queue)
+end
+
+-- Gives the proxy outbound a packet mark. Text is changed, not the parsed value: a trip
+-- through the parser turns empty lists into objects. Returns nil and a reason when the
+-- outbound is not one a strategy can work with.
+function M.mark(text, mark)
+  local ok, before = pcall(jsonc.parse, text)
+  local outbound, why = M.inspect(ok and before or nil)
+  if not outbound then return nil, why end
+  local start = text:find('"streamSettings"%s*:%s*{')
+  if not start then return nil, "template_ambiguous" end
+  local stream = outbound.streamSettings
+  local sockopt = type(stream.sockopt) == "table"
+  local _, brace = text:find((sockopt and '"sockopt"' or '"streamSettings"') .. "%s*:%s*{", start)
+  if not brace then return nil, "template_ambiguous" end
+  local value = '"mark": ' .. string.format("%d", mark)
+  if not sockopt then value = '"sockopt": {' .. value .. "}" end
+  if not text:match("^%s*}", brace + 1) then value = value .. ", " end
+  local changed = text:sub(1, brace) .. value .. text:sub(brace + 1)
+  -- The mark has to be there, and nothing else may differ.
+  local fine, after = pcall(jsonc.parse, changed)
+  local list = fine and type(after) == "table" and (after.outbounds or after.protocol and { after } or after)
+  local new = list and list[1] and list[1].streamSettings
+  if type(new) ~= "table" or type(new.sockopt) ~= "table" or new.sockopt.mark ~= mark then return nil, "template_ambiguous" end
+  return changed
+end
+
+-- Whether a mark was given by M.mark(). bare: also without the bit for zapret2.
+local function given(mark, bare)
+  for _, bit in ipairs(MARK_BITS) do
+    if mark == ZAPRET_MARK + bit or bare and mark == bit then return true end
+  end
+  return false
+end
+
+-- Changes the mark an outbound got from M.mark() earlier; 0 takes it away. Returns nil
+-- when there is none.
+function M.remark(text, mark, bare)
+  local function current(source)
+    local ok, value = pcall(jsonc.parse, source)
+    local outbound = ok and M.working(value)
+    local stream = outbound and outbound.streamSettings
+    local sockopt = type(stream) == "table" and stream.sockopt
+    return type(sockopt) == "table" and tonumber(sockopt.mark) or nil
+  end
+  local old = current(text)
+  if not old or not given(old, bare) then return nil end
+  local changed, count = text:gsub('("mark"%s*:%s*)' .. string.format("%d", old) .. "%f[^%d]", "%1" .. string.format("%d", mark))
+  if count ~= 1 or current(changed) ~= mark then return nil end
+  return changed
+end
+
+--------------------------------------------------------------------------
+-- The link behind the working outbound
+--------------------------------------------------------------------------
+
+-- The outbound that has the traffic: the one the page takes for it too.
+function M.working(config)
+  local list = type(config) == "table" and config.outbounds
+  if type(list) ~= "table" then return nil end
+  for _, item in ipairs(list) do
+    if type(item) == "table" and item.tag == "proxy" then return item end
+  end
+  return type(list[1]) == "table" and list[1] or nil
+end
+
+-- Server and account, of an outbound and of a link.
+local function outbound_identity(outbound)
+  local stream = type(outbound.streamSettings) == "table" and outbound.streamSettings or {}
+  local server = type(outbound.settings) == "table" and endpoint(outbound)
+  if not server then return nil end
+  local reality = type(stream.realitySettings) == "table" and stream.realitySettings or {}
+  local tls = type(stream.tlsSettings) == "table" and stream.tlsSettings or {}
+  return {
+    kind = outbound.protocol, address = server.address, port = server.port,
+    user = outbound.protocol == "trojan" and server.password or server.id,
+    sni = reality.serverName or tls.serverName, key = reality.publicKey or reality.password, id = reality.shortId,
+  }
+end
+
+local function link_identity(link)
+  local scheme, rest = link:gsub("#.*$", ""):match("^(%a+)://(.*)$")
+  scheme = scheme and scheme:lower()
+  if scheme ~= "vless" and scheme ~= "trojan" then return nil end
+  local base, query = rest:match("^([^?]*)%??(.*)$")
+  local user, address, port = base:match("^(.*)@([^@]-):(%d+)/?$")
+  if not user then return nil end
+  local stream = require("tproxy_manager.proxy_uri").stream(query)
+  return {
+    kind = scheme, address = address:gsub("[%[%]]", ""), port = port,
+    user = user:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end),
+    sni = stream.sni, key = stream.pbk, id = stream.sid,
+  }
+end
+
+-- Hashes of the links to the server and account of the working outbound, in the order of
+-- the list. A choice of candidates only: they may differ in everything else, and
+-- M.same_connection() tells which of them it is.
+function M.carriers(links, config)
+  local outbound, found = M.working(config), {}
+  local active = outbound and outbound_identity(outbound)
+  if not active then return found end
+  local proxy_links = require "tproxy_manager.proxy_links"
+  for line in links:gmatch("[^\r\n]+") do
+    local link = proxy_links.split_link_comment(line)
+    local one = link_identity(link)
+    if one then
+      local same = true
+      for _, key in ipairs({ "kind", "port", "user" }) do same = same and tostring(one[key]) == tostring(active[key]) end
+      same = same and one.address:lower() == tostring(active.address):lower()
+      -- Either side may leave these to a default.
+      for _, key in ipairs({ "sni", "key", "id" }) do
+        same = same and (not filled(one[key]) or not filled(active[key]) or one[key] == active[key])
+      end
+      if same then found[#found + 1] = proxy_links.hash(link) end
+    end
+  end
+  return found
+end
+
+-- The same value, whether a number was written as a string or not.
+local function equal(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return tostring(a) == tostring(b) end
+  for key, value in pairs(a) do if not equal(value, b[key]) then return false end end
+  for key in pairs(b) do if a[key] == nil then return false end end
+  return true
+end
+
+-- Whether two configurations have the same working connection: server, account, transport,
+-- security and every other setting of it. What a strategy adds and the form another
+-- version of Xray wants make no difference. The second value: also the same name.
+function M.same_connection(a, b)
+  local function connection(config)
+    if type(config) == "table" and config.outbounds == nil then config = { outbounds = config } end
+    local found = M.working(config)
+    if not found or type(found.settings) ~= "table" then return nil end
+    local outbound = jsonc.parse(jsonc.stringify({ protocol = found.protocol, settings = found.settings, streamSettings = found.streamSettings }))
+    require("tproxy_manager.xray_outbound").adapt(outbound, "99.0.0")
+    local stream = outbound.streamSettings
+    local sockopt = type(stream) == "table" and stream.sockopt
+    if type(sockopt) == "table" then
+      if given(tonumber(sockopt.mark), true) or tonumber(sockopt.mark) == 0 then sockopt.mark = nil end
+      if next(sockopt) == nil then stream.sockopt = nil end
+    end
+    return outbound, config.remarks
+  end
+  local one, name = connection(a)
+  local other, other_name = connection(b)
+  if not one or not other or not equal(one, other) then return false, false end
+  return true, name ~= nil and name == other_name
 end
 
 local function set_elements(text, name)
@@ -327,17 +514,59 @@ function COMMANDS.resolve(host)
   return 0, best
 end
 
--- network <ruleset> <rules> <queues> <port> <reserved marks> [m g h] -> "m g h queue"
-function COMMANDS.network(ruleset, rules, queues, port, reserved, m, g, h)
+-- network <ruleset> <rules> <queues> <port> <reserved marks> [m g h aside] -> "m g h queue aside"
+function COMMANDS.network(ruleset, rules, queues, port, reserved, m, g, h, aside)
   ruleset, rules, queues, port = read_file(ruleset), read_file(rules), read_file(queues), tonumber(port)
   if m then
     local same, why = M.network_same(ruleset, rules, queues, port, reserved,
-      { m = tonumber(m), g = tonumber(g), h = tonumber(h) })
+      { m = tonumber(m), g = tonumber(g), h = tonumber(h), aside = tonumber(aside) })
     return same and 0 or 1, same and "" or why
   end
   local found, why = M.network(ruleset, rules, queues, port, reserved)
   if not found then return 1, why end
-  return 0, found.m .. " " .. found.g .. " " .. found.h .. " " .. found.queue
+  return 0, string.format("%d %d %d %d %d", found.m, found.g, found.h, found.queue, found.aside)
+end
+
+-- lane <ruleset> <rules> <queues> <ports> <reserved marks> -> "m g queue aside"
+function COMMANDS.lane(ruleset, rules, queues, ports, reserved)
+  local list = {}
+  for port in ports:gmatch("%d+") do list[#list + 1] = tonumber(port) end
+  local found, why = M.network(read_file(ruleset), read_file(rules), read_file(queues), list, reserved, true)
+  if not found then return 1, why end
+  return 0, string.format("%d %d %d %d", found.m, found.g, found.queue, found.aside)
+end
+
+-- lane-rules <table> <m> <g> <queue>
+COMMANDS["lane-rules"] = function(name, m, g, queue)
+  return 0, M.lane({ table = name, m = tonumber(m), g = tonumber(g), queue = tonumber(queue) })
+end
+
+-- mark <file> <mark>
+function COMMANDS.mark(path, mark)
+  local text, why = M.mark(read_file(path), tonumber(mark))
+  if not text then return 3, why end
+  return write_private(path, text)
+end
+
+-- remark <file> <mark> [bare]: 1 when the outbound has no mark of a strategy
+function COMMANDS.remark(path, mark, bare)
+  local text = M.remark(read_file(path), tonumber(mark), bare ~= nil)
+  if not text then return 1 end
+  return write_private(path, text)
+end
+
+-- carriers <links> <config>
+function COMMANDS.carriers(links, config)
+  local ok, value = pcall(jsonc.parse, read_file(config))
+  return 0, table.concat(M.carriers(read_file(links), ok and value or nil), "\n")
+end
+
+-- same <rendered> <config>: "name", "same" or nothing
+function COMMANDS.same(one, other)
+  local ok, a = pcall(jsonc.parse, read_file(one))
+  local fine, b = pcall(jsonc.parse, read_file(other))
+  local same, name = M.same_connection(ok and a or nil, fine and b or nil)
+  return 0, name and "name" or same and "same" or ""
 end
 
 -- build <rendered> <config> <socks port> <mark> <ip>

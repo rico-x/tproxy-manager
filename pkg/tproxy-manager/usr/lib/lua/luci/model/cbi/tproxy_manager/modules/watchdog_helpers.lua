@@ -444,6 +444,7 @@ function M.save_watchdog_settings(ctx)
   S("watchdog_selection_mode", mode)
   S("watchdog_country_check", http.formvalue("watchdog_country_check") and "1" or "0")
   S("watchdog_prefer_country", http.formvalue("watchdog_prefer_country") and "1" or "0")
+  local dpi_was = uci:get(PKG, "main", "watchdog_dpi_enabled") == "1"
   S("watchdog_dpi_enabled", http.formvalue("watchdog_dpi_enabled") and "1" or "0")
   S("watchdog_exclude_dead", http.formvalue("watchdog_exclude_dead") and "1" or "0")
   S("watchdog_dead_cooldown_hours", tostring(cooldown_hours))
@@ -495,6 +496,10 @@ function M.save_watchdog_settings(ctx)
     set_err(_("Failed to save settings."))
     return false
   end
+  -- DPI bypass of the working link follows its switch at once.
+  sys.call("/etc/init.d/tproxy-manager-dpi enabled 2>/dev/null && /etc/init.d/tproxy-manager-dpi start >/dev/null 2>&1")
+  -- The link may have been applied while the option was off, without its strategy.
+  if not dpi_was and http.formvalue("watchdog_dpi_enabled") then M.run_watchdog_command_detached({ "dpi-apply" }) end
   set_err(nil)
   if ok_c then
     set_info(_("Watchdog settings saved."))

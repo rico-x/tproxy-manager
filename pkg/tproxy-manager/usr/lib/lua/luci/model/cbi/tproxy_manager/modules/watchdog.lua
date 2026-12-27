@@ -15,6 +15,7 @@ local xray_outbound = require "tproxy_manager.xray_outbound"
 local scan_progress = require "tproxy_manager.scan_progress"
 local messages = require "tproxy_manager.watchdog_messages"
 local dpi_view = require "tproxy_manager.dpi_view"
+local dpi_strategies = require "tproxy_manager.dpi_strategies"
 local fs = require "nixio.fs"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
@@ -1555,6 +1556,8 @@ local function render(ctx)
         return nil, _("Link must start with one of:") .. " " .. proxy_links.SCHEMES_TEXT
       end
       entries[idx].raw_link = parsed.raw_link
+      -- The strategy of the link stays with it.
+      helpers.run_watchdog_command({ "dpi-move", hash, parsed.hash })
       return _("Link updated.")
     end)
     if done == nil then return m end
@@ -1565,6 +1568,7 @@ local function render(ctx)
     local done = links_mutate(function(entries)
       local idx = helpers.find_entry_index(entries, trim(http.formvalue("_wd_delete")))
       if not idx then return nil, _("Link to delete was not found.") end
+      helpers.run_watchdog_command({ "dpi-forget-link", entries[idx].hash or "" })
       table.remove(entries, idx)
       return _("Link deleted.")
     end)
@@ -1611,6 +1615,7 @@ local function render(ctx)
   local active_entry, active_detected_by = find_active_entry(links, status)
   local active_hash = active_entry and active_entry.hash or ""
   local dpi_enabled = getu("watchdog_dpi_enabled", "0") == "1"
+  local dpi_links = dpi_enabled and dpi_strategies.load().links or {}
   local active_text = active_entry and active_source_text(sub_db, active_entry) or "-"
   local active_subscriptions = {}
 
@@ -2186,10 +2191,12 @@ local function render(ctx)
           end
           if dpi_enabled and not is_excluded_link and dpi_view.fits(entry.raw_link) then
             local name = trim(entry.comment)
-            if name == "" then name = (entry.protocol_label or "") .. " " .. (entry.raw_link or ""):match("@([^/?#]+)") end
+            if name == "" then name = (entry.protocol_label or "") .. " " .. ((entry.raw_link or ""):match("@([^/?#]+)") or entry.hash) end
             action_buttons = action_buttons .. string.format([[
-    <button type="button" class="cbi-button cbi-button-action" data-dpi="%s" data-name="%s">%s</button>]],
-              pcdata(entry.hash), pcdata(name), pcdata(_("DPI diagnostics")))
+    <button type="button" class="cbi-button cbi-button-action" data-dpi="%s" data-name="%s" title="%s">%s%s</button>]],
+              pcdata(entry.hash), pcdata(name),
+              pcdata(dpi_links[entry.hash] and _("Works with a DPI bypass strategy:") .. " " .. dpi_links[entry.hash] or ""),
+              pcdata(_("DPI bypass")), dpi_links[entry.hash] and " ✓" or "")
           end
           rows[#rows + 1] = string.format([[
 <tr%s>
@@ -2483,7 +2490,7 @@ local function render(ctx)
       </select>
       <label>%s</label><input type="checkbox" name="watchdog_country_check" value="1" %s>
       <label title="%s">%s</label><span><input type="checkbox" name="watchdog_prefer_country" value="1" title="%s" %s> %s</span>
-      <label>%s</label><span><input type="checkbox" name="watchdog_dpi_enabled" value="1" %s> <small>%s</small></span>
+      <label>%s</label><span><input type="checkbox" name="watchdog_dpi_enabled" value="1" %s> <small>%s</small>%s</span>
       <label>%s</label><input type="checkbox" name="watchdog_exclude_dead" value="1" %s>
       <label>%s</label><input type="number" min="0" name="watchdog_dead_cooldown_hours" value="%s">
       <label>%s</label><input type="number" min="0" max="59" name="watchdog_dead_cooldown_minutes" value="%s">
@@ -2551,9 +2558,10 @@ local function render(ctx)
         country_hint,
         getu("watchdog_prefer_country", "0") == "1" and "checked" or "",
         pcdata(countries.home or ""),
-        pcdata(_("DPI diagnostics")),
+        pcdata(_("DPI bypass")),
         dpi_enabled and "checked" or "",
-        pcdata(_("a test of one Xray link with nfqws2 from zapret2, started by hand")),
+        pcdata(_("strategies of nfqws2 from zapret2 for single Xray links; when off, no process or rule of it stays on the router")),
+        dpi_view.setup(_, pcdata, dpi_enabled),
         pcdata(_("Exclude dead links")),
         getu("watchdog_exclude_dead", "0") == "1" and "checked" or "",
         pcdata(_("Exclusion period: hours")),

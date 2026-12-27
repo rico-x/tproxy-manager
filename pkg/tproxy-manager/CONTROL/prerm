@@ -9,7 +9,7 @@ if [ -d "$DPI_DIR/lock" ]; then
   /usr/bin/tproxy-manager-watchdog.sh dpi-stop >/dev/null 2>&1 || DPI_CLEAN=0
   if [ "$DPI_CLEAN" = 0 ]; then
     DPI_JOB="$(tr -dc '0-9a-f' 2>/dev/null < "$DPI_DIR/lock/job")"
-    DPI_NOTE="DPI diagnostics: temporary rules or processes of a test could not be removed. State kept in $DPI_DIR. By hand: nft delete table inet tpm_dpi_$DPI_JOB; pkill -f $DPI_DIR/run-$DPI_JOB/; or reboot."
+    DPI_NOTE="DPI diagnostics: temporary rules or processes of a test could not be removed. State kept in $DPI_DIR. By hand: nft delete table inet tpm_dpi_$DPI_JOB; kill \$(pgrep -f $DPI_DIR/run-$DPI_JOB/); or reboot."
     logger -t tproxy-manager -p daemon.err "$DPI_NOTE"
     echo "$DPI_NOTE" >&2
   fi
@@ -18,6 +18,10 @@ fi
 [ "$DPI_CLEAN" = 0 ] || rm -rf "$DPI_DIR"
 if [ -x /usr/libexec/tproxy-manager/journal ]; then
   /usr/libexec/tproxy-manager/journal stop
+fi
+if [ -x /etc/init.d/tproxy-manager-dpi ]; then
+  /etc/init.d/tproxy-manager-dpi stop
+  /etc/init.d/tproxy-manager-dpi disable
 fi
 if [ -x /etc/init.d/tproxy-manager ]; then
   /etc/init.d/tproxy-manager stop

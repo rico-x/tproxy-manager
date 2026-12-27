@@ -49,6 +49,8 @@ local CORE_FILE_DEFAULTS = {
 local DEFAULT_LINKS_FILE = BASE_DIR .. "/watchdog.links"
 local DEFAULT_SHARE_FILE = BASE_DIR .. "/watchdog-share.json"
 local DEFAULT_SUBS_FILE  = BASE_DIR .. "/watchdog-subscriptions.json"
+-- Checked line by line whenever it is read, see dpi_strategies.lua.
+local DPI_FILE           = BASE_DIR .. "/dpi-strategies"
 
 M.SCHEMA_VERSION = 1
 M.MODULE_ORDER   = { "core", "xray", "mihomo", "singbox", "watchdog", "geo" }
@@ -247,6 +249,7 @@ function M.list_files(uci_map)
   add("watchdog", share_file)
 
   add("watchdog", DEFAULT_SUBS_FILE)
+  add("watchdog", DPI_FILE)
   for _, suffix in ipairs({ ".template.jsonc", ".template.yaml" }) do
     for _, p in ipairs(list_dir_matching(BASE_DIR, suffix)) do
       if is_template_name(p:match("([^/]+)$")) then add("watchdog", p) end
@@ -349,7 +352,7 @@ function M.is_allowed_path(module_id, rel, current_uci)
     -- entirely would mean refusing to restore custom paths at all, which
     -- breaks export->import round-trip on any router that uses them.
     if rel == rel_path(DEFAULT_LINKS_FILE) or rel == rel_path(DEFAULT_SHARE_FILE)
-      or rel == rel_path(DEFAULT_SUBS_FILE) then
+      or rel == rel_path(DEFAULT_SUBS_FILE) or rel == rel_path(DPI_FILE) then
       return true
     end
     local template = flat_name(rel_path(BASE_DIR) .. "/")
@@ -1042,6 +1045,52 @@ end
 local function live_path_of(rel)
   if rel == "etc/tproxy-manager/.geo-cron-line" then return CRON_FILE end
   return "/" .. rel
+end
+
+-- The DPI bypass of the working link after M.apply() and before the services start: the
+-- packet mark in the restored outbound needs rules and a handler made for this router now.
+-- Returns whether Xray has to be restarted, and the reason when the link was left without
+-- its strategy.
+function M.restore_dpi()
+  local out = sys.exec("/usr/bin/tproxy-manager-watchdog.sh dpi-restore 2>/dev/null") or ""
+  local answer = jsonc.parse(out)
+  if type(answer) ~= "table" then return false, "spawn_failed" end
+  return answer.changed == true, answer.reason ~= "" and answer.reason or nil
+end
+
+local function restart(path)
+  return sys.call("'" .. path:gsub("'", "'\\''") .. "' restart >/dev/null 2>&1") == 0
+end
+
+local ENGINE_LABELS = { { "xray", "Xray" }, { "mihomo", "Mihomo" }, { "singbox", "sing-box" } }
+
+-- Init scripts of the engines before a restore, for M.restart_services().
+function M.engine_services()
+  local engines, known = require "tproxy_manager.engines", {}
+  local uci = ucim.cursor()
+  for _, engine in ipairs(ENGINE_LABELS) do known[engine[1]] = (engines.restart_target(uci, PKG, engine[1])) end
+  return known
+end
+
+-- Starts again what the restored files belong to, with the settings just restored.
+-- Returns the labels of what came back up and of what did not.
+function M.restart_services(touched, known)
+  local engines = require "tproxy_manager.engines"
+  local uci = ucim.cursor()
+  local restarted, failed = {}, {}
+  local function add(flag, path, label, allowed)
+    if not flag then return end
+    local list = allowed ~= false and fs.access(path, "x") and restart(path) and restarted or failed
+    list[#list + 1] = label
+  end
+  add(touched.core, "/etc/init.d/tproxy-manager", "TPROXY")
+  add(touched.watchdog, "/etc/init.d/tproxy-manager-watchdog", "Watchdog")
+  for _, engine in ipairs(ENGINE_LABELS) do
+    local path, allowed = engines.restart_target(uci, PKG, engine[1], known and known[engine[1]])
+    add(touched[engine[1]], path, engine[2], allowed)
+  end
+  add(touched.geo, "/etc/init.d/cron", "cron")
+  return restarted, failed
 end
 
 -- Applies a previously-diffed pending import as an all-or-nothing operation:

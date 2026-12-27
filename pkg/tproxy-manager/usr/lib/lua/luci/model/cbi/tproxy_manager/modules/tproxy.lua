@@ -1014,26 +1014,18 @@ local function render(ctx)
       return m
     end
     local token = trim(http.formvalue("backup_token") or "")
+    local services = backup.engine_services()
     local ok, touched_or_err, perm_warning = backup.apply(token)
     if ok then
       -- Report only services that actually came back up, and surface the
       -- ones that failed separately: a restored config paired with a dead
       -- engine is exactly the state the admin must not mistake for success.
-      local restarted, failed = {}, {}
-      local function restart_service(flag, script, label)
-        if not flag then return end
-        if sys.call(string.format("[ -x %s ] && %s restart >/dev/null 2>&1", script, script)) == 0 then
-          restarted[#restarted + 1] = label
-        else
-          failed[#failed + 1] = label
-        end
+      local dpi_changed, dpi_reason = backup.restore_dpi()
+      if dpi_changed then touched_or_err.xray = true end
+      local restarted, failed = backup.restart_services(touched_or_err, services)
+      if dpi_reason then
+        failed[#failed + 1] = _("DPI bypass") .. " (" .. require("tproxy_manager.dpi_view").reason_text(dpi_reason, _) .. ")"
       end
-      restart_service(touched_or_err.core, "/etc/init.d/tproxy-manager", "TPROXY")
-      restart_service(touched_or_err.watchdog, "/etc/init.d/tproxy-manager-watchdog", "Watchdog")
-      restart_service(touched_or_err.xray, "/etc/init.d/xray", "Xray")
-      restart_service(touched_or_err.mihomo, "/etc/init.d/tproxy-manager-mihomo", "Mihomo")
-      restart_service(touched_or_err.singbox, "/etc/init.d/tproxy-manager-sing-box", "sing-box")
-      restart_service(touched_or_err.geo, "/etc/init.d/cron", "cron")
 
       local msg = string.format(
         _("Backup restored. Restarted: %s"),

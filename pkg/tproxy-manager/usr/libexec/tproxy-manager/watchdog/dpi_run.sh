@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 #
-# dpi_run.sh <job id> <link hash> <profile id>: the background half of dpi-start.
+# dpi_run.sh <job id> <link hash> <profile id|auto|custom>: the background half of dpi-start.
 #
 # Two processes watch each other. The guard waits for a cancel, the time limit or a
 # version change of the engine, kills the worker, cleans up and publishes the result.
@@ -14,7 +14,9 @@ WATCHDOG_LIB_DIR="${0%/*}"
 ID="$1"; HASH="$2"; PROFILE="$3"
 RUN="$DPI_BASE/run-$ID"
 TABLE="tpm_dpi_$ID"
-BUDGET="${TPM_DPI_BUDGET:-90}"
+# A search tries dozens of strategies, a test makes four attempts.
+[ "$PROFILE" = auto ] && BUDGET=900 || BUDGET=90
+BUDGET="${TPM_DPI_BUDGET:-$BUDGET}"
 GUARD="$$"
 STARTED="$(dpi_now)"
 umask 077
@@ -22,9 +24,7 @@ unset http_proxy https_proxy all_proxy no_proxy HTTPS_PROXY ALL_PROXY NO_PROXY
 
 dpi_valid_hex "$ID" 16 && dpi_valid_hex "$HASH" 32 || exit 1
 dpi_load_profiles
-dpi_known_profile "$PROFILE" || exit 1
-
-lua_dpi() { printf 'os.exit(require("tproxy_manager.dpi").main(arg))\n' | lua - "$@"; }
+case "$PROFILE" in auto|custom) ;; *) dpi_known_profile "$PROFILE" || exit 1 ;; esac
 
 engine_changing() {
     [ -d "$DPI_ENGINE_LOCK" ] || return 1
@@ -87,21 +87,12 @@ handler_ready() {
         && awk -v q="$QUEUE" -v p="$NFQWS_PID" '$1 == q && $2 == p { found = 1 } END { exit !found }' "$DPI_QUEUES"
 }
 
-network_state() {
-    nft -t list ruleset > "$RUN/ruleset" 2>/dev/null || return 1
-    if [ -s /proc/net/ip_tables_names ]; then
-        iptables-legacy-save >> "$RUN/ruleset" 2>/dev/null || echo NFQUEUE >> "$RUN/ruleset"
-    fi
-    { ip rule; ip -6 rule 2>/dev/null; } > "$RUN/rules"
-    cat "$DPI_QUEUES" > "$RUN/queues"
-    RESERVED="$(uci -q get tproxy-manager.main.fwmark_tcp) $(uci -q get tproxy-manager.main.fwmark_udp)"
-    return 0
-}
+network_state() { dpi_network_state "$RUN"; }
 
 # The way to the server, the same for every mark a packet of the test can have.
 same_route() {
     ROUTE=""
-    for route_mark in 0 "$MARK" $((MARK + GMARK)) $((GMARK + HMARK)); do
+    for route_mark in 0 "$MARK" $((MARK + GMARK)) $((GMARK + HMARK + ASIDE)); do
         route_now="$(ip -4 route get "$SERVER_IP" mark "$route_mark" 2>/dev/null | sed -n '1{s/ mark [^ ]*//;s/ uid .*//;s/ *$//;p}')"
         [ -n "$route_now" ] || { ROUTE=""; return 1; }
         [ -z "$ROUTE" ] || [ "$route_now" = "$ROUTE" ] || return 1
@@ -112,7 +103,7 @@ same_route() {
 network_unchanged() {
     network_state || return 1
     lua_dpi network "$RUN/ruleset" "$RUN/rules" "$RUN/queues" "$SERVER_PORT" "$RESERVED" \
-        "$MARK" "$GMARK" "$HMARK" >/dev/null || return 1
+        "$((MARK - ASIDE))" "$GMARK" "$HMARK" "$ASIDE" >/dev/null || return 1
     old_route="$ROUTE"
     same_route && [ "$ROUTE" = "$old_route" ]
 }
@@ -189,12 +180,14 @@ END
         case "$SERVER_IP" in 198.18.*|198.19.*|127.*|0.*) outcome failed server_dns ;; esac
     fi
 
-    network_state || outcome failed nft_failed
+    network_state || outcome failed rules_unknown
     marks="$(lua_dpi network "$RUN/ruleset" "$RUN/rules" "$RUN/queues" "$SERVER_PORT" "$RESERVED")" \
         || outcome unavailable "${marks:-mark_conflict}"
-    read -r MARK GMARK HMARK QUEUE <<END
+    # Another handler leaves packets with ASIDE alone, so they all have it.
+    read -r MARK GMARK HMARK QUEUE ASIDE <<END
 $marks
 END
+    MARK=$((MARK + ASIDE))
     ip -4 route get "$SERVER_IP" >/dev/null 2>&1 || outcome failed wan_down
     same_route || outcome unavailable route_by_mark
     case "$ROUTE" in blackhole*|unreachable*|prohibit*) outcome failed wan_down ;; esac
@@ -206,7 +199,7 @@ END
     rm -f "$RUN/rendered.json" "$RUN/link" "$RUN/rendered.json.err"
 
     # One limit for all attempts, so that all four fit into the budget.
-    LIMIT=$((($(time_left) - 16) / 4))
+    if [ "$PROFILE" = auto ]; then LIMIT=8; else LIMIT=$((($(time_left) - 16) / 4)); fi
     [ "$LIMIT" -le "$MAX_TIME" ] || LIMIT="$MAX_TIME"
     [ "$LIMIT" -ge 5 ] || [ "$LIMIT" -eq "$MAX_TIME" ] || outcome inconclusive budget
     connect_limit="$CONNECT_TIMEOUT"
@@ -266,8 +259,7 @@ attempt() { # <A|B> <number>
     queue_arg=""
     if [ "$1" = B ]; then
         queue_arg="$QUEUE"
-        dpi_profile_field profile_args "$PROFILE" args
-        profile_args="$(printf '%s' "$profile_args" | sed "s/@HIT@/$HMARK/g")"
+        profile_args="$(printf '%s' "$STRATEGY" | sed "s/@HIT@/$((HMARK + ASIDE))/g")"
         # shellcheck disable=SC2086
         "$DPI_NFQWS" --comment="$RUN/" --qnum="$QUEUE" --fwmark="$GMARK" $LIBRARY_ARGS \
             --filter-l3=ipv4 --filter-tcp="$SERVER_PORT" --filter-l7=tls $profile_args >/dev/null 2>&1 &
@@ -280,7 +272,7 @@ attempt() { # <A|B> <number>
         done
     fi
     # Selects traffic only now, with the handler in place.
-    lua_dpi ruleset "$RUN/rules.nft" "$TABLE" "$SERVER_IP" "$SERVER_PORT" "$MARK" "$GMARK" "$HMARK" "$queue_arg" \
+    lua_dpi ruleset "$RUN/rules.nft" "$TABLE" "$SERVER_IP" "$SERVER_PORT" "$((MARK - ASIDE))" "$GMARK" "$HMARK" "$queue_arg" \
         >/dev/null || outcome failed no_space
     { nft -c -f "$RUN/rules.nft" && nft -f "$RUN/rules.nft"; } >/dev/null 2>&1 || outcome failed nft_failed
 
@@ -309,7 +301,7 @@ attempt() { # <A|B> <number>
 $(lua_dpi observe "$RUN/table" "$RUN/xray.log")
 END
     rm -f "$RUN/xray.log" "$RUN/table"
-    OK=""; HTTP=""
+    OK=""; HTTP=""; CODES=""
     hit_word=false; [ "$HIT" != 1 ] || hit_word=true
     complete=1; read_answers "$RUN/written" > "$RUN/answers" || complete=0
     # shellcheck disable=SC2034
@@ -323,9 +315,10 @@ END
             if [ "$answer_rc" -eq 0 ] && probe_code_ok "$answer_code"; then OK="$OK $answer_no"; fi
             [ "$answer_code" = 0 ] || HTTP="$HTTP $answer_code"
         fi
+        CODES="$CODES $answer_rc"
         printf '{"mode":"%s","run":%s,"url":%s,"time":%s,"ms":%s,"curl_rc":%s,"http":%s,"profile_hit":%s,"event":"%s"}\n' \
             "$1" "$2" "$answer_no" "$attempt_at" "$answer_ms" "$answer_rc" "$answer_code" "$hit_word" "$EVENT"
-    done < "$RUN/answers" >> "$DPI_LOCK/attempts"
+    done < "$RUN/answers" >> "$RECORD"
 
     [ -z "$attempt_dead" ] || outcome inconclusive "$attempt_dead"
     case "$SENT$STRAY" in ''|*[!0-9]*) outcome inconclusive path_unknown ;; esac
@@ -376,7 +369,79 @@ comparable() {
     [ "$SENT" -ge "$URL_COUNT" ] || conclude inconclusive attempt_no_tcp
 }
 
+# What a strategy of the search showed, for the page and for the choice of the next one.
+note() { # <result>
+    echo "$1 $STRATEGY" >> "$RUN/tried" || outcome failed no_space
+    printf '{"n":%s,"args":"%s","result":"%s"}\n' "$tested" \
+        "$(printf '%s' "$STRATEGY" | sed 's/:fwmark=@HIT@//g')" "$1" >> "$DPI_LOCK/strategies"
+}
+
+# The next search for any link starts with it. The test counts without this as well.
+remember() { dpi_store remember "$HASH" "$STRATEGY" || :; }
+
+# Tries strategies made by dpi_search.lua until one works twice while the link does not
+# work without it. Attempts are kept for a strategy that worked, the rest is one line for
+# each strategy.
+search() {
+    plain="$CODES$EVENT"
+    tested=0; run=1; unclear=0; wrong_server=0
+    : > "$RUN/tried"
+    while :; do
+        # Enough for one strategy and its check.
+        [ "$(time_left)" -ge $((LIMIT * 3 + 15)) ] || conclude no_effect search_budget
+        STRATEGY="$(printf 'print(require("tproxy_manager.dpi_search").choose(arg[1]) or "")\n' | lua - "$RUN/tried")" \
+            || outcome failed worker_died
+        [ -n "$STRATEGY" ] || conclude no_effect search_exhausted
+        tested=$((tested + 1))
+        phase search
+        RECORD="$RUN/last"; : > "$RECORD"
+        attempt B $((run + 1))
+        RECORD="$DPI_LOCK/attempts"
+        if [ -z "$OK" ]; then
+            [ -z "$HTTP" ] || conclude inconclusive check_site_http
+            # The server that got a fake instead of the message may show a foreign
+            # certificate as well, so one such answer proves nothing about the link.
+            if [ "$EVENT" = server_identity ]; then
+                wrong_server=$((wrong_server + 1))
+                [ "$wrong_server" -lt 5 ] || conclude failed server_identity
+            fi
+            [ "$EVENT" != wan_down ] || conclude failed wan_down
+            if [ "$SENT" -lt "$URL_COUNT" ]; then
+                unclear=$((unclear + 1))
+                note unclear
+                [ "$unclear" -lt 4 ] || conclude inconclusive attempt_no_tcp
+            else
+                unclear=0
+                if [ "$HIT" != 1 ]; then note unclear
+                elif [ "$CODES$EVENT" = "$plain" ]; then note same
+                else note changed; fi
+            fi
+            continue
+        fi
+        unclear=0
+        if [ "$HIT" != 1 ]; then note unclear; continue; fi
+        first_ok="$OK"
+        cat "$RUN/last" >> "$RECORD" || outcome failed no_space
+        run=$((run + 2)); phase control
+        attempt A "$run"
+        [ -z "$OK" ] || conclude inconclusive baseline_recovered
+        [ -z "$HTTP" ] || conclude inconclusive check_site_http
+        # Without connections it is not known that the link still fails by itself.
+        if [ "$SENT" -lt "$URL_COUNT" ]; then note once; continue; fi
+        run=$((run + 1)); phase profile_test
+        attempt B "$run"
+        [ -n "$OK" ] || [ -z "$HTTP" ] || conclude inconclusive check_site_http
+        if [ "$HIT" = 1 ] && common "$first_ok" "$OK"; then
+            note works
+            remember
+            conclude effect_observed effect_observed
+        fi
+        note once
+    done
+}
+
 worker() {
+    RECORD="$DPI_LOCK/attempts"; STRATEGY=""
     mkdir "$RUN" || outcome failed no_space
     preflight
 
@@ -397,7 +462,14 @@ worker() {
         conclude inconclusive wan_unconfirmed
     fi
     comparable
+    [ "$PROFILE" != auto ] || search
 
+    if [ "$PROFILE" = custom ]; then
+        read -r STRATEGY < "$DPI_LOCK/custom"
+        STRATEGY="$(lua_strategies hit "$STRATEGY")"
+    else
+        dpi_profile_field STRATEGY "$PROFILE" args
+    fi
     phase profile_test
     attempt B 2
     comparable
@@ -416,6 +488,7 @@ worker() {
     [ -n "$OK" ] || conclude inconclusive unstable
     common "$first_ok" "$OK" || conclude inconclusive different_urls
     [ "$hits$HIT" = 11 ] || conclude inconclusive profile_not_confirmed
+    remember
     conclude effect_observed effect_observed
 }
 

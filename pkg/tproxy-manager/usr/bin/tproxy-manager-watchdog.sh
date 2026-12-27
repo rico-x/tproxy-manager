@@ -52,7 +52,7 @@ case "$MODE" in
         ;;
     apply-link)
         [ -n "${2:-}" ] || { usage >&2; exit 1; }
-        run_apply_link "$2"
+        run_apply_link "$2" "${3:-}"
         ;;
     check-all)
         run_check_all

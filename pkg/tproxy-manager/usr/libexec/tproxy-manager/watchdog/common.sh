@@ -74,6 +74,9 @@ BATCH_CHECK_FALLBACK_DEFAULT="1"
 TEST_PID=""
 TEST_DIR=""
 
+# shellcheck source=/dev/null
+. "${WATCHDOG_LIB_DIR:-/usr/libexec/tproxy-manager/watchdog}/dpi_lane.sh"
+
 usage() {
     cat <<EOF
 Использование:
@@ -835,6 +838,7 @@ cleanup_test_instance() {
         kill -9 "$TEST_PID" 2>/dev/null || true
         TEST_PID=""
     fi
+    lane_close
     if [ -n "$TEST_DIR" ] && [ -d "$TEST_DIR" ]; then
         rm -rf "$TEST_DIR"
         TEST_DIR=""

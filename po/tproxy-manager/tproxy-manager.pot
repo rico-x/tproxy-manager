@@ -2289,9 +2289,6 @@ msgstr ""
 msgid "not supported, only VLESS with TLS or REALITY and Trojan with TLS over plain TCP"
 msgstr ""
 
-msgid "DPI diagnostics are switched off in the Watchdog settings."
-msgstr ""
-
 msgid "Only links of Xray can be tested, and another engine is active."
 msgstr ""
 
@@ -2310,16 +2307,10 @@ msgstr ""
 msgid "Another test is running."
 msgstr ""
 
-msgid "This version of zapret2 has not been checked with the profiles, or its Lua libraries were edited."
-msgstr ""
-
 msgid "Xray is not installed."
 msgstr ""
 
 msgid "Too little free memory for a second Xray."
-msgstr ""
-
-msgid "Another packet handler, such as a running zapret2, already takes this connection. It was left alone."
 msgstr ""
 
 msgid "Other firewall or routing rules use the packet marks the test needs."
@@ -2424,21 +2415,6 @@ msgstr ""
 msgid "The temporary rules or processes could not be removed. New tests are not allowed until they are. Run tproxy-manager-watchdog.sh dpi-stop on the router, or reboot it."
 msgstr ""
 
-msgid "The link started to work without the profile as well."
-msgstr ""
-
-msgid "There is no confirmation that the profile handled the connection."
-msgstr ""
-
-msgid "With the profile, each time another check address answered."
-msgstr ""
-
-msgid "The link worked with the profile once and failed the second time."
-msgstr ""
-
-msgid "The server does not accept TCP connections. The profile changes only what is sent after that, so there was nothing to compare."
-msgstr ""
-
 msgid "The server does not accept TCP connections, and the router does not reach the internet either."
 msgstr ""
 
@@ -2469,28 +2445,7 @@ msgstr ""
 msgid "Checking the link and the router"
 msgstr ""
 
-msgid "Attempt without the profile"
-msgstr ""
-
-msgid "Attempt with the profile"
-msgstr ""
-
-msgid "Repeat without the profile"
-msgstr ""
-
 msgid "Removing the temporary rules"
-msgstr ""
-
-msgid "With the profile the connection worked in 2 checks of 2, without it in 0 of 2. The profile is not applied to the working link."
-msgstr ""
-
-msgid "The link does not work with this profile either, though the profile did handle the connection."
-msgstr ""
-
-msgid "The link works without the profile, but not every check address answers. The profile was not tried."
-msgstr ""
-
-msgid "The link works without the profile. The profile was not tried."
 msgstr ""
 
 msgid "This link cannot be tested."
@@ -2529,16 +2484,10 @@ msgstr ""
 msgid "Attempt"
 msgstr ""
 
-msgid "Profile"
-msgstr ""
-
 msgid "Check address"
 msgstr ""
 
 msgid "Answer"
-msgstr ""
-
-msgid "Handled by the profile"
 msgstr ""
 
 msgid "with"
@@ -2556,12 +2505,6 @@ msgstr ""
 msgid "profile"
 msgstr ""
 
-msgid "DPI diagnostics"
-msgstr ""
-
-msgid "The test is temporary. The working connection and the rotation do not change."
-msgstr ""
-
 msgid "Cancel test"
 msgstr ""
 
@@ -2572,9 +2515,6 @@ msgid "The session has expired. Reload the page."
 msgstr ""
 
 msgid "The router did not answer."
-msgstr ""
-
-msgid "a test of one Xray link with nfqws2 from zapret2, started by hand"
 msgstr ""
 
 msgid "ms"
@@ -2608,4 +2548,208 @@ msgid "Saved result of an earlier test:"
 msgstr ""
 
 msgid "The check site answered through the link, but with a redirect, a refusal or an error. The link itself passes traffic; try another check address."
+msgstr ""
+
+msgid "The firewall rules of the router could not be read, so it is not known whether they are in the way."
+msgstr ""
+
+msgid "Trying strategies"
+msgstr ""
+
+msgid "The time is over, and none of the strategies tried made the link work."
+msgstr ""
+
+msgid "All strategies were tried, and none made the link work."
+msgstr ""
+
+msgid "The cause may also be the server itself or a block by address."
+msgstr ""
+
+msgid "does not help"
+msgstr ""
+
+msgid "does not help, but the connection fails in another way"
+msgstr ""
+
+msgid "worked once, not confirmed"
+msgstr ""
+
+msgid "not clear"
+msgstr ""
+
+msgid "works"
+msgstr ""
+
+msgid "Strategies tried"
+msgstr ""
+
+msgid "A strategy worked, checking it again"
+msgstr ""
+
+msgid "automatic search"
+msgstr ""
+
+msgid "Automatic search"
+msgstr ""
+
+msgid "Strategy"
+msgstr ""
+
+msgid "With the strategy, each time another check address answered."
+msgstr ""
+
+msgid "The link started to work without the strategy as well."
+msgstr ""
+
+msgid "There is no confirmation that the strategy handled the connection."
+msgstr ""
+
+msgid "The link worked with the strategy once and failed the second time."
+msgstr ""
+
+msgid "The server does not accept TCP connections. A strategy changes only what is sent after that, so there was nothing to compare."
+msgstr ""
+
+msgid "Attempt without the strategy"
+msgstr ""
+
+msgid "Attempt with the strategy"
+msgstr ""
+
+msgid "Repeat without the strategy"
+msgstr ""
+
+msgid "The link does not work with this strategy either, though the strategy did handle the connection."
+msgstr ""
+
+msgid "The link works without a strategy, but not every check address answers. The strategy was not tried."
+msgstr ""
+
+msgid "The link works without a strategy. The strategy was not tried."
+msgstr ""
+
+msgid "Handled by the strategy"
+msgstr ""
+
+msgid "This version of zapret2 has not been checked with this package, or its Lua libraries were edited."
+msgstr ""
+
+msgid "Works with a DPI bypass strategy:"
+msgstr ""
+
+msgid "DPI bypass"
+msgstr ""
+
+msgid "strategies of nfqws2 from zapret2 for single Xray links; when off, no process or rule of it stays on the router"
+msgstr ""
+
+msgid "DPI bypass is switched off in the Watchdog settings."
+msgstr ""
+
+msgid "This is not a list of nfqws2 options like --payload=... --lua-desync=..."
+msgstr ""
+
+msgid "The strategy is too long."
+msgstr ""
+
+msgid "The strategy uses a function that cannot work here: only outgoing packets are handled."
+msgstr ""
+
+msgid "The strategy has an option that is not allowed here. Allowed are --payload, --out-range, --lua-desync and --blob."
+msgstr ""
+
+msgid "The strategy has no action: at least one --lua-desync is needed."
+msgstr ""
+
+msgid "nfqws2 does not accept these options."
+msgstr ""
+
+msgid "Another packet handler already takes this connection and has no way to make an exception. It was left alone."
+msgstr ""
+
+msgid "A working strategy was found: with it the connection worked twice, without it, before and in between, it did not."
+msgstr ""
+
+msgid "With the strategy the connection worked in 2 checks of 2, without it in 0 of 2."
+msgstr ""
+
+msgid "Use for this link"
+msgstr ""
+
+msgid "It is also in the list of working strategies now."
+msgstr ""
+
+msgid "check of a strategy"
+msgstr ""
+
+msgid "There is no zapret2 for the processor of this router:"
+msgstr ""
+
+msgid "The kernel module for packet queues is missing. Run on the router:"
+msgstr ""
+
+msgid "zapret2 is not installed on the router, and DPI bypass needs its program nfqws2. Run these commands on the router over SSH one after another. The zapret2 service itself does not have to be started."
+msgstr ""
+
+msgid "being applied to the traffic"
+msgstr ""
+
+msgid "the traffic goes through it now"
+msgstr ""
+
+msgid "used by checks; the traffic will go through it when the link is applied"
+msgstr ""
+
+msgid "Links it worked for:"
+msgstr ""
+
+msgid "Strategy of this link:"
+msgstr ""
+
+msgid "The strategy was taken away, but the traffic still goes through it: without it the link does not pass the check."
+msgstr ""
+
+msgid "The link has no strategy and works as it is."
+msgstr ""
+
+msgid "Take the strategy away"
+msgstr ""
+
+msgid "Type in"
+msgstr ""
+
+msgid "Choose from the list"
+msgstr ""
+
+msgid "Working strategies"
+msgstr ""
+
+msgid "nfqws2 options"
+msgstr ""
+
+msgid "Remove from the list"
+msgstr ""
+
+msgid "Tries first what worked for other links, then makes strategies out of different techniques until one works. May take up to 15 minutes. The working connection does not change."
+msgstr ""
+
+msgid "Options of nfqws2 for one strategy. A check compares the link with and without it; the working connection does not change."
+msgstr ""
+
+msgid "The list is empty. A strategy gets here after a check in which it made a link work."
+msgstr ""
+
+msgid "The strategy is kept, but the traffic goes the way it did before: the link did not pass the check, could not be applied, or another link has the traffic by now. The reason is in the Watchdog log."
+msgstr ""
+
+msgid "The rules or the nfqws2 of the strategy did not start."
+msgstr ""
+
+msgid "Several links of the list give the same connection, so it is not clear which of them has the traffic. Nothing was applied by itself; apply the link you need."
+msgstr ""
+
+msgid "No link of the list gives the working connection. Apply the link you need."
+msgstr ""
+
+msgid "The Watchdog is busy. Apply the link again."
 msgstr ""

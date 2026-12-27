@@ -202,6 +202,18 @@ function M.status(uci, pkg, id)
   }
 end
 
+-- The init script of an engine as the settings name it now, and whether it may be run.
+-- After a restore the path comes from an archive: only an init script passes, or the one
+-- this router used before (`known`).
+function M.restart_target(uci, pkg, id, known)
+  local path = M.current(uci, pkg) == id and trim(uci_get(uci, pkg, "watchdog_service_path", "")) or ""
+  if path == "" then path = trim(M.profile_value(uci, pkg, id, "service_path")) end
+  local safe = path:match("^/[%w._/-]+$") and not (path .. "/"):find("/%.%.?/")
+    and (path:match("/init%.d/[^/]+$") or path == known)
+  local kind = safe and fs.stat(path, "type")
+  return path, (kind == "reg" or kind == "lnk") and fs.access(path, "x") == true
+end
+
 -- True when the live (legacy) keys really describe engine `id`. The switch saves
 -- the live keys into the current engine's profile, so if the two ever disagree --
 -- proxy_engine says one engine while watchdog_service_path points at another --
@@ -405,6 +417,8 @@ end
 -- Public for the same reason DEFS is: the activation test points it at stub
 -- init scripts so a suite run cannot restart the live stack.
 M.STACK_SERVICES = {
+  -- The DPI bypass of a link of Xray: runs with Xray only.
+  { path = "/etc/init.d/tproxy-manager-dpi",      label = "tproxy-manager-dpi" },
   { path = "/etc/init.d/tproxy-manager",          label = "tproxy-manager" },
   { path = "/etc/init.d/tproxy-manager-watchdog", label = "tproxy-manager-watchdog" },
 }

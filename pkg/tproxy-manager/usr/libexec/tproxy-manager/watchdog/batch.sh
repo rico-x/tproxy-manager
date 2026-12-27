@@ -144,6 +144,13 @@ build_batch_config() {
             continue
         fi
 
+        if [ -n "$BATCH_STRATEGY" ] && ! lane_mark "$outbound_file" "$LANE_MARK"; then
+            mark_link_dead "$hash" "000" "0" "dpi strategy: $LANE_WHY"
+            scan_progress_note failed
+            log_msg "пакетная проверка: ссылка $hash не работает со стратегией обхода DPI ($LANE_WHY)"
+            continue
+        fi
+
         append_json_text_entry "$inbounds_entries" "{\"tag\":\"$inbound_tag\",\"listen\":\"127.0.0.1\",\"port\":$port,\"protocol\":\"socks\",\"settings\":{\"auth\":\"noauth\",\"udp\":true}}"
         append_json_file_entry "$outbounds_entries" "$outbound_file"
         append_json_text_entry "$rules_entries" "{\"type\":\"field\",\"inboundTag\":[\"$inbound_tag\"],\"outboundTag\":\"$tag\"}"
@@ -281,6 +288,8 @@ batch_collect_one() {
     COUNTRY_OUT=""
 }
 
+BATCH_STRATEGY=""
+
 probe_batch_chunk() {
     chunk_file="$1"
     chunk_no="$2"
@@ -294,6 +303,21 @@ probe_batch_chunk() {
     log_file="$TEST_DIR/${PROBE_LOG_NAME:-batch-test.log}"
     result_dir="$TEST_DIR/results"
     mkdir -p "$result_dir" || return 1
+
+    # One strategy for the whole chunk, see split_by_strategy.
+    if [ -n "$BATCH_STRATEGY" ]; then
+        cut -f2 "$chunk_file" > "$TEST_DIR/lane-links"
+        if ! lane_open "$BATCH_STRATEGY" "$TEST_DIR/lane-links"; then
+            log_msg "пакетная проверка: стратегия обхода DPI не запустилась ($LANE_WHY)"
+            while IFS="$(printf '\t')" read -r hash link comment lineno; do
+                mark_link_dead "$hash" "000" "0" "dpi strategy: $LANE_WHY"
+                scan_progress_note failed
+            done < "$chunk_file"
+            cleanup_test_instance
+            BATCH_CHUNK_ALIVE=0
+            return 0
+        fi
+    fi
 
     case "$PROBE_KIND" in
         mihomo)
@@ -316,6 +340,7 @@ probe_batch_chunk() {
     # already recorded as such, so starting an engine with nothing to probe would
     # only waste a process.
     if [ ! -s "$probe_map" ]; then
+        lane_close
         BATCH_CHUNK_ALIVE=0
         return 0
     fi
@@ -409,6 +434,22 @@ probe_links_batch_protocol_runtime() {
     return 0
 }
 
+# Takes the links with a strategy out of a list: each strategy gets a list of its own,
+# strategy-N, with the options in strategy-N.args. Links of one strategy share a lane.
+split_by_strategy() { # <list>
+    [ -s "$DPI_STORE" ] && dpi_enabled || return 0
+    lua_strategies links > "$BATCH_DIR/strategies" || return 0
+    [ -s "$BATCH_DIR/strategies" ] || return 0
+    awk -F '\t' -v dir="$BATCH_DIR" '
+        FNR == NR { args[$1] = $2; next }
+        !($1 in args) { print; next }
+        {
+            a = args[$1]
+            if (!(a in no)) { no[a] = ++count; print a > (dir "/strategy-" count ".args") }
+            print > (dir "/strategy-" no[a])
+        }' "$BATCH_DIR/strategies" "$1" > "$1.plain" && mv "$1.plain" "$1"
+}
+
 probe_links_batch_runtime() {
     # Not input_file: the steps below use that name for their own lists.
     batch_index="$1"
@@ -459,6 +500,19 @@ probe_links_batch_runtime() {
                 *) printf '%s\t%s\t%s\t%s\n' "$hash" "$link" "$comment" "$lineno" >> "$vless_input" ;;
             esac
         done < "$batch_index"
+
+        split_by_strategy "$vless_input"
+        for strategy_args in "$BATCH_DIR"/strategy-*.args; do
+            [ -f "$strategy_args" ] || continue
+            read -r BATCH_STRATEGY < "$strategy_args"
+            strategy_rc=0
+            probe_links_batch_protocol_runtime vless "${strategy_args%.args}" || strategy_rc=1
+            BATCH_STRATEGY=""
+            if [ "$strategy_rc" -ne 0 ]; then
+                rm -rf "$BATCH_DIR"
+                return 1
+            fi
+        done
 
         for protocol in vless hy2; do
             protocol_input="$BATCH_DIR/input-$protocol.tsv"

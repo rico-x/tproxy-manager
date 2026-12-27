@@ -27,7 +27,7 @@ Main features:
 - Router-side subscription sharing for v2RayTun, Happ, Shadowrocket, v2Box, and V2rayNG clients.
 - Happ subscriptions with regular `https://` URLs, encrypted `happ://crypt*` URLs, and Xray-like JSON responses.
 - Batch proxy checks through one test instance with separate outbound tags and SOCKS ports.
-- Manual DPI diagnostics of one Xray link: a comparison with and without `nfqws2` from zapret2.
+- DPI bypass for single Xray links: a search for a strategy of `nfqws2` from zapret2, a list of strategies that worked, and a strategy bound to a link, for its checks and the working traffic.
 - Active-link selection modes: ordered, random, and fastest.
 - Transactional saves: an operation that touches several files copies them to persistent storage first, and on failure either puts the previous state back or says plainly that it could not.
 - Recovery from the UI for a change that was interrupted mid-write.
@@ -259,7 +259,7 @@ The archive is built in `/tmp` and removed from the router right after it is str
 3. You return to the `TPROXY` tab, where a change list appears under the buttons, grouped by module (`TPROXY`, `Xray`, `Mihomo`, `sing-box`, `Watchdog`, `GEO`): UCI settings that would change (old -> new) and a line-level diff for changed files.
 4. Click `Apply` to restore the backup, or `Cancel` to discard it without changing anything.
 
-Only the services actually affected by the restored changes are restarted - for example, a backup that only touches Watchdog data does not restart Xray or TPROXY.
+Only the services actually affected by the restored changes are restarted - for example, a backup that only touches Watchdog data does not restart Xray or TPROXY. An engine is restarted by the init script from the restored settings. The path has to lead to an executable file in an `init.d` directory or be the one this router used before; otherwise the engine is not restarted and the page says so.
 
 An uploaded-but-not-yet-applied backup is kept in `/tmp` for at most 20 minutes and is then removed automatically. Like the rest of TPROXY Manager, these actions require an authenticated LuCI session.
 
@@ -624,25 +624,44 @@ While checking a link, Watchdog learns the country it goes out from: `https://ww
 - The country is set by the link applied by hand and is shown next to the option. Automatic switching does not change it: if a rotation had to leave the country, the next one looks for it again. If no country is set, the one of the current link is used. The return happens at the next rotation; a working connection is not switched for it.
 - Countries are kept in `/etc/tproxy-manager/watchdog.countries` and survive a reboot. Another address that answers with `loc=XX` can be set through UCI: `watchdog_country_url`.
 
-### DPI Diagnostics
+### DPI Bypass
 
-A test of one failing Xray link, started by hand: does it get through when the first TLS packets are processed by `nfqws2` from [zapret2](https://github.com/bol-van/zapret2)? The test repairs nothing: the profile is not applied to the working link, and the working connection, the rotation, the settings and the installed zapret2 do not change.
+When the provider cuts an Xray link, a strategy of `nfqws2` from [zapret2](https://github.com/bol-van/zapret2) can be found for it and bound to it. The checks of the link and the working traffic through it then use this strategy. Other links and the rest of the router's traffic are not touched.
 
-It is off by default. `DPI diagnostics` in the Watchdog settings turns it on, and a button of the same name appears in the link rows. While the option is off, it has no processes, no `nft` rules and makes no requests.
+It is off by default. `DPI bypass` in the Watchdog settings turns it on, and a button of the same name appears in the link rows. While the option is off, there is no button, no process and no `nft` rule; bound strategies are kept but not used. When the router has no zapret2, the commands that install it are shown next to the option and in the window of a link.
 
 What it needs:
 
 - Xray as the active engine and a VLESS or Trojan link over plain TCP with TLS or REALITY. WebSocket, gRPC, XHTTP, QUIC and IPv6 server addresses are not supported;
-- zapret2 1.0.7, 1.0.8 or 1.0.9 in `/opt/zapret2` with unmodified `zapret-lib.lua` and `zapret-antidpi.lua`. The package does not install it. The zapret2 service need not run: if it already handles the port of this server, the test refuses to start and leaves it alone;
+- zapret2 1.0.7, 1.0.8 or 1.0.9 in `/opt/zapret2` with unmodified `zapret-lib.lua` and `zapret-antidpi.lua`. The package does not install it. The zapret2 service need not run. If it does run, it need not be stopped either: packets of these links are marked so that it lets them pass;
 - `kmod-nft-queue` and at least 48 MB of available memory: a second Xray runs during the test.
 
-How it works. A temporary Xray opens the link without the profile (A), then with it (B), and then both once more. The addresses come from `CHECK_URL`. If the link works at once, the profile is not tried. A test usually takes up to 30 seconds, 90 at most. The window may be closed: the test goes on, and its result is kept in RAM for a day, the latest 20 at most.
+The window of a link has three ways to choose a strategy: automatic search, typing it in and the list of working strategies.
+
+**Automatic search.** Strategies that already helped other links are tried first, beginning with those that helped more of them. After that the system makes strategies out of techniques (cuts of the first TLS packet in different places, parts in reverse order, overlapping, a fake packet before the real one, a SYN with data) and their parameters, more than a thousand variants in all. Every attempt changes the choice of the next one: strategies similar to those that failed are put off, and when the connection starts to fail in another way, the neighbouring ones are tried. A strategy counts as working when the link got through with it twice and did not without it, before and in between. The search then ends, shows its options for `nfqws2` and adds it to the list of working ones. The limit is 15 minutes; that is enough for several dozen strategies, usually not for all of them. Another start begins from scratch.
+
+**Type in.** Takes the options of one strategy: `--payload`, `--out-range`, `--lua-desync` and `--blob` with a hexadecimal value or a file from `/opt/zapret2/files`. The filters `--filter-tcp`, `--filter-l7` and `--filter-l3` may stay in the text, they are dropped. Functions that need answers of the server are not accepted.
+
+**Check of a strategy.** A temporary Xray opens the link without the strategy (A), then with it (B), and then both once more. The addresses come from `CHECK_URL`. If the link works at once, the strategy is not tried. A test usually takes up to 30 seconds, 90 at most.
+
+A search and a check do not change the working connection, the rotation and the settings. The window may be closed: they go on, and the result is kept in RAM for a day, the latest 20 at most.
+
+**Use for this link.** The button is there for a strategy that was found, typed in or chosen from the list. From then on the link is checked only with it, by the rotation and a full check as well, and the button in its row gets a tick. If the link is the working one, it is applied again at once. The working link is taken from the Xray configuration of that moment, not from the open page, so a link the Watchdog has already replaced does not come back. The order: first a check with the strategy, then the switch. If the check fails, the traffic stays as it was.
+
+- For the working traffic `nfqws2` runs all the time under the service `tproxy-manager-dpi` and starts with the router. It handles only the first packets of the TCP connections of Xray to the server of this link. When a link without a strategy is applied or another engine is active, it starts nothing.
+- If `nfqws2` crashes, it is started again; until then packets pass without it.
+- With a strategy the connection to the server uses IPv4 only.
+- `Take the strategy away` returns the link to normal work. If it does not pass the check without the strategy, the working traffic stays with it until another link is applied, and the window says so.
+- When a link is edited in the list, its strategy stays with it. A link of a subscription whose text changed there is another link, and the strategy has to be bound again; it is in the list of working ones.
+- Bindings and the list are kept in `/etc/tproxy-manager/dpi-strategies` and are a part of the backup. The list holds 50 strategies at most. When a backup is restored, the rules and `nfqws2` for the working link are made anew. If that fails, the page gives the reason, and the link stays without the bypass.
+- The working link is recognized by the whole connection in the Xray configuration: server, account, transport, security and the other settings. If several links of the list give the same connection and even the name does not tell them apart, nothing is applied by itself and the page says so. Apply the link you need.
 
 | Result | What it means |
 | --- | --- |
-| `With the profile the connection worked in 2 checks of 2, without it in 0 of 2` | the profile helped this time, and it is confirmed that it handled this very connection. This speaks for interference with TLS on the way but does not prove it |
-| `The link does not work with this profile either` | the profile worked but did not help. Try the other one; the cause may also be the server or a block by address |
-| `The link works without the profile` | the link is fine now |
+| `With the strategy the connection worked in 2 checks of 2, without it in 0 of 2` | the strategy helped this time, and it is confirmed that it handled this very connection. This speaks for interference with TLS on the way but does not prove it |
+| `A working strategy was found` | the result of a search: the strategy worked twice in a row. With another provider or after a while it may not help |
+| `The link does not work with this strategy either` | the strategy worked but did not help. Start the automatic search; the cause may also be the server or a block by address |
+| `The link works without a strategy` | the link is fine now |
 | `No conclusion` | there was nothing to compare, and the reason is given: an attempt had no TCP connection, the check site answered with a redirect, a refusal or an error, `curl` did not report on every address, the link came back by itself, the route changed and so on |
 | `The test failed`, a wrong certificate or key | the cause is the link or the server, not the way to it |
 | `The test is not possible now` | a program or memory is missing, or another handler has the connection |
@@ -653,13 +672,17 @@ The same from the command line, with answers in JSON:
 
 ```sh
 /usr/bin/tproxy-manager-watchdog.sh dpi-capabilities
-/usr/bin/tproxy-manager-watchdog.sh dpi-start <line_hash> tls_split_1
+/usr/bin/tproxy-manager-watchdog.sh dpi-start <line_hash> auto
 /usr/bin/tproxy-manager-watchdog.sh dpi-status <job_id> [check]
 /usr/bin/tproxy-manager-watchdog.sh dpi-cancel <job_id>
 /usr/bin/tproxy-manager-watchdog.sh dpi-clear <job_id>
+/usr/bin/tproxy-manager-watchdog.sh dpi-list
+/usr/bin/tproxy-manager-watchdog.sh dpi-use <line_hash> '<options>'
+/usr/bin/tproxy-manager-watchdog.sh dpi-unuse <line_hash>
+/usr/bin/tproxy-manager-watchdog.sh dpi-forget '<options>'
 ```
 
-Profiles: `tls_split_1` cuts the first TLS packet into parts, `tls_disorder_1` also sends them in reverse order. `<line_hash>` is the MD5 of the link without its comment. `dpi-status` only reads the state; with `check` the answer also has `outdated`: whether the link, the check addresses or the programs have changed since.
+`auto` starts the search, `custom '<options>'` checks one strategy, and a ready-made profile can be named as well: `tls_split_1` cuts the first TLS packet into parts, `tls_disorder_1` also sends them in reverse order. `<line_hash>` is the MD5 of the link without its comment. `dpi-status` only reads the state; with `check` the answer also has `outdated`: whether the link, the check addresses or the programs have changed since.
 
 After a crash. The temporary rules live in a table of their own, `tpm_dpi_<id>`, and touch only the marked packets of the test Xray. If the processes of a test are killed, the rules stay but let traffic through. The next start, a cancel or clearing the result removes them, and by hand:
 
@@ -772,7 +795,9 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | Mihomo version helper | `/usr/bin/tproxy-manager-mihomo-version.lua` |
 | sing-box version helper | `/usr/bin/tproxy-manager-singbox-version.lua` |
 | Watchdog libs | `/usr/libexec/tproxy-manager/watchdog/*` |
-| DPI diagnostics (RAM) | `/tmp/tproxy-manager-dpi` |
+| DPI bypass: results of checks (RAM) | `/tmp/tproxy-manager-dpi` |
+| DPI bypass: working strategies and bindings | `/etc/tproxy-manager/dpi-strategies` |
+| DPI bypass: the strategy of the working link | `/etc/tproxy-manager/dpi-live` |
 | Connection journal | `/usr/libexec/tproxy-manager/journal`, `/etc/init.d/tproxy-manager-journal` |
 | Journal records (RAM) | `/var/run/tproxy-manager-journal` |
 | Link converter | `/usr/bin/vless2json.sh` |
@@ -889,9 +914,9 @@ Suites in `tests/`:
 | `scan-progress.sh` | progress of a full check: the checker's counters and what LuCI shows, an interrupted check included |
 | `watchdog-link-counts.lua` | link counts of a subscription by state |
 | `watchdog-long-commands.lua` | a long Watchdog command does not hold the page and finishes in the background |
-| `dpi-job.sh` | DPI diagnostics with stand-ins: the decisions of the comparison, refusals, the life of a job and its cleaning |
-| `dpi-outbound.sh` | DPI diagnostics: which links qualify, the test config on real Xray versions, the choice of marks and queue |
-| `dpi-stand.sh` | DPI diagnostics with the real `nfqws2`, Xray and NFQUEUE. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
+| `dpi-job.sh` | DPI bypass with stand-ins: the decisions of the comparison and of the search, the list of strategies, refusals, the life of a job and its cleaning |
+| `dpi-outbound.sh` | DPI bypass: which links qualify, the test config on real Xray versions, the choice of marks and queue |
+| `dpi-stand.sh` | DPI bypass with the real `nfqws2`, Xray and NFQUEUE: checks and the working traffic. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:
 

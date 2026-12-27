@@ -62,6 +62,13 @@ if [ "$UPGRADE" -eq 1 ] && [ -x "$WATCHDOG" ] && "$WATCHDOG" status >/dev/null 2
   "$WATCHDOG" restart >/dev/null 2>&1 || logger -t "$LOGTAG" "watchdog restart failed (ignored)"
 fi
 
+# 3.3) Обход DPI рабочей ссылки: правила новой версии, если он сейчас нужен.
+chmod +x /etc/init.d/tproxy-manager-dpi 2>/dev/null || true
+if [ -s /etc/tproxy-manager/dpi-live ]; then
+  /etc/init.d/tproxy-manager-dpi enable >/dev/null 2>&1 || true
+  /etc/init.d/tproxy-manager-dpi start >/dev/null 2>&1 || logger -t "$LOGTAG" "dpi bypass start failed (ignored)"
+fi
+
 # 4) Перехват трафика.
 #    Обновление сохраняет состояние: включённый перехват применяется заново новой
 #    версией, выключенный остаётся выключенным.

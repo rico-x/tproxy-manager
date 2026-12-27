@@ -9,6 +9,8 @@
 #     job        its id
 #     head       the part of the state that does not change
 #     attempts   finished requests, one JSON object per line
+#     strategies what a search tried, one JSON object per line
+#     custom     options typed in or taken from the list
 #     outcome    "<verdict> <reason>", written when the test has come to an end
 #     cancel-ID  somebody asked to stop
 #   run-ID/      configs and logs, they hold credentials; removed first of all
@@ -22,10 +24,9 @@ DPI_LIB_DIR="${WATCHDOG_LIB_DIR:-/usr/libexec/tproxy-manager/watchdog}"
 DPI_BASE="${TPM_DPI_BASE:-/tmp/tproxy-manager-dpi}"
 DPI_LOCK="$DPI_BASE/lock"
 DPI_PROFILES_CONF="${TPM_DPI_PROFILES:-/usr/share/tproxy-manager/dpi-profiles.conf}"
-DPI_ZAPRET_DIR="${TPM_DPI_ZAPRET_DIR:-/opt/zapret2}"
-DPI_NFQWS="$DPI_ZAPRET_DIR/nfq2/nfqws2"
+DPI_SEARCH=/usr/lib/lua/tproxy_manager/dpi_search.lua
+. "$DPI_LIB_DIR/dpi_lane.sh"
 DPI_ENGINE_LOCK="${TPM_DPI_ENGINE_LOCK:-/var/lock/tproxy-manager/engine-change.lock}"
-DPI_QUEUES="${TPM_DPI_QUEUES:-/proc/net/netfilter/nfnetlink_queue}"
 # For the tests: programs to use instead of the installed ones.
 [ -z "${TPM_DPI_PATH:-}" ] || PATH="$TPM_DPI_PATH:$PATH"
 DPI_KEEP_MINUTES=1440
@@ -82,7 +83,7 @@ dpi_context() {
 # Why a check cannot be started, empty when it can. Looks at files only.
 dpi_unavailable() {
     if [ "$(uci -q get tproxy-manager.main.watchdog_dpi_enabled)" != "1" ]; then echo disabled; return; fi
-    case "$(uci -q get tproxy-manager.main.proxy_engine)" in ''|xray) ;; *) echo engine_not_xray; return ;; esac
+    engine_is_xray || { echo engine_not_xray; return; }
     if [ ! -x "$DPI_NFQWS" ]; then echo nfqws2_missing; return; fi
     if [ ! -e "$DPI_QUEUES" ]; then echo nfqueue_missing; return; fi
     for dpi_tool in nft curl ip flock setsid pgrep lua; do
@@ -115,16 +116,16 @@ dpi_ended() { grep -q "$DPI_ENDED" "$DPI_BASE/jobs/$1.json" 2>/dev/null; }
 
 dpi_write_state() { # <id> <phase> <verdict> <reason> <cleanup_ok>
     dpi_ts="$(dpi_now)"
-    dpi_list=""
-    [ -f "$DPI_LOCK/attempts" ] && while read -r dpi_line; do
-        dpi_list="$dpi_list${dpi_list:+,}$dpi_line"
-    done < "$DPI_LOCK/attempts"
+    dpi_list="$(cat "$DPI_LOCK/attempts" 2>/dev/null | tr '\n' ',')"
+    dpi_tried=""
+    [ ! -f "$DPI_LOCK/strategies" ] || dpi_tried="$(tr '\n' ',' < "$DPI_LOCK/strategies")"
     dpi_head=""
     [ -f "$DPI_LOCK/head" ] && read -r dpi_head < "$DPI_LOCK/head"
     case "$2" in done|cancelled|error) dpi_end="\"finished\":$dpi_ts," ;; *) dpi_end="" ;; esac
     # Renamed into place, so that a reader never sees a part of it.
-    printf '{"job_id":"%s",%s"phase":"%s","verdict":"%s","reason":"%s","cleanup_ok":%s,"updated":%s,%s"attempts":[%s]}\n' \
-        "$1" "$dpi_head${dpi_head:+,}" "$2" "$3" "$4" "$5" "$dpi_ts" "$dpi_end" "$dpi_list" \
+    printf '{"job_id":"%s",%s"phase":"%s","verdict":"%s","reason":"%s","cleanup_ok":%s,"updated":%s,%s%s"attempts":[%s]}\n' \
+        "$1" "$dpi_head${dpi_head:+,}" "$2" "$3" "$4" "$5" "$dpi_ts" "$dpi_end" \
+        "${dpi_tried:+\"strategies\":[${dpi_tried%,}],}" "${dpi_list%,}" \
         > "$DPI_BASE/jobs/.$1.new" 2>/dev/null \
         && mv -f "$DPI_BASE/jobs/.$1.new" "$DPI_BASE/jobs/$1.json" 2>/dev/null
 }
@@ -136,18 +137,8 @@ dpi_fingerprint() {
         echo "$PROXY_ENGINE $DPI_URLS"
         ls -Llin "$(find_xray_bin)" "$DPI_NFQWS" "$DPI_ZAPRET_DIR"/lua/zapret-lib.lua* \
             "$DPI_ZAPRET_DIR"/lua/zapret-antidpi.lua* 2>/dev/null
-        cat "$DPI_PROFILES_CONF" "$TEMPLATE_FILE" "$XRAY_GENERIC_TEMPLATE_FILE" 2>/dev/null
+        cat "$DPI_PROFILES_CONF" "$DPI_SEARCH" "$TEMPLATE_FILE" "$XRAY_GENERIC_TEMPLATE_FILE" 2>/dev/null
     } | md5sum | cut -c1-32
-}
-
-# The link itself, nothing when it is not in the list. The page finds it the same way:
-# one checksum run for the whole list, where the shell would need one for every line.
-dpi_find_link() { # <link hash>
-    lua - "$LINKS_FILE" "$1" <<'END'
-local list = io.open(arg[1])
-local link = list and require("tproxy_manager.proxy_links").find_by_hash(list:read("*a"), arg[2])
-if link then print(link) end
-END
 }
 
 # "<fingerprint> <checksum of the list of links>"
@@ -257,17 +248,32 @@ dpi_capabilities() {
     dpi_items=""
     for dpi_id in $DPI_PROFILES; do
         dpi_profile_field dpi_version "$dpi_id" version
-        dpi_items="$dpi_items${dpi_items:+,}{\"id\":\"$dpi_id\",\"version\":\"$dpi_version\"}"
+        dpi_profile_field dpi_args "$dpi_id" args
+        dpi_args="$(printf '%s' "$dpi_args" | sed 's/:fwmark=@HIT@//g')"
+        dpi_items="$dpi_items${dpi_items:+,}{\"id\":\"$dpi_id\",\"version\":\"$dpi_version\",\"args\":\"$dpi_args\"}"
     done
-    printf '{"available":%s,"reason":"%s","job_id":"%s","profiles":[%s]}\n' \
-        "$([ -z "$dpi_why" ] && echo true || echo false)" "$dpi_why" "$DPI_JOB" "$dpi_items"
+    # The link whose strategy handles the working traffic right now.
+    dpi_live_hash=""
+    if dpi_enabled && live_running; then dpi_live_hash="$LIVE_HASH"; fi
+    printf '{"available":%s,"reason":"%s","job_id":"%s","live":"%s","live_args":"%s","applying":%s,"profiles":[%s]}\n' \
+        "$([ -z "$dpi_why" ] && echo true || echo false)" "$dpi_why" "$DPI_JOB" "$dpi_live_hash" \
+        "${dpi_live_hash:+$LIVE_ARGS}" "$(pgrep -f 'watchdog.sh dpi-appl[y] ' >/dev/null && echo true || echo false)" "$dpi_items"
 }
 
-dpi_start() { # <link hash> <profile id>
+# Options from outside: sets DPI_ARGS to what is kept, or DPI_WHY.
+dpi_check_args() { # <options>
+    DPI_WHY=""
+    DPI_ARGS="$(lua_strategies check "$1")" || { DPI_WHY="${DPI_ARGS:-strategy_text}"; return 1; }
+    dpi_accepts "$DPI_ARGS" || { DPI_WHY=strategy_refused; return 1; }
+}
+
+dpi_start() { # <link hash> <profile id, auto for a search, custom> [options for custom]
     dpi_valid_hex "$1" 32 || { dpi_refuse failed bad_link_id; return; }
-    dpi_known_profile "$2" || { dpi_refuse failed bad_profile_id; return; }
+    case "$2" in auto|custom) ;; *) dpi_known_profile "$2" || { dpi_refuse failed bad_profile_id; return; } ;; esac
     dpi_why="$(dpi_unavailable)"
     [ -z "$dpi_why" ] || { dpi_refuse unavailable "$dpi_why"; return; }
+    DPI_ARGS=""
+    if [ "$2" = custom ]; then dpi_check_args "${3:-}" || { dpi_refuse failed "$DPI_WHY"; return; }; fi
     umask 077
     dpi_base_ready || { dpi_refuse failed no_directory; return; }
     dpi_serialize || { dpi_refuse busy job_running; return; }
@@ -287,8 +293,9 @@ dpi_start() { # <link hash> <profile id>
     dpi_valid_hex "$dpi_new" 16 || { dpi_refuse failed spawn_failed; return; }
     dpi_profile_field dpi_version "$2" version
     if ! { mkdir "$DPI_LOCK" && mkfifo "$DPI_LOCK/ready" && echo "$dpi_new" > "$DPI_LOCK/job" \
-        && printf '"link_hash":"%s","engine":"xray","profile_id":"%s","profile_version":"%s","started":%s\n' \
-            "$1" "$2" "$dpi_version" "$(dpi_now)" > "$DPI_LOCK/head" \
+        && printf '%s\n' "$DPI_ARGS" > "$DPI_LOCK/custom" \
+        && printf '"link_hash":"%s","engine":"xray","profile_id":"%s","profile_version":"%s","args":"%s","started":%s\n' \
+            "$1" "$2" "$dpi_version" "$DPI_ARGS" "$(dpi_now)" > "$DPI_LOCK/head" \
         && dpi_write_state "$dpi_new" queued "" "" true; } 2>/dev/null; then
         dpi_release
         dpi_refuse failed no_space
@@ -363,9 +370,94 @@ dpi_clear() { # <job id>
     printf '{"job_id":"%s","cleared":true}\n' "$1"
 }
 
+# Gives a link its strategy, or takes it away without options. The checks of the link use
+# it from now on. When the link has the traffic, it is applied again in the background.
+dpi_use() { # <link hash> <options>
+    dpi_valid_hex "$1" 32 || { dpi_refuse failed bad_link_id; return; }
+    DPI_ARGS=""
+    if [ -n "$2" ]; then
+        dpi_why="$(dpi_unavailable)"
+        [ -z "$dpi_why" ] || { dpi_refuse unavailable "$dpi_why"; return; }
+        dpi_check_args "$2" || { dpi_refuse failed "$DPI_WHY"; return; }
+        dpi_link="$( (dpi_context; dpi_find_link "$1") )"
+        [ -n "$dpi_link" ] || { dpi_refuse failed link_not_found; return; }
+        printf 'os.exit(require("tproxy_manager.dpi_view").fits(arg[1]) and 0 or 1)\n' | lua - "$dpi_link" \
+            || { dpi_refuse unsupported link; return; }
+        dpi_store use "$1" "$DPI_ARGS"
+    else
+        dpi_store use "$1"
+    fi || { dpi_refuse failed no_space; return; }
+    dpi_active=false; dpi_note=""; dpi_rc=0
+    dpi_hash="$(dpi_active_link)" || dpi_rc=$?
+    # Several links are the same connection: this one may or may not have the traffic.
+    if [ "$dpi_rc" -eq 2 ]; then dpi_note=link_ambiguous; fi
+    if [ "$dpi_hash" = "$1" ]; then
+        dpi_active=true
+        setsid sh "${TPM_DPI_WATCHDOG:-/usr/bin/tproxy-manager-watchdog.sh}" dpi-apply "$1" </dev/null >/dev/null 2>&1 &
+    fi
+    printf '{"saved":true,"applying":%s%s}\n' "$dpi_active" "${dpi_note:+,\"note\":\"$dpi_note\"}"
+}
+
+dpi_active_link() ( # of the present moment; nothing holds it in place
+    dpi_context
+    active_link
+)
+
+# Waits for a check of the Watchdog that is under way, then applies the link, but only if
+# it still has the traffic: the Watchdog may have chosen another one by now.
+dpi_apply() { # [link hash], without it the link that has the traffic
+    dpi_hash="${1:-$(dpi_active_link)}"
+    dpi_valid_hex "$dpi_hash" 32 || return 1
+    if [ -z "${1:-}" ]; then
+        [ -n "$(PROBE_KIND=template; strategy_of "$dpi_hash")" ] || return 0
+        ! { live_running && [ "$LIVE_HASH" = "$dpi_hash" ]; } || return 0
+    fi
+    dpi_limit=$(($(dpi_now) + 300))
+    while :; do
+        while [ -d /tmp/tproxy-manager-watchdog.lock ] && [ "$(dpi_now)" -lt "$dpi_limit" ]; do sleep 2; done
+        dpi_rc=0
+        sh "${TPM_DPI_WATCHDOG:-/usr/bin/tproxy-manager-watchdog.sh}" apply-link "$dpi_hash" if-active || dpi_rc=$?
+        # Somebody else was faster to take the lock.
+        [ "$dpi_rc" -eq 75 ] && [ "$(dpi_now)" -lt "$dpi_limit" ] || return "$dpi_rc"
+        sleep 2
+    done
+}
+
+# After a backup was restored, before the services start with it. The answer tells
+# whether Xray has to be started again.
+dpi_restore() {
+    dpi_base_ready || { dpi_refuse failed no_directory; return; }
+    dpi_context
+    dpi_file="$OUTBOUND_FILE"; dpi_xray=true
+    if ! engine_is_xray; then
+        dpi_xray=false
+        dpi_file="$(uci -q get tproxy-manager.main.xray_profile_outbound_file)"
+        [ -n "$dpi_file" ] || dpi_file="$OUTBOUND_FILE_DEFAULT"
+    fi
+    if [ ! -e "$DPI_LIVE" ] && ! grep -q '"mark"' "$dpi_file" 2>/dev/null; then echo '{"changed":false,"reason":""}'; return; fi
+    # The Watchdog writes the same file.
+    dpi_service=/etc/init.d/tproxy-manager-watchdog; dpi_ran=""
+    if [ -x "$dpi_service" ] && "$dpi_service" running 2>/dev/null; then dpi_ran=1; "$dpi_service" stop >/dev/null 2>&1; fi
+    dpi_waited=0; dpi_why=""
+    until acquire_lock; do
+        dpi_waited=$((dpi_waited + 1))
+        if [ "$dpi_waited" -gt 20 ]; then dpi_why=watchdog_busy; break; fi
+        sleep 1
+    done
+    LIVE_CHANGED=""
+    if [ -z "$dpi_why" ]; then
+        live_restore "$dpi_file" || dpi_why="$LANE_WHY"
+        release_lock
+    fi
+    [ -z "$dpi_ran" ] || "$dpi_service" start >/dev/null 2>&1
+    [ -n "$LIVE_CHANGED" ] && [ "$dpi_xray" = true ] && dpi_xray=true || dpi_xray=false
+    printf '{"changed":%s,"reason":"%s"}\n' "$dpi_xray" "$dpi_why"
+}
+
 # Stops whatever runs and tries to clean up until it works or the time is over: removal
 # of the package, emergencies. False when something may be left; the lock then stays.
 dpi_stop() {
+    lane_sweep
     [ -d "$DPI_LOCK" ] || return 0
     umask 077
     dpi_limit=$(($(dpi_now) + 20))
@@ -393,7 +485,15 @@ dpi_main() {
     dpi_load_profiles
     case "$1" in
         dpi-capabilities) dpi_capabilities ;;
-        dpi-start) dpi_start "${2:-}" "${3:-}" ;;
+        dpi-start) dpi_start "${2:-}" "${3:-}" "${4:-}" ;;
+        dpi-use) dpi_use "${2:-}" "${3:-}" ;;
+        dpi-unuse) dpi_use "${2:-}" "" ;;
+        dpi-apply) dpi_apply "${2:-}" ;;
+        dpi-restore) dpi_restore ;;
+        dpi-list) lua_strategies list ;;
+        dpi-forget) dpi_store forget "${2:-}" || dpi_refuse failed no_space ;;
+        dpi-forget-link) dpi_valid_hex "${2:-}" 32 && dpi_store use "$2" ;;
+        dpi-move) dpi_store move "${2:-}" "${3:-}" ;;
         dpi-status) dpi_status "${2:-}" "${3:-}" ;;
         dpi-cancel) dpi_cancel "${2:-}" ;;
         dpi-clear) dpi_clear "${2:-}" ;;

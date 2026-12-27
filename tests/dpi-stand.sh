@@ -16,7 +16,7 @@ check() {
   else fail=$((fail + 1)); printf "  FAIL %s  <- got '%s', want '%s'\n" "$1" "$2" "$3"; fi
 }
 group() { printf '\n== %s ==\n' "$1"; }
-part() { case " ${PARTS:-verdicts refusals faults crashes conflicts isolation repeat} " in *" $1 "*) return 0 ;; esac; return 1; }
+part() { case " ${PARTS:-verdicts search bound refusals faults crashes conflicts isolation repeat} " in *" $1 "*) return 0 ;; esac; return 1; }
 
 NFQWS=/opt/zapret2/nfq2/nfqws2
 if [ "${TPM_DISPOSABLE:-0}" != 1 ] || [ ! -x "$NFQWS" ] || [ ! -e /proc/net/netfilter/nfnetlink_queue ] \
@@ -37,6 +37,10 @@ cleanup() {
   rm -f /tmp/tpm-fill "$BASE/hold"; [ -z "$HOG" ] || kill "$HOG" 2>/dev/null; [ -z "$WORKING" ] || kill "$WORKING" 2>/dev/null
   ip netns del tpmdpi 2>/dev/null; ip netns del tpmsrv 2>/dev/null; ip link del tpmwan 2>/dev/null
   nft delete table inet foreign 2>/dev/null
+  if [ -e "$BASE/bound" ]; then
+    /etc/init.d/tpmstand-xray stop; rm -rf /etc/init.d/tpmstand-xray /etc/tpmstand-xray
+    /etc/init.d/tproxy-manager-dpi stop; /etc/init.d/tproxy-manager-dpi disable; rm -f /etc/tproxy-manager/dpi-live
+  fi
   [ ! -f "$BASE/uci" ] || cp "$BASE/uci" /etc/config/tproxy-manager
 }
 # Fails when another copy is running, before anything of its is touched.
@@ -51,14 +55,25 @@ ip netns exec tpmdpi sh -c 'ip link set lo up; ip addr add 203.0.113.2/24 dev d0
   ip link set d0 up; ip link set d1 up; echo 1 > /proc/sys/net/ipv4/ip_forward'
 ip netns exec tpmsrv sh -c 'ip link set lo up; for a in 10 20 21; do ip addr add 198.51.100.$a/24 dev s0; done
   ip link set s0 up; ip route add default via 198.51.100.1'
-ip netns exec tpmdpi nft 'add table ip big; add chain ip big forward { type filter hook forward priority 0; }'
+ip netns exec tpmdpi nft 'add table ip big; add chain ip big forward { type filter hook forward priority -10; }; add chain ip big last { type filter hook forward priority 10; }'
+ip netns exec tpmdpi sh -c 'echo 1 > /proc/sys/net/netfilter/nf_conntrack_acct'
 ip route add 198.51.100.0/24 via 203.0.113.2 dev tpmwan
 
-filter() { # <off|name|all|dead>: name drops packets with the name of the site, all any TLS hello, dead everything
+filter() { # <off|name|smart|all|dead>: name drops packets with the name of the site, all any TLS hello, dead everything,
+# smart looks at the first data packet only and ends the connection when it is no long TLS hello or has the name
   ip netns exec tpmdpi iptables -F FORWARD
-  ip netns exec tpmdpi nft flush chain ip big forward
+  ip netns exec tpmdpi nft flush chain ip big forward; ip netns exec tpmdpi nft flush chain ip big last
   case "$1" in
     name) ip netns exec tpmdpi iptables -A FORWARD -s 203.0.113.1 -p tcp -m string --algo bm --string blocked.example -j DROP ;;
+    smart)
+      ip netns exec tpmdpi nft -f - <<'N'
+add rule ip big forward ip saddr 203.0.113.1 meta l4proto tcp ct original packets 3 meta mark set 3
+add rule ip big forward meta mark 3 ip length < 250 meta mark set 4
+add rule ip big forward meta mark 3 @ih,0,16 != 0x1603 meta mark set 4
+add rule ip big last meta mark 4 ct mark set 1
+add rule ip big last ip saddr 203.0.113.1 ct mark 1 drop
+N
+      ip netns exec tpmdpi iptables -A FORWARD -m mark --mark 3 -m string --algo bm --string blocked.example -j MARK --set-mark 4 ;;
     dead) ip netns exec tpmdpi iptables -A FORWARD -s 203.0.113.1 -p tcp -j DROP ;;
     all) ip netns exec tpmdpi nft add rule ip big forward ip saddr 203.0.113.1 meta l4proto tcp ip length '> 120' drop ;;
   esac
@@ -84,6 +99,7 @@ cat > server.json <<J
 {"listen":"$SRV","port":443,"protocol":"vless","settings":{"clients":[{"id":"$UUID","flow":"xtls-rprx-vision"}],"decryption":"none"},
  "streamSettings":{"network":"tcp","security":"reality","realitySettings":{"dest":"$SRV:8443","serverNames":["blocked.example"],"privateKey":"$PRIV","shortIds":["ab12"]}}},
 {"listen":"$SRV","port":8443,"protocol":"vless","settings":{"clients":[{"id":"$UUID"}],"decryption":"none"},"streamSettings":{"network":"tcp","security":"tls","tlsSettings":$CERT}},
+{"listen":"$SRV","port":7443,"protocol":"vless","settings":{"clients":[{"id":"$UUID"}],"decryption":"none"},"streamSettings":{"network":"ws","security":"tls","wsSettings":{"path":"/x"},"tlsSettings":$CERT}},
 {"listen":"$SRV","port":9443,"protocol":"trojan","settings":{"clients":[{"password":"stand-password"}]},"streamSettings":{"network":"tcp","security":"tls","tlsSettings":$CERT}}],
 "outbounds":[{"protocol":"freedom","settings":{"finalRules":[{"action":"allow"}]}}]}
 J
@@ -108,11 +124,14 @@ neighbour() { curl -s -o /dev/null -w '%{http_code}' --proxy socks5h://127.0.0.1
 # border of two packets falls into the name, which the filter then does not see.
 cat > links <<L
 vless://$UUID@$SRV:443?type=tcp&security=reality&pbk=$PUB&sid=ab12&sni=blocked.example&fp=firefox&flow=xtls-rprx-vision # reality
+vless://$UUID@$SRV:8443?type=raw&security=tls&sni=blocked.example&pcs=$PIN&fp=edge # twin
 vless://$UUID@$SRV:8443?type=raw&security=tls&sni=blocked.example&pcs=$PIN&fp=firefox # tls
 trojan://stand-password@$SRV:9443?type=tcp&security=tls&sni=blocked.example&pcs=$PIN&fp=firefox # trojan
 vless://$UUID@$SRV:8443?type=tcp&security=tls&sni=other.example&fp=firefox # untrusted
 vless://$UUID@$SRV:8443?type=ws&path=/x&security=tls&sni=blocked.example # ws
 vless://$UUID@$SRV:444?type=tcp&security=tls&sni=blocked.example # closed
+vless://$UUID@$SRV:7443?type=tcp&security=tls&sni=blocked.example&pcs=$PIN&fp=firefox # direct
+vless://$UUID@$SRV:7443?type=ws&path=/x&security=tls&sni=blocked.example&pcs=$PIN&fp=firefox # socket
 vless://$UUID@$SRV:443?type=tcp&security=none # plain
 vless://$UUID@no-such-host.invalid:443?type=tcp&security=tls&sni=blocked.example # no-dns
 L
@@ -121,7 +140,7 @@ set_uci() { uci set "tproxy-manager.main.$1=$2" && uci commit tproxy-manager; }
 set_uci proxy_engine xray; set_uci watchdog_dpi_enabled 1; set_uci watchdog_links_file "$BASE/links"
 set_uci watchdog_check_url 'http://198.51.100.20/ok http://198.51.100.21/ok'
 set_uci watchdog_connect_timeout 3; set_uci watchdog_max_time 3
-export TPM_DPI_PING_HOSTS=203.0.113.2
+export TPM_DPI_PING_HOSTS=203.0.113.2 TPM_DPI_STORE="$BASE/strategies"
 
 #--- helpers -----------------------------------------------------------------
 hash_of() { printf '%s' "$(sed -n "s/^\(.*\) # $1\$/\1/p" links)" | md5sum | cut -c1-32; }
@@ -197,6 +216,235 @@ if part verdicts; then
   start tls; wait_mode_b; filter off; finish
   check "works without the profile too" "$RESULT $(modes)" "done/inconclusive/baseline_recovered/true ABA"
   check "nothing left" "$(leftovers)" "0 0 0 0 0"
+fi
+
+if part search; then
+  group "SEARCH"
+  strategy() { field "strategies[@.result='works'].args"; }
+  tried() { field 'strategies[*].result' | wc -l; }
+  filter off
+  start tls auto; finish 30
+  check "nothing blocked: no search" "$RESULT $(tried)" "done/baseline_ok/full/true 0"
+  filter name
+  rm -f "$TPM_DPI_STORE"; start tls auto; finish 60
+  echo "  $(tried): $(strategy)"
+  check "a simple filter: a simple cut" "$RESULT $(modes) $(strategy | grep -c multisplit)" "done/effect_observed/effect_observed/true ABAB 1"
+  for link in tls reality; do
+    filter smart
+    rm -f "$TPM_DPI_STORE"
+    start "$link" auto; finish 600
+    echo "  $(tried): $(strategy)"
+    check "$link, a filter that cuts do not fool: a fake is found" "$RESULT $(modes) $(strategy | grep -c fake)" "done/effect_observed/effect_observed/true ABAB 1"
+  done
+  check "no secrets in the results" "$(grep -rlE "$UUID|blocked.example|$PUB|198\.51" "$STATE" "$TPM_DPI_STORE" | wc -l)" 0
+  start tls auto; finish 60
+  check "what helped another link is tried first" "$RESULT $(tried)" "done/effect_observed/effect_observed/true 1"
+  rm -f "$TPM_DPI_STORE"
+  filter all
+  export TPM_DPI_BUDGET=60; start tls auto; finish 90; unset TPM_DPI_BUDGET
+  check "nothing helps: says so when the time is over" "$RESULT $(modes) $([ "$(tried)" -gt 2 ] && echo many)" "done/no_effect/search_budget/true A many"
+  start tls auto; wait_mode_b; sleep 5; sh "$WD" dpi-cancel "$JOB" >/dev/null; finish 15
+  check "cancelled in the middle" "$RESULT" "cancelled/inconclusive/cancelled/true"
+  # Every technique once, so that a strategy nfqws2 does not accept is seen here.
+  lua -e 'for _, s in ipairs(require("tproxy_manager.dpi_search").pool()) do print(s.args) end' > pool
+  bad=0; seen=0
+  libs="--lua-init=@$(ls /opt/zapret2/lua/zapret-lib.lua*) --lua-init=@$(ls /opt/zapret2/lua/zapret-antidpi.lua*)"
+  while read -r args; do
+    seen=$((seen + 1))
+    # shellcheck disable=SC2086
+    "$NFQWS" --dry-run --qnum=61050 $libs --filter-tcp=443 --filter-l7=tls $(echo "$args" | sed 's/@HIT@/1/g') >/dev/null 2>&1 || { bad=$((bad + 1)); echo "  $args"; }
+  done < pool
+  check "nfqws2 accepts all $seen strategies" "$bad" 0
+  check "nothing left" "$(leftovers)" "0 0 0 0 0"
+fi
+
+if part bound; then
+  group "A STRATEGY FOR A LINK"
+  CUT="--payload=tls_client_hello --lua-desync=multisplit:pos=1,midsld"
+  MIX="--payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld"
+  LOG=/tmp/tproxy-manager-watchdog.log
+  ls /tmp > tmp.before; : > bound; rm -f "$TPM_DPI_STORE"
+  mkdir -p /etc/tpmstand-xray
+  echo '{"inbounds":[{"tag":"socks","listen":"127.0.0.1","port":19011,"protocol":"socks"}]}' > /etc/tpmstand-xray/02_inbounds.json
+  echo '{"routing":{"rules":[{"type":"field","inboundTag":["socks"],"outboundTag":"proxy"}]}}' > /etc/tpmstand-xray/05_routing.json
+  cat > /etc/init.d/tpmstand-xray <<'I'
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=99
+start_service() {
+  procd_open_instance
+  procd_set_param command /usr/bin/xray run -format json -confdir /etc/tpmstand-xray
+  procd_close_instance
+}
+I
+  chmod +x /etc/init.d/tpmstand-xray
+  set_uci watchdog_service_path /etc/init.d/tpmstand-xray; set_uci watchdog_outbound_file /etc/tpmstand-xray/04_outbounds.json
+  set_uci watchdog_proxy_url socks5h://127.0.0.1:19011; set_uci watchdog_country_check 0
+  wd() { sh "$WD" "$@" > wd.out 2>&1 && echo yes || echo no; }
+  works() { curl -s -o /dev/null -w '%{http_code}' --proxy socks5h://127.0.0.1:19011 -m 5 http://198.51.100.20/ok; }
+  handlers() { echo "$(nft list tables | grep -c tpm_dpi_lane) $(pgrep -f 'comment=tpm-dpi-lan[e]' | wc -l) $(nft list tables | grep -c tpm_dpi_live) $(pgrep -f 'comment=tpm-dpi-liv[e]' | wc -l)"; }
+  use() { sh "$WD" dpi-use "$(hash_of "$1")" "$2" | jsonfilter -q -e '@.saved'; }
+  xray_pid() { pgrep -f 'confdir /etc/tpmstand-xra[y]'; }
+
+  filter name
+  check "without a strategy the check fails" "$(wd test-link "$(hash_of tls)")" no
+  check "a strategy is given to it" "$(use tls "$CUT")" true
+  check "and the check passes, nothing stays" "$(wd test-link "$(hash_of tls)") $(handlers)" "yes 0 0 0 0"
+  check "applied: the traffic passes" "$(wd apply-link "$(hash_of tls)") $(works) $(handlers)" "yes 200 0 0 1 1"
+  [ "$(works)" = 200 ] || tail -n 20 "$LOG"
+  check "a client past the proxy stays blocked" "$(neighbour)" 000
+  check "it starts with the system" "$(/etc/init.d/tproxy-manager-dpi enabled && echo yes)" yes
+
+  check "all links at once, two strategies" "$(use reality "$MIX") $(wd check-all) $(handlers)" "true yes 0 0 1 1"
+  for link in tls reality trojan; do echo "  $link: $(grep -h STATUS "/tmp/tproxy-manager-watchdog-links/$(hash_of "$link").state" 2>/dev/null | tr '\n' ' ')"; done
+  check "the traffic was not disturbed" "$(works)" 200
+
+  was="$(xray_pid)"
+  check "another link with another strategy" "$(wd apply-link "$(hash_of reality)") $(works) $(handlers) $(grep -c multidisorder "/proc/$(pgrep -f 'comment=tpm-dpi-liv[e]')/cmdline")" "yes 200 0 0 1 1 1"
+  check "without a restart of Xray" "$([ "$was" = "$(xray_pid)" ] && echo same)" same
+  live="$(cat /etc/tproxy-manager/dpi-live)"
+  check "a link that fails with its strategy" "$(use untrusted "$CUT") $(wd apply-link "$(hash_of untrusted)") $(works) $([ "$live" = "$(cat /etc/tproxy-manager/dpi-live)" ] && echo same)" "true no 200 same"
+
+  kill -9 "$(pgrep -f 'comment=tpm-dpi-liv[e]')"; sleep 8
+  check "a killed handler comes back" "$(works) $(handlers)" "200 0 0 1 1"
+
+  nft -f - <<N
+table inet foreign { chain post { type filter hook postrouting priority 101; policy accept
+ meta mark & 0x40000000 == 0 tcp dport { 80, 443, 8443 } ct original packets 1-6 counter queue num 300 bypass
+ }
+}
+N
+  "$NFQWS" --qnum=300 --fwmark=0x40000000 --filter-tcp=1 >/dev/null 2>&1 & other=$!; sleep 1
+  check "next to a running zapret2" "$(works) $(wd test-link "$(hash_of tls)") $(wd apply-link "$(hash_of tls)") $(works)" "200 yes yes 200"
+  check "which gets none of these packets" "$(nft list table inet foreign | sed -n 's/.*counter packets \([0-9]*\).*/\1/p')" 0
+  start reality; finish; check "a test at the same time" "$RESULT $(works)" "done/effect_observed/effect_observed/true 200"
+  kill $other; nft delete table inet foreign
+
+  set_uci watchdog_dpi_enabled 0; /etc/init.d/tproxy-manager-dpi start
+  sleep 1; check "switched off: no process, no rule, no help" "$(handlers) $(works)" "0 0 0 0 000"
+  check "and for the checks as well" "$(wd test-link "$(hash_of tls)")" no
+  set_uci watchdog_dpi_enabled 1; /etc/init.d/tproxy-manager-dpi start; sleep 1
+  check "switched on again" "$(handlers) $(works)" "0 0 1 1 200"
+
+  conf=/etc/tpmstand-xray/04_outbounds.json; lock=/tmp/tproxy-manager-watchdog.lock
+  settle() { left=60; while pgrep -f 'dpi-appl[y]' >/dev/null && [ "$left" -gt 0 ]; do left=$((left - 1)); sleep 1; done; }
+  working() { # name of the link by the server, as the traffic goes, and by the state
+    for link in tls reality; do [ "$(hash_of $link)" = "$(sed -n 's/^LAST_APPLIED_HASH=//p' /tmp/tproxy-manager-watchdog.state)" ] && echo "$link"; done
+  }
+  options() { tr '\0' ' ' < "/proc/$(pgrep -f 'comment=tpm-dpi-liv[e]')/cmdline" | grep -o "multi[a-z]*"; }
+  check "a page opened before the link was changed" "$(wd apply-link "$(hash_of reality)") $(use tls "$CUT"; settle) $(working) $(works) $(options)" "yes true reality 200 multidisorder"
+  wd apply-link "$(hash_of tls)" >/dev/null
+  sleep 1000 & holder=$!; mkdir "$lock"; echo $holder > "$lock/pid"
+  check "the link has the traffic, and the Watchdog is busy" "$(sh "$WD" dpi-use "$(hash_of tls)" "$MIX" | jsonfilter -q -e '@.applying')" true
+  sleep 3; kill $holder; rm -rf "$lock"
+  check "the Watchdog changes it meanwhile: the old one does not come back" "$(wd apply-link "$(hash_of reality)") $(settle) $(working) $(works)" "yes  reality 200"
+  use tls "$CUT" >/dev/null; wd apply-link "$(hash_of tls)" >/dev/null
+  sleep 1000 & holder=$!; mkdir "$lock"; echo $holder > "$lock/pid"; before="$(md5sum < $conf)"
+  reload_config; use tls "$MIX" >/dev/null; set_uci proxy_engine singbox; sleep 1; kill $holder; rm -rf "$lock"; settle
+  check "the engine is changed meanwhile: nothing is applied" "$([ "$before" = "$(md5sum < $conf)" ] && echo same) $(working)" "same tls"
+  reload_config; sleep 3; check "another engine: no process, no rule" "$(handlers)" "0 0 0 0"
+  /etc/init.d/tproxy-manager-dpi restart; sleep 1; check "nor after another start" "$(handlers)" "0 0 0 0"
+  check "a switch of the engine restarts it" "$(lua -e 'for _, s in ipairs(require("tproxy_manager.engines").STACK_SERVICES) do if s.path == "/etc/init.d/tproxy-manager-dpi" then print("yes") end end')" yes
+  set_uci proxy_engine xray; /etc/init.d/tproxy-manager-dpi restart; sleep 1
+  check "back with Xray it works" "$(handlers) $(works)" "0 0 1 1 200"
+  use tls "$CUT" >/dev/null; settle
+  set_uci watchdog_dpi_enabled 0; /etc/init.d/tproxy-manager-dpi start; filter off
+  check "applied while switched off" "$(wd apply-link "$(hash_of tls)") $(works) $(handlers)" "yes 200 0 0 0 0"
+  filter name; set_uci watchdog_dpi_enabled 1; sh "$WD" dpi-apply >/dev/null 2>&1
+  check "switched on: it gets its strategy" "$(works) $(handlers) $(options)" "200 0 0 1 1 multisplit"
+
+  # A backup holds the outbound with its mark, but not the rules that go with it.
+  # It takes the list of strategies from its usual place.
+  stand_store="$TPM_DPI_STORE"; cp "$stand_store" /etc/tproxy-manager/dpi-strategies; TPM_DPI_STORE=/etc/tproxy-manager/dpi-strategies
+  mkdir -p /etc/xray; cp /etc/xray/04_outbounds.json saved.outbounds 2>/dev/null
+  cp $conf /etc/xray/04_outbounds.json; ln -sf /etc/xray/04_outbounds.json $conf; set_uci watchdog_outbound_file /etc/xray/04_outbounds.json
+  mark() { jsonfilter -q -i /etc/xray/04_outbounds.json -e '@.outbounds[0].streamSettings.sockopt.mark'; }
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  # The stock script of Xray must not be touched while the settings name another one.
+  [ ! -e /etc/init.d/xray ] || mv /etc/init.d/xray stock.init
+  printf '#!/bin/sh\necho "$1" >> %s/stock.calls\n' "$PWD" > /etc/init.d/xray; chmod +x /etc/init.d/xray
+  restore() { # what the page does; prints "<Xray changed> <reason> <restarted>/<not restarted>"
+    lua - "$PWD/kept.tar.gz" <<'L'
+local b = require "tproxy_manager.backup"
+local token, why = b.extract_pending(arg[1])
+local known = b.engine_services()
+local ok, err = b.apply(token or "")
+if not ok then print("not restored: " .. tostring(why or err)) os.exit(1) end
+local changed, reason = b.restore_dpi()
+if changed then err.xray = true end
+local good, bad = b.restart_services({ xray = err.xray }, known)
+print(tostring(changed) .. " " .. tostring(reason) .. " " .. table.concat(good, "+") .. "/" .. table.concat(bad, "+"))
+L
+    sleep 3
+  }
+  check "another link and no bindings before the restore" "$(wd apply-link "$(hash_of reality)") $(rm -f "$TPM_DPI_STORE"; works)" "yes 200"
+  /etc/init.d/tproxy-manager-watchdog start; sleep 2
+  check "restored under a running Watchdog: the traffic passes again" "$(restore) $(works) $(handlers) $(options) $(/etc/init.d/tproxy-manager-watchdog running && echo runs)" "true nil Xray/ 200 0 0 1 1 multisplit runs"
+  # It finishes the check it is at.
+  /etc/init.d/tproxy-manager-watchdog stop; left=30
+  while pgrep -f 'watchdog.sh ru[n]' >/dev/null && [ "$left" -gt 0 ]; do left=$((left - 1)); sleep 1; done
+  old="$(mark)"; rm -f /etc/tproxy-manager/dpi-live; /etc/init.d/tproxy-manager-dpi stop
+  nft -f - <<N
+table inet foreign { chain post { type filter hook postrouting priority 0; policy accept
+ meta mark & $((old - 1073741824)) != 0 counter
+ }
+}
+N
+  check "a router where the mark is taken: another one" "$(restore) $(works) $(handlers) $([ "$(mark)" != "$old" ] && echo new)" "true nil Xray/ 200 0 0 1 1 new"
+  nft delete table inet foreign
+  mv /opt/zapret2 /opt/zapret2.off
+  check "a router without zapret2: said, and no mark is left" "$(restore) $(handlers) $(mark)" "true nfqws2_missing Xray/ 0 0 0 0 0"
+  mv /opt/zapret2.off /opt/zapret2
+  mv kept.tar.gz xray.tar.gz; set_uci proxy_engine singbox
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  restore >/dev/null; check "another engine: no handler" "$(handlers)" "0 0 0 0"
+  mv xray.tar.gz kept.tar.gz; restore >/dev/null
+  check "and the first backup still works after it" "$(works) $(handlers)" "200 0 0 1 1"
+  # The restored file differs, but its mark is right for this router: Xray needs a restart all the same.
+  was="$(xray_pid)"; sed -i 's/^{/{ /' /etc/xray/04_outbounds.json
+  check "the mark stays as it is: the script of the settings is run" "$(restore | sed 's/^[a-z]* //') $([ "$was" != "$(xray_pid)" ] && echo new) $(works)" "nil Xray/ new 200"
+  check "never the stock one" "$(cat stock.calls 2>/dev/null)" ""
+
+  # Links to one server and account; the state in /tmp is gone, as after a reboot.
+  forget() { rm -f /tmp/tproxy-manager-watchdog.state /etc/tproxy-manager/dpi-live; }
+  applying() { sh "$WD" dpi-use "$(hash_of "$1")" "$2" | jsonfilter -q -e '@.applying'; settle; }
+  cp /tmp/tproxy-manager-watchdog.state state.kept; filter off
+  check "the link over WebSocket is applied" "$(wd apply-link "$(hash_of socket)") $(works)" "yes 200"
+  forget; before="$(md5sum < $conf)"
+  check "the one over TCP is not taken for it" "$(applying direct "$MIX") $(wd apply-link "$(hash_of direct)" if-active) $([ "$before" = "$(md5sum < $conf)" ] && echo same) $(works)" "false yes same 200"
+  filter name; use tls "$CUT" >/dev/null; use twin "$MIX" >/dev/null
+  check "one of two that differ in the fingerprint" "$(wd apply-link "$(hash_of tls)") $(works) $(options)" "yes 200 multisplit"
+  forget; check "the other is not taken for it" "$(applying twin "$MIX")" false
+  check "but the right one is found" "$(applying tls "$CUT") $(works) $(options)" "true 200 multisplit"
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  forget; /etc/init.d/tproxy-manager-dpi stop
+  check "restored: the strategy of the right one" "$(restore | sed 's/^[a-z]* //') $(works) $(options)" "nil Xray/ 200 multisplit"
+  # The same link once more, written another way.
+  cp links links.kept; sed -n 's/type=raw&security=tls\(.*\) # tls$/security=tls\&type=raw\1 # again/p' links >> links; use again "$MIX" >/dev/null
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  check "not clear which link it is: none is chosen, and it is said" "$(restore) $(handlers) $(mark)" "true link_ambiguous Xray/ 0 0 0 0 0"
+  cp links.kept links; cp state.kept /tmp/tproxy-manager-watchdog.state
+  rm -f /etc/init.d/xray; [ ! -e stock.init ] || mv stock.init /etc/init.d/xray
+  wd apply-link "$(hash_of tls)" >/dev/null
+  cp /etc/xray/04_outbounds.json marked; rm -f $conf; cp marked $conf; set_uci watchdog_outbound_file $conf
+  if [ -e saved.outbounds ]; then cp saved.outbounds /etc/xray/04_outbounds.json; else rm -f /etc/xray/04_outbounds.json; fi
+  mv "$TPM_DPI_STORE" "$stand_store"; TPM_DPI_STORE="$stand_store"; rm -rf /tmp/tproxy-manager-backup-out.*
+
+  sh "$WD" dpi-unuse "$(hash_of tls)" > /dev/null; settle
+  check "taken away, but nothing passes without it: the traffic stays" "$(works) $(handlers)" "200 0 0 1 1"
+  filter off
+  check "a link without a strategy: the handler is gone" "$(wd apply-link "$(hash_of tls)") $(works) $(handlers) $(ls /etc/tproxy-manager/dpi-live 2>/dev/null)$(/etc/init.d/tproxy-manager-dpi enabled && echo enabled)" "yes 200 0 0 0 0 "
+  ( sh "$WD" check-all >/dev/null 2>&1 ) & sleep 3; pgrep -f 'watchdog.sh check-al[l]' | xargs kill -9; sleep 1
+  sh "$WD" dpi-stop; check "a killed check leaves nothing for long" "$(handlers)" "0 0 0 0"
+  pgrep -f tproxy-manager-watchdog-tes[t] | xargs -r kill
+  wait $!
+  /etc/init.d/tpmstand-xray stop; rm -rf /etc/init.d/tpmstand-xray /etc/tpmstand-xray bound "$TPM_DPI_STORE"
+  for one in $(ls /tmp | grep watchdog); do grep -qx "$one" tmp.before || rm -rf "/tmp/${one:?}"; done
+  set_uci watchdog_proxy_url "$(sed -n "s/.*option watchdog_proxy_url '\(.*\)'/\1/p" uci)"
+  for one in service_path outbound_file country_check; do
+    old="$(sed -n "s/.*option watchdog_$one '\(.*\)'/\1/p" uci)"
+    if [ -n "$old" ]; then set_uci "watchdog_$one" "$old"; else uci -q delete "tproxy-manager.main.watchdog_$one"; uci commit tproxy-manager; fi
+  done
 fi
 
 if part refusals; then
@@ -307,18 +555,23 @@ if part crashes; then
   check "/tmp filled during a test: nothing confirmed, all removed" "$(echo "$RESULT" | grep -c effect) $(leftovers)" "0 0 0 0 0 0"
   next_runs
 
-  # Really little memory: a process that takes it until less than 44 MB are left.
+  # Really little memory: a process that takes it until less than 38 MB are left.
   cat > hog.lua <<'L'
 local held = {}
 local function free() return tonumber(io.open("/proc/meminfo"):read("*a"):match("MemAvailable: *(%d+)")) end
-while free() > 45000 do held[#held + 1] = ("x"):rep(2000000) .. #held end
-io.open(arg[1], "w"):close()
-os.execute("sleep 60")
+-- The kernel gives some of it back later, so this goes on.
+for round = 1, 60 do
+  while free() > 38000 do held[#held + 1] = ("x"):rep(2000000) .. #held end
+  if round == 3 then io.open(arg[1], "w"):close() end
+  os.execute("sleep 1")
+end
 L
   lua hog.lua "$BASE/hungry" & HOG=$!
   left=30; until [ -e hungry ] || [ "$left" -eq 0 ]; do left=$((left - 1)); sleep 1; done
-  start tls; finish 20; check "little memory: refused, no Xray, no nfqws2" "$RESULT $(modes)" "done/unavailable/low_memory/true "
-  pkill -P "$HOG"; kill "$HOG"; HOG=""; sleep 1; next_runs
+  available() { sed -n 's/^MemAvailable: *\([0-9]*\).*/\1/p' /proc/meminfo; }
+  echo "  available before: $(available) KB, $(ls hungry 2>&1)"
+  start tls; echo "  at the start: $(available) KB"; finish 20; echo "  after: $(available) KB, $(kill -0 "$HOG" && echo held)"; check "little memory: refused, no Xray, no nfqws2" "$RESULT $(modes)" "done/unavailable/low_memory/true "
+  pgrep -P "$HOG" | xargs kill; kill "$HOG"; HOG=""; sleep 1; next_runs
 
   start tls; wait_mode_b; cp links links.all; sed -i '/# tls$/d' links; finish; cp links.all links
   check "link deleted meanwhile" "$RESULT" "done/inconclusive/config_changed/true"
@@ -351,7 +604,9 @@ N
   foreign="$(nft list table inet foreign | sed 's/packets [0-9]* bytes [0-9]*//')"
   ( sleep 15; : > stop.1 ) & echo "  before: $(load stop.1 load.1)"
   start tls; job="$JOB"
-  ( finish; : > stop.2 ) & load stop.2 load.2 > load.2.txt & wait_mode_b; sleep 2; during="$(leftovers)"; wait $!; finish
+  ( finish; : > stop.2 ) & load stop.2 load.2 > load.2.txt & wait_mode_b
+  # The table comes right after the handler, and both may be gone again in two seconds.
+  left=300; until during="$(leftovers)"; [ "$(echo "$during" | cut -d' ' -f1,5)" = "1 1" ] || [ "$left" -eq 0 ]; do left=$((left - 1)); done; wait $!; finish
   echo "  during: $(cat load.2.txt)"
   ( sleep 15; : > stop.3 ) & echo "  after:  $(load stop.3 load.3)"
   check "the test itself: blocked, the profile helps" "$RESULT $(modes)" "done/effect_observed/effect_observed/true ABAB"
@@ -378,7 +633,7 @@ table inet foreign { chain post { type filter hook postrouting priority 100; pol
 }
 N
   foreign="$(nft list table inet foreign | sed 's/packets [0-9]* bytes [0-9]*//')"
-  start reality; finish; check "zapret2 on the same port" "$RESULT" "done/unavailable/foreign_queue/true"
+  start reality; finish; check "zapret2 on the same port" "$RESULT" "done/effect_observed/effect_observed/true"
   start tls; finish; check "zapret2 on other ports" "$RESULT" "done/effect_observed/effect_observed/true"
   check "its rules are untouched" "$(nft list table inet foreign | sed 's/packets [0-9]* bytes [0-9]*//')" "$foreign"
   nft delete table inet foreign

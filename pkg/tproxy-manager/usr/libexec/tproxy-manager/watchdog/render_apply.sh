@@ -885,6 +885,12 @@ promote_singbox_outbounds() {
     return 0
 }
 
+still_active() { # <link hash>
+    [ "$(active_link)" != "$1" ] || return 0
+    log_msg "ссылка $1 уже не рабочая или рабочую нельзя определить однозначно, повторное применение отменено"
+    return 1
+}
+
 apply_link_runtime() {
     hash="$1"
     link="$2"
@@ -898,6 +904,9 @@ apply_link_runtime() {
         log_msg "ссылка $hash: ответили не все ресурсы проверки ($PROBE_URLS), отложена"
         return 4
     fi
+
+    # The check takes a while, and the engine may be switched without the lock.
+    if [ "${APPLY_ONLY_ACTIVE:-0}" = "1" ] && ! still_active "$hash"; then return 5; fi
 
     single_links_file="$TEST_DIR/one-link.txt"
     APPLY_HASH="$hash"
@@ -918,7 +927,19 @@ apply_link_runtime() {
 
     rendered_file="$TEST_DIR/rendered.json"
     [ -f "$rendered_file" ] || return 1
-    apply_generated_outbounds "$rendered_file" || return 1
+    strategy="$(strategy_of "$hash")"
+    if [ -n "$strategy" ]; then
+        if ! live_use "$hash" "$strategy" "$single_links_file" || ! lane_mark "$rendered_file" "$LIVE_MARK"; then
+            log_msg "ссылка $hash: стратегия обхода DPI не запустилась ($LANE_WHY), применение отменено"
+            live_undo
+            return 1
+        fi
+    fi
+    if ! apply_generated_outbounds "$rendered_file"; then
+        [ -z "$strategy" ] || live_undo
+        return 1
+    fi
+    if [ -n "$strategy" ]; then log_msg "ссылка $hash работает со стратегией обхода DPI"; else live_drop; fi
     set_last_success_hash "$hash"
     set_last_applied_hash "$hash"
     return 0

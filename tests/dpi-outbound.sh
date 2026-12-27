@@ -103,16 +103,21 @@ network() { # <ruleset> [ip rules] [queues] [reserved]
   printf '%s\n' "$1" > "$BASE/r"; printf '%s\n' "${2:-}" > "$BASE/i"; printf '%s\n' "${3:-}" > "$BASE/q"
   dpi network "$BASE/r" "$BASE/i" "$BASE/q" 443 "${4:-}"
 }
-FREE="134217728 67108864 33554432 61000"
+FREE="134217728 67108864 33554432 61000 1073741824"
 check "nothing taken"                "$(network '')" "$FREE"
 check "marks of TPROXY"              "$(network 'meta l4proto tcp meta mark set 0x00000001 tproxy to :61219' '32765: from all fwmark 0x1 lookup 100' '' '1 2')" "$FREE"
-check "a bit in ip rule"             "$(network '' '100: from all fwmark 0x8000000/0x8000000 lookup 5')" "67108864 33554432 16777216 61000"
-check "a bit in a rule"              "$(network 'meta mark & 0x04000000 != 0x00000000 accept')" "134217728 33554432 16777216 61000"
-check "the first queue is busy"      "$(network '' '' '61000 77 0 2 65531 0 0 1 1')" "134217728 67108864 33554432 61001"
+check "a bit in ip rule"             "$(network '' '100: from all fwmark 0x8000000/0x8000000 lookup 5')" "67108864 33554432 16777216 61000 1073741824"
+check "a bit in a rule"              "$(network 'meta mark & 0x04000000 != 0x00000000 accept')" "134217728 33554432 16777216 61000 1073741824"
+check "the first queue is busy"      "$(network '' '' '61000 77 0 2 65531 0 0 1 1')" "134217728 67108864 33554432 61001 1073741824"
 check "all bits taken"               "$(network 'meta mark & 0xffffffff == 0x00000005 accept')" mark_conflict
 check "rules for unmarked packets"   "$(network 'meta mark != 0x00000000 return')" mark_conflict
 check "iptables MARK"                "$(network 'xt target "MARK"')" mark_conflict
-check "zapret2 on our port"          "$(network 'tcp dport { 80, 443 } meta mark & 0x40000000 == 0x00000000 ct original packets 1-6 queue flags bypass to 300')" foreign_queue
+check "zapret2 on our port"          "$(network 'tcp dport { 80, 443 } meta mark & 0x40000000 == 0x00000000 ct original packets 1-6 queue flags bypass to 300')" "$FREE"
+check "zapret2, routing by its mark"  "$(network 'tcp dport 443 meta mark & 0x40000000 == 0x00000000 queue to 300' '100: from all fwmark 0x40000000/0x40000000 lookup 5')" foreign_queue
+check "a strategy in use"            "$(network 'meta mark & 0x000c0000 == 0x00080000 ct original packets 1-20 queue flags bypass to 61063')" "$FREE"
+check "a lane takes the last ones"   "$(network '' >/dev/null; dpi lane "$BASE/r" "$BASE/i" "$BASE/q" "443 8443" '')" "268435456 262144 61063 1073741824"
+check "and leaves other lanes alone" "$(network 'meta mark & 0x10040000 == 0x10000000 queue flags bypass to 61063' '' '61063 7 0 2 65531 0 0 1 1' >/dev/null; dpi lane "$BASE/r" "$BASE/i" "$BASE/q" "443" '')" "524288 1048576 61062 1073741824"
+check "one of its ports is taken"    "$(network 'tcp dport 8443 queue to 300' >/dev/null; dpi lane "$BASE/r" "$BASE/i" "$BASE/q" "443 8443" '')" foreign_queue
 check "on a range with our port"     "$(network 'tcp dport 400-500 queue to 300')" foreign_queue
 check "on a set by name"             "$(network 'tcp dport @ports queue to 300')" foreign_queue
 check "on every port"                "$(network 'queue flags bypass to 300')" foreign_queue

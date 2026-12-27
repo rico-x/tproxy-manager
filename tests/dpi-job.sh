@@ -33,6 +33,16 @@ case "$*" in
   *rule*) echo "0: from all lookup local"; cat "$CASE/rules" 2>/dev/null ;;
 esac
 S
+cat > "$BASE/bin/iptables-legacy-save" <<'S'
+#!/bin/sh
+cat "$CASE/legacy" 2>/dev/null
+S
+# The cases share one loopback, so each gets a port of its own.
+cat > "$BASE/bin/hexdump" <<'S'
+#!/bin/sh
+[ "$2" != 2 ] || { echo $(($$ % 10000)); exit 0; }
+exec /usr/bin/hexdump "$@"
+S
 cat > "$BASE/bin/ping" <<'S'
 #!/bin/sh
 [ ! -e "$CASE/no-ping" ]
@@ -100,12 +110,21 @@ S
 cat > "$BASE/zapret/nfq2/nfqws2" <<'S'
 #!/bin/sh
 [ "$1" = --version ] && { echo "github version v9.9.9 (test) lua_compat_ver 6"; exit 0; }
+[ "$1" != --dry-run ] || { echo "$*" >> "$CASE/dry"; case "$*" in *refused*) exit 1 ;; esac; exit 0; }
 [ ! -e "$CASE/no-handler" ] || exit 1
 echo "$*" > "$CASE/handler"
 q="${2#--qnum=}"
 echo "$q $$ 0 2 65531 0 0 1 1" > "$CASE/queues"
 trap ': > "$CASE/queues"; exit 0' TERM
 while :; do sleep 1; done
+S
+cat > "$BASE/bin/service" <<'S'
+#!/bin/sh
+echo "service $1" >> "$CASE/calls"
+S
+cat > "$BASE/bin/watchdog" <<'S'
+#!/bin/sh
+echo "watchdog $*" >> "$CASE/calls"
 S
 chmod +x "$BASE"/bin/* "$BASE/zapret/nfq2/nfqws2"
 echo lib > "$BASE/zapret/lua/zapret-lib.lua"; echo anti | gzip > "$BASE/zapret/lua/zapret-antidpi.lua.gz"
@@ -117,7 +136,8 @@ UUID=11111111-1111-4111-8111-111111111111
 LINK="vless://$UUID@198.51.100.10:443?type=tcp&security=reality&pbk=wG1OT4XfBgJcZLBjytw0DCvdPvhzVuuaxOikTcJj7AI&sid=ab12&sni=secret.example&fp=chrome"
 HASH="$(printf '%s' "$LINK" | md5sum | cut -c1-32)"
 
-wd() { ( export CASE="$BASE/$C" TPM_DPI_BASE="$BASE/$C/dpi" TPM_DPI_QUEUES="$BASE/$C/queues" TPM_DPI_ENGINE_LOCK="$BASE/$C/engine.lock"
+wd() { ( export CASE="$BASE/$C" TPM_DPI_BASE="$BASE/$C/dpi" TPM_DPI_QUEUES="$BASE/$C/queues" TPM_DPI_ENGINE_LOCK="$BASE/$C/engine.lock" \
+  TPM_DPI_STORE="$BASE/$C/strategies" TPM_DPI_LIVE="$BASE/$C/live" TPM_DPI_LANE_LOCK="$BASE/$C/lane.lck" TPM_DPI_SERVICE="$BASE/bin/service" TPM_DPI_WATCHDOG="$BASE/bin/watchdog"
   sh -c '. "$WATCHDOG_LIB_DIR/dpi.sh"; dpi_main "$@"' watchdog "$@" ); }
 new_case() { # <name> <answers of the attempts, one word each, urls joined by ,>
   C="$1"; shift
@@ -134,9 +154,9 @@ U
 }
 job_of() { sed -n 's/.*"job_id":"\([0-9a-f]*\)".*/\1/p'; }
 run_case() { # waits for the end, leaves "phase/verdict/reason/cleanup attempts" in result
-  wd dpi-start "$HASH" tls_split_1 > "$BASE/$C/start"
+  wd dpi-start "$HASH" "${1:-tls_split_1}" > "$BASE/$C/start"
   J="$(job_of < "$BASE/$C/start")"; [ -n "$J" ] || { cat "$BASE/$C/start" > "$BASE/$C/result"; return; }
-  n=0; until grep -q '"finished"' "$BASE/$C/dpi/jobs/$J.json" || [ "$n" -gt 40 ]; do n=$((n + 1)); sleep 1; done
+  n=0; until grep -q '"finished"' "$BASE/$C/dpi/jobs/$J.json" || [ "$n" -gt 60 ]; do n=$((n + 1)); sleep 1; done
   short "$J" > "$BASE/$C/result"
 }
 short() { wd dpi-status "$1" | sed 's/.*"phase":"\([a-z_]*\)","verdict":"\([a-z_]*\)","reason":"\([a-z0-9_]*\)","cleanup_ok":\([a-z]*\).*/\1 \2 \3 \4/' | tr '\n' ' '
@@ -190,13 +210,211 @@ new_case badconfig; : > "$BASE/$C/bad-config"; run_case &
 new_case noxray; : > "$BASE/$C/no-xray"; run_case &
 new_case nftfails; : > "$BASE/$C/nft-fails"; run_case &
 new_case nohandler $F,$F; : > "$BASE/$C/no-handler"; run_case &
-new_case foreign; printf 'table inet zapret2 {\n\tchain post {\n\t\ttcp dport { 80, 443 } meta mark & 0x40000000 == 0x00000000 queue flags bypass to 300\n\t}\n}\n' > "$BASE/$C/ruleset"; run_case &
+new_case foreign $F,$F $F,$F $F,$F; printf 'table inet zapret2 {\n\tchain post {\n\t\ttcp dport { 80, 443 } meta mark & 0x40000000 == 0x00000000 queue flags bypass to 300\n\t}\n}\n' > "$BASE/$C/ruleset"; run_case &
+new_case others; printf 'table inet x {\n\tchain post {\n\t\ttcp dport { 80, 443 } queue flags bypass to 300\n\t}\n}\n' > "$BASE/$C/ruleset"; run_case &
 new_case unmarked; printf 'table inet x {\n\tchain c {\n\t\tmeta mark 0x00000000 drop\n\t}\n}\n' > "$BASE/$C/ruleset"; run_case &
 new_case version; sed 's/^9\.9\.9:/9.9.8:/' "$BASE/profiles" > "$BASE/$C/profiles"; (export TPM_DPI_PROFILES="$BASE/$C/profiles"; run_case) &
 new_case ws; LINK_WS="vless://$UUID@198.51.100.10:443?type=ws&path=/x&security=tls&sni=secret.example"
 printf '%s\n' "$LINK_WS" > "$BASE/$C/links"; (HASH="$(printf '%s' "$LINK_WS" | md5sum | cut -c1-32)"; run_case) &
 new_case edited $F,$F $F,$F $F,$F; : > "$BASE/$C/slow"; (run_case) & sleep 3; echo > "$BASE/edited/links"
 wait
+
+# The search: A, then strategies until one works, then A and the strategy again.
+OK2=0:204,0:204
+new_case s-first $F,$F $OK2 $F,$F $OK2; run_case auto &
+new_case s-third $F,$F $F,$F 35:000,$F $OK2 $F,$F $OK2; run_case auto &
+new_case s-once $F,$F $OK2 $F,$F $F,$F $OK2 $F,$F $OK2; run_case auto &
+new_case s-works $OK2; run_case auto &
+new_case s-recovered $F,$F $F,$F $OK2 $OK2; run_case auto &
+new_case s-site $F,$F $F,$F 0:403,$F; run_case auto &
+new_case s-notcp $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F; echo "3 4 5 6" > "$BASE/$C/no-tcp"; run_case auto &
+new_case s-nohit $F,$F $OK2 $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F; : > "$BASE/$C/no-hit"; (export TPM_DPI_BUDGET=50; run_case auto) &
+new_case s-time $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F $F,$F; (export TPM_DPI_BUDGET=50; run_case auto) &
+# Tables of the old iptables, with and without a program to read them.
+new_case old; echo filter > "$BASE/$C/old"; echo "-A POSTROUTING -p tcp -j NFQUEUE --queue-num 200" > "$BASE/$C/legacy"
+(export TPM_DPI_OLD_TABLES="$BASE/$C/old"; run_case) &
+new_case old-unknown; echo filter > "$BASE/$C/old"; (export TPM_DPI_OLD_TABLES="$BASE/$C/old"; run_case) &
+wait
+
+group "SEARCH"
+strategies() { grep -o '"n":[0-9]*,"args":"[^"]*","result":"[a-z]*"' "$BASE/$1"/dpi/jobs/*.json | sed 's/.*"result":"\([a-z]*\)"/\1/' | tr '\n' ' '; }
+check "the first strategy works"            "$(result s-first) $(strategies s-first)" "done effect_observed effect_observed true 4 works "
+check "the third works"                     "$(result s-third) $(strategies s-third)" "done effect_observed effect_observed true 6 same changed works "
+check "worked once: the search goes on"     "$(result s-once) $(strategies s-once)" "done effect_observed effect_observed true 7 once works "
+check "the link works: no search"           "$(result s-works) $(strategies s-works)" "done baseline_ok full true 1 "
+check "the link recovers"                   "$(result s-recovered)" "done inconclusive baseline_recovered true 4"
+check "the site answers with an error"      "$(result s-site)" "done inconclusive check_site_http true 3"
+check "the server stops accepting"          "$(result s-notcp) $(strategies s-notcp)" "done inconclusive attempt_no_tcp true 6 same unclear unclear unclear unclear "
+check "not handled: never called working"   "$(result s-nohit | cut -d' ' -f1-4) $(strategies s-nohit | tr ' ' '\n' | sort -u | tr '\n' ' ')" "done no_effect search_budget true unclear "
+check "the time is over"                    "$(result s-time | cut -d' ' -f1-4)" "done no_effect search_budget true"
+check "the handler gets the strategy"       "$(grep -c 'multisplit:pos=1,midsld:fwmark=1107296256' "$BASE/s-first/handler")" 1
+check "the page gets it without the mark"   "$(grep -c '"args":"[^"]*multisplit:pos=1,midsld","result":"works"' "$BASE"/s-first/dpi/jobs/*.json)" 1
+check "attempts: only of the strategy that worked"           "$(grep -o '"mode":"[AB]","run":[0-9]*' "$BASE"/s-third/dpi/jobs/*.json | uniq | sed 's/.*mode":"\(.\)","run":/\1/' | tr '\n' ' ')" "A1 B2 A3 B4 "
+check "the order of the search" "$(lua - <<'L'
+local search = require "tproxy_manager.dpi_search"
+local pool, all, seen, tried = search.pool(), {}, {}, {}
+for _, s in ipairs(pool) do
+  if seen[s.args] then print("twice in the pool: " .. s.args) end
+  seen[s.args] = true; all[#all + 1] = { args = s.args, result = "same" }
+  if s.args:find("[^%w_=:,+#@%.%- ]") then print("not for the shell: " .. s.args) end
+  local marks = select(2, s.args:gsub("fwmark=@HIT@", ""))
+  if marks ~= select(2, s.args:gsub("%-%-lua%-desync=", "")) then print("no mark: " .. s.args) end
+end
+if search.next(all) then print("does not end") end
+seen = {}
+local kinds = {}
+for i = 1, 12 do
+  local args = search.next(tried)
+  if seen[args] then print("twice: " .. args) end
+  seen[args] = true; tried[i] = { args = args, result = "same" }
+  kinds[args:match("desync=(%w+)")] = true
+end
+for _, kind in ipairs({ "multisplit", "multidisorder", "fake" }) do if not kinds[kind] then print("late: " .. kind) end end
+-- The filter reacted to a fake of one kind: the next ones are like it.
+for _, t in ipairs(tried) do if t.args:find("fake:blob=fake_default_tls", 1, true) then t.result = "changed" break end end
+if not search.next(tried):find("fake:blob=fake_default_tls", 1, true) then print("does not follow a change") end
+L
+)" ""
+
+group "KNOWN STRATEGIES"
+CUT="--payload=tls_client_hello --lua-desync=multisplit:pos=5"
+new_case known $F,$F $OK2 $F,$F $OK2
+printf 'strategy\t5\t%032d\t--payload=tls_client_hello --lua-desync=fake:blob=0x00\nstrategy\t9\t%032d,%032d\t%s\n' 1 1 2 "$CUT" > "$BASE/known/strategies"
+run_case auto
+check "a search begins with what helped more links" "$(result known) $(grep -c 'multisplit:pos=5:fwmark=1107296256' "$BASE/known/handler")" "done effect_observed effect_observed true 4 1"
+check "and counts this link too" "$(wd dpi-list | head -n 1)" "$(printf '3\t%s' "$CUT")"
+use() { wd "$@" | sed 's/.*"reason":"\([a-z_0-9]*\)".*/\1/'; }
+check "a strategy for the link" "$(use dpi-use "$HASH" "--filter-tcp=443 --filter-l7=tls $CUT") $(grep -c "^link	$HASH	$CUT\$" "$BASE/known/strategies")" '{"saved":true,"applying":false} 1'
+converter="${TPM_STAGE_BIN:-/usr/bin}/vless2json.sh"
+printf 'watchdog_outbound_file=%s\nwatchdog_vless2json=%s\n' "$BASE/known/outbounds.json" "$converter" >> "$BASE/known/uci"
+config_of() { # <link> <file> [template]: what an apply writes
+  printf '%s\n' "$1" > "$BASE/link.one"
+  XRAY_VERSION="Xray 26.11.9" "$converter" -r "$BASE/link.one" -t "${3:-$SHARE/watchdog-outbound.template.jsonc}" > "$2" 2>/dev/null
+}
+carry() { # <address>: the working configuration goes there
+  config_of "$(printf '%s' "$LINK" | sed "s/198.51.100.10/$1/")" "$BASE/known/outbounds.json"
+}
+check "the working link is applied again" "$(carry 198.51.100.10; use dpi-use "$HASH" "$CUT"; sleep 1; cat "$BASE/known/calls")" "$(printf '{"saved":true,"applying":true}\nwatchdog dpi-apply %s' "$HASH")"
+carry 198.51.100.77; : > "$BASE/known/calls"
+check "another link has the traffic by now: it stays" "$(use dpi-use "$HASH" "$CUT"; sleep 1; cat "$BASE/known/calls")" '{"saved":true,"applying":false}'
+carry 198.51.100.10; sed -i s/^proxy_engine=.*/proxy_engine=singbox/ "$BASE/known/uci"
+check "another engine: nothing is applied" "$(use dpi-unuse "$HASH"; sleep 1; cat "$BASE/known/calls")" '{"saved":true,"applying":false}'
+sed -i s/^proxy_engine=.*/proxy_engine=xray/ "$BASE/known/uci"; rm -f "$BASE/known/outbounds.json"
+check "taken away" "$(use dpi-unuse "$HASH") $(grep -c ^link "$BASE/known/strategies")" '{"saved":true,"applying":false} 0'
+new_case edits; : > "$BASE/edits/links"; printf '%s\n' "$LINK" > "$BASE/edits/links"
+wd dpi-use "$HASH" "$CUT" >/dev/null; wd dpi-move "$HASH" "$(printf %032d 7)"
+check "an edited link keeps it" "$(cut -f2 "$BASE/edits/strategies")" "$(printf %032d 7)"
+wd dpi-forget-link "$(printf %032d 7)"; check "a deleted link does not" "$(cat "$BASE/edits/strategies")" ""
+check "a link of another kind" "$(printf 'hysteria2://p@198.51.100.10:443\n' >> "$BASE/edits/links"; use dpi-use "$(printf 'hysteria2://p@198.51.100.10:443' | md5sum | cut -c1-32)" "$CUT")" link
+wd dpi-start "$HASH" custom "$CUT" >/dev/null; wd dpi-stop
+check "typed in: refused without a trace" "$(for one in "" "--lua-desync=fake --lua-init=@/tmp/x" "--lua-desync=luaexec:code=os.exit" '--lua-desync=fake:blob=$(id)' \
+  "--lua-desync=fake;id" "--lua-desync=fake --new" "--lua-desync=fake:fwmark=1" "--lua-desync=fake --blob=a:@/etc/shadow" "--lua-desync=fake --blob=a:@/opt/zapret2/files/../../../etc/shadow" \
+  "--payload=all" "--lua-desync=fake:refused" "--lua-desync=fake:ip_autottl=1"; do use dpi-use "$HASH" "$one x" >/dev/null; wd dpi-start "$HASH" custom "$one" | sed 's/.*"reason":"\([a-z_0-9]*\)".*/\1/'; done | tr '\n' ' ')$(cat "$BASE/edits/strategies")" \
+  "strategy_empty strategy_option strategy_function strategy_text strategy_text strategy_text strategy_option strategy_option strategy_option strategy_empty strategy_refused strategy_function "
+sed -i s/enabled=1/enabled=0/ "$BASE/edits/uci"
+check "switched off" "$(use dpi-use "$HASH" "$CUT")" disabled
+printf 'link\t%s\t--lua-init=@/tmp/x --lua-desync=fake\nstrategy\t1\t\t--lua-desync=luaexec:code=x\n' "$HASH" > "$BASE/edits/strategies"
+check "a file from elsewhere is read with the same care" "$(wd dpi-list)$(WD_HASH=$HASH TPM_DPI_STORE="$BASE/edits/strategies" lua -e 'print(require("tproxy_manager.dpi_strategies").load().links[os.getenv("WD_HASH")])')" nil
+
+group "ACTIVE LINK AND A MARK FROM A BACKUP"
+check "found by what the outbound holds" "$(lua - <<'L'
+local dpi, jsonc = require "tproxy_manager.dpi", require "luci.jsonc"
+local hash = require("tproxy_manager.proxy_links").hash
+local V = "vless://11111111-1111-1111-1111-111111111111@a.example:443?security=tls&sni="
+local T = "trojan://p%40ss@b.example:8443?security=tls&sni=b.example"
+local links = { V .. "one.example#first", V .. "two.example#second", V .. "two.example&fp=chrome#third", T, "trojan://incomplete", "vless://x@y" }
+local list = "# comment\n" .. table.concat(links, " # name\n") .. "\n"
+local function vless(sni, flat)
+  local user = { id = "11111111-1111-1111-1111-111111111111" }
+  local settings = flat and { address = "a.example", port = 443, id = user.id } or { vnext = { { address = "a.example", port = 443, users = { user } } } }
+  return { outbounds = { { tag = "direct", protocol = "freedom" }, { tag = "proxy", protocol = "vless", settings = settings, streamSettings = { tlsSettings = { serverName = sni } } } } }
+end
+local function show(config)
+  local out = {}
+  for _, h in ipairs(dpi.carriers(list, config)) do for i, link in ipairs(links) do if hash(link) == h then out[#out + 1] = i end end end
+  io.write(#out > 0 and table.concat(out, "+") or "none", " ")
+end
+show(vless("one.example")); show(vless("two.example", true)); show(vless("three.example"))
+show({ outbounds = { { protocol = "trojan", settings = { servers = { { address = "B.example", port = 8443, password = "p@ss" } } } } } })
+show({ outbounds = { { protocol = "trojan", settings = { address = "b.example", port = 8443, password = "P@ss" } } } })
+show(nil); show({ outbounds = {} }); show({ outbounds = { { protocol = "freedom" } } })
+L
+)" "1 2+3 none 4 none none none none "
+new_case alike; printf 'watchdog_outbound_file=%s\nwatchdog_vless2json=%s\n' "$BASE/alike/outbounds.json" "$converter" >> "$BASE/alike/uci"
+S="vless://$UUID@198.51.100.10:443?security=tls&sni=a.example"; Q="trojan://pw@198.51.100.10:443?security=tls&sni=a.example"
+cat > "$BASE/alike/all" <<L
+$S&type=tcp
+$S&type=ws&path=/a
+$S&type=ws&path=/b
+$S&type=ws&path=/a&host=b.example
+$S&type=grpc&serviceName=x
+$S&type=xhttp&path=/a
+$S&type=tcp&fp=firefox
+$S&type=tcp&alpn=h2
+$S&type=tcp&flow=xtls-rprx-vision
+$S&type=tcp&pcs=1111111111111111111111111111111111111111111111111111111111111111
+vless://$UUID@198.51.100.10:443?security=reality&sni=a.example&type=tcp&pbk=wG1OT4XfBgJcZLBjytw0DCvdPvhzVuuaxOikTcJj7AI&sid=ab12
+vless://$UUID@198.51.100.10:443?security=reality&sni=a.example&type=tcp&pbk=wG1OT4XfBgJcZLBjytw0DCvdPvhzVuuaxOikTcJj7AI&sid=ab13
+$Q&type=tcp
+$Q&type=ws&path=/a
+L
+cp "$BASE/alike/all" "$BASE/alike/links"
+template_of() { case "$1" in trojan*) echo "$SHARE/watchdog-generic-outbound.template.jsonc" ;; *) echo "$SHARE/watchdog-outbound.template.jsonc" ;; esac; }
+md5_of() { printf '%s' "$1" | md5sum | cut -c1-32; }
+# Whose configuration it is, by the code that decides on applying.
+active() { ( export CASE="$BASE/alike" TPM_DPI_BASE="$BASE/alike/dpi" TPM_DPI_LIVE="$BASE/alike/live"
+  sh -c '. "$WATCHDOG_LIB_DIR/dpi.sh"; dpi_active_link; echo "rc=$?"' | tr '\n' ' ' ); }
+wrong=""; n=0
+while read -r one; do
+  n=$((n + 1)); config_of "$one" "$BASE/alike/outbounds.json" "$(template_of "$one")"
+  [ "$(active)" = "$(md5_of "$one") rc=0 " ] || wrong="$wrong $n"
+done < "$BASE/alike/all"
+check "links to one server and account: the right one of $n" "$wrong" ""
+config_of "$S&type=ws&path=/a" "$BASE/alike/outbounds.json"
+printf '%s 262144 2 300 1073741824 --lua-desync=fake\n' "$(md5_of "$S&type=tcp")" > "$BASE/alike/live"
+check "an old record names another one: not believed" "$(active)" "$(md5_of "$S&type=ws&path=/a") rc=0 "
+grep -v 'type=ws&path=/a$' "$BASE/alike/all" > "$BASE/alike/links"
+check "the working one is not in the list: none" "$(active)" "rc=1 "
+printf '%s\n' "$S&type=tcp&fp=firefox" "$S&fp=firefox&type=tcp" > "$BASE/alike/links"; config_of "$S&type=tcp&fp=firefox" "$BASE/alike/outbounds.json"
+check "two links of one connection: not clear" "$(active)" "rc=2 "
+check "nothing is applied then, and it is said" "$(C=alike; wd dpi-use "$(md5_of "$S&type=tcp&fp=firefox")" "$CUT"; sleep 1; cat "$BASE/alike/calls" 2>/dev/null)" '{"saved":true,"applying":false,"note":"link_ambiguous"}'
+printf '%s\n' "$S&type=ws&path=/a#one" "$S&type=ws&path=/a#two" > "$BASE/alike/links"
+config_of "$S&type=ws&path=/a#two" "$BASE/alike/outbounds.json"
+check "the name in the configuration decides" "$(active)" "$(md5_of "$S&type=ws&path=/a#two") rc=0 "
+check "no copy of a link is left" "$(ls -d /tmp/tproxy-manager-dpi-active.* 2>/dev/null)" ""
+check "the form of another Xray and a mark make no difference" "$(lua - <<'L'
+local dpi = require "tproxy_manager.dpi"
+local function config(flat, port, extra)
+  local s = flat and { address = "a", port = port, id = "u", encryption = "none" } or { vnext = { { address = "a", port = port, users = { { id = "u", encryption = "none" } } } } }
+  return { outbounds = { { tag = "proxy", protocol = "vless", settings = s, streamSettings = { network = "tcp", sockopt = extra } } } }
+end
+local base = config(false, 443)
+for _, other in ipairs({ config(true, "443"), config(false, 443, { mark = 1073741824 + 262144 }), config(false, 443, { mark = 0 }), config(false, 443, { mark = 255 }), config(true, 444), {} }) do io.write(tostring((dpi.same_connection(base, other))), " ") end
+L
+)" "true true true false false false "
+check "only a mark of ours is changed" "$(lua - <<'L'
+local dpi, jsonc = require "tproxy_manager.dpi", require "luci.jsonc"
+local function out(mark) return '{"outbounds":[{"tag":"proxy","protocol":"trojan","settings":{},"streamSettings":{"alpn":[],"sockopt":{"tcpKeepAliveIdle":5,"mark": ' .. mark .. '}}},{"tag":"x","streamSettings":{"sockopt":{"mark":255}}}]}' end
+for _, case in ipairs({ { 1073741824 + 262144, 0 }, { 1073741824 + 262144, 1073741824 + 524288 }, { 1073741824, 0 }, { 255, 0 }, { 262144, 0 }, { 262144, 0, true }, { 0, 5 } }) do
+  local text = dpi.remark(out(case[1]), case[2], case[3])
+  io.write(text and (text == out(case[2]) and "yes" or "damaged") or "no", " ")
+end
+L
+)" "yes yes no no no yes no "
+check "which links get the button" "$(lua -e 'for _, l in ipairs({ "trojan://incomplete", "trojan://", "vless://a@?security=tls", "trojan://p@h:443", "vless://u@h:443?security=reality" }) do io.write(tostring(require("tproxy_manager.dpi_view").fits(l)), " ") end')" "false false false true true "
+
+group "MARK OF AN OUTBOUND"
+check "every shape of an outbound" "$(lua - <<'L'
+local dpi, jsonc = require "tproxy_manager.dpi", require "luci.jsonc"
+local function out(stream) return '{"outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"198.51.100.1","port":443,"users":[{"id":"x","encryption":"none"}]}]},"streamSettings":' .. stream .. '}]}' end
+local tls = '"network":"tcp","security":"tls","tlsSettings":{"serverName":"a.example","alpn":[]}'
+for _, stream in ipairs({ "{" .. tls .. "}", "{" .. tls .. ',"sockopt":{}}', "{" .. tls .. ',"sockopt":{"tcpFastOpen":true}}', '{"sockopt" : {\n "mark": 5},' .. tls .. "}", '{"network":"ws","security":"tls"}' }) do
+  local text, why = dpi.mark(out(stream), 1073741825)
+  local value = text and jsonc.parse(text)
+  io.write(value and (value.outbounds[1].streamSettings.sockopt.mark .. (text:find('"alpn":[]', 1, true) and "+" or "-")) or tostring(why), " ")
+end
+L
+)" "1073741825+ 1073741825+ sockopt mark_in_use transport "
 
 group "COMPARISON"
 check "both addresses answer: no profile"        "$(result full)"      "done baseline_ok full true 1"
@@ -239,8 +457,8 @@ check "no TCP connection"                        "$(result notcp)"     "done inc
 check "no TCP connection and no ping"            "$(result nowan)"     "done inconclusive wan_unconfirmed true 1"
 check "wrong certificate"                        "$(result identity)"  "error failed server_identity true 1"
 check "packets past IPv4 TCP"                    "$(result stray)"     "done inconclusive stray_traffic true 1"
-check "the profile gets its mark"                "$(grep -c 'fwmark=33554432' "$BASE/effect/handler")" 1
-check "test outbound: mark, no direct"           "$(grep -c '"mark": 134217728\|"freedom"' "$BASE/effect/config")" 1
+check "the profile gets its mark"                "$(grep -c 'fwmark=1107296256' "$BASE/effect/handler")" 1
+check "test outbound: mark, no direct"           "$(grep -c '"mark": 1207959552\|"freedom"' "$BASE/effect/config")" 1
 
 group "REFUSALS"
 check "no route"                       "$(result noroute)"   "error failed wan_down true "
@@ -248,7 +466,10 @@ check "Xray refuses the config"        "$(result badconfig)" "error failed confi
 check "Xray does not start"            "$(result noxray)"    "error failed xray_start true "
 check "nft refuses the rules"          "$(result nftfails)"  "error failed nft_failed true "
 check "nfqws2 does not start"          "$(result nohandler)" "done inconclusive handler_failed true 1"
-check "a queue of zapret2 on the port" "$(result foreign)"   "done unavailable foreign_queue true "
+check "a queue of the old iptables"    "$(result old)"       "done unavailable foreign_queue true "
+check "old iptables, nothing to read them" "$(result old-unknown)" "error failed rules_unknown true "
+check "a queue of zapret2 on the port" "$(result foreign)"   "done no_effect no_effect true 3"
+check "a queue without an exception"   "$(result others)"    "done unavailable foreign_queue true "
 check "rules for unmarked packets"     "$(result unmarked)"  "done unavailable mark_conflict true "
 check "unknown zapret2"                "$(result version)"   "done unavailable nfqws2_version true "
 check "WebSocket"                      "$(result ws)"        "done unsupported transport true "
@@ -343,7 +564,7 @@ print(table.concat(calls, " ") .. " | " .. tostring(reply.job) .. " " .. tostrin
 L
 }
 check "opening: the newest result, marked as an old one" "$(answer "" "")" "dpi-status dpi-capabilities links | $new false  saved true"
-check "a poll is one command"       "$(answer "" "$new")" "dpi-status | $new false - fresh nil"
+check "a poll of a finished test"   "$(answer "" "$new")" "dpi-status dpi-capabilities | $new false - fresh nil"
 check "a poll with a foreign link"  "$(answer "" "$new" "" 00000000000000000000000000000000)" " |  false - fresh nil"
 check "a path instead of an id"     "$(answer clear "../$new")" " |  false  fresh nil"
 check "clearing takes one result"   "$(answer clear "$old") $(ls "$BASE/window/dpi/jobs" | tr '\n' ' ')" "dpi-clear |  false  fresh nil $new.fp $new.json "

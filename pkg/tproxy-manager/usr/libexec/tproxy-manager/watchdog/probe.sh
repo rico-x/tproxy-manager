@@ -187,6 +187,15 @@ probe_link_runtime() {
                 mark_link_dead "$hash" "000" "0" "render error"
                 return 1
             }
+            # The working outbound is made from rendered.json, which stays without a mark.
+            strategy="$(strategy_of "$hash")"
+            if [ -n "$strategy" ]; then
+                { lane_open "$strategy" "$single_links_file" && lane_mark "$array_file" "$LANE_MARK"; } || {
+                    mark_link_dead "$hash" "000" "0" "dpi strategy: $LANE_WHY"
+                    log_msg "ссылка $hash: стратегия обхода DPI не запустилась ($LANE_WHY)"
+                    return 1
+                }
+            fi
             render_test_config "$array_file" "$config_file" "$TEST_PORT" "$link" || {
                 mark_link_dead "$hash" "000" "0" "render error"
                 return 1

@@ -539,6 +539,7 @@ function action_dpi()
         end,
         action = post and http.formvalue("action") or nil,
         profile = trim(http.formvalue("profile")),
+        args = trim(http.formvalue("args")),
         job = trim(http.formvalue("job")),
     }, require("luci.model.cbi.tproxy_manager.modules.watchdog_helpers").run_watchdog_command, _, pcdata)
     http.prepare_content("application/json")

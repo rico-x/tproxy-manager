@@ -2310,9 +2310,6 @@ msgstr "поддерживается"
 msgid "not supported, only VLESS with TLS or REALITY and Trojan with TLS over plain TCP"
 msgstr "не поддерживается: только VLESS с TLS или REALITY и Trojan с TLS поверх обычного TCP"
 
-msgid "DPI diagnostics are switched off in the Watchdog settings."
-msgstr "Диагностика DPI выключена в настройках Watchdog."
-
 msgid "Only links of Xray can be tested, and another engine is active."
 msgstr "Проверяются только ссылки Xray, а сейчас активно другое ядро."
 
@@ -2331,17 +2328,11 @@ msgstr "В пакете нет списка профилей."
 msgid "Another test is running."
 msgstr "Уже идёт другая проверка."
 
-msgid "This version of zapret2 has not been checked with the profiles, or its Lua libraries were edited."
-msgstr "Эта версия zapret2 не проверялась с профилями, либо её Lua-библиотеки изменены."
-
 msgid "Xray is not installed."
 msgstr "Xray не установлен."
 
 msgid "Too little free memory for a second Xray."
 msgstr "Мало свободной памяти для второго Xray."
-
-msgid "Another packet handler, such as a running zapret2, already takes this connection. It was left alone."
-msgstr "Это соединение уже забирает другой обработчик пакетов, например работающий zapret2. Он не тронут."
 
 msgid "Other firewall or routing rules use the packet marks the test needs."
 msgstr "Метки пакетов, нужные для проверки, заняты другими правилами файрвола или маршрутизации."
@@ -2445,21 +2436,6 @@ msgstr "Проверка прервана, следы ещё не убраны. 
 msgid "The temporary rules or processes could not be removed. New tests are not allowed until they are. Run tproxy-manager-watchdog.sh dpi-stop on the router, or reboot it."
 msgstr "Не удалось удалить временные правила или процессы. До этого новые проверки запрещены. Выполните на роутере tproxy-manager-watchdog.sh dpi-stop или перезагрузите его."
 
-msgid "The link started to work without the profile as well."
-msgstr "Ссылка заработала и без профиля."
-
-msgid "There is no confirmation that the profile handled the connection."
-msgstr "Нет подтверждения, что профиль обработал соединение."
-
-msgid "With the profile, each time another check address answered."
-msgstr "С профилем каждый раз отвечал другой адрес проверки."
-
-msgid "The link worked with the profile once and failed the second time."
-msgstr "С профилем ссылка сработала один раз, а во второй нет."
-
-msgid "The server does not accept TCP connections. The profile changes only what is sent after that, so there was nothing to compare."
-msgstr "Сервер не принимает TCP-соединения. Профиль меняет только то, что отправляется после этого, поэтому сравнивать нечего."
-
 msgid "The server does not accept TCP connections, and the router does not reach the internet either."
 msgstr "Сервер не принимает TCP-соединения, и у роутера, похоже, нет интернета."
 
@@ -2490,29 +2466,8 @@ msgstr "Запуск"
 msgid "Checking the link and the router"
 msgstr "Проверка ссылки и роутера"
 
-msgid "Attempt without the profile"
-msgstr "Попытка без профиля"
-
-msgid "Attempt with the profile"
-msgstr "Попытка с профилем"
-
-msgid "Repeat without the profile"
-msgstr "Повтор без профиля"
-
 msgid "Removing the temporary rules"
 msgstr "Удаление временных правил"
-
-msgid "With the profile the connection worked in 2 checks of 2, without it in 0 of 2. The profile is not applied to the working link."
-msgstr "С профилем связь прошла 2 из 2 проверок, без него — 0 из 2. Профиль не применён к рабочей ссылке."
-
-msgid "The link does not work with this profile either, though the profile did handle the connection."
-msgstr "С этим профилем ссылка тоже не работает, хотя профиль соединение обработал."
-
-msgid "The link works without the profile, but not every check address answers. The profile was not tried."
-msgstr "Ссылка работает без профиля, но отвечают не все адреса проверки. Профиль не проверялся."
-
-msgid "The link works without the profile. The profile was not tried."
-msgstr "Ссылка работает без профиля. Профиль не проверялся."
 
 msgid "This link cannot be tested."
 msgstr "Эту ссылку проверить нельзя."
@@ -2550,23 +2505,17 @@ msgstr "ошибка"
 msgid "Attempt"
 msgstr "Попытка"
 
-msgid "Profile"
-msgstr "Профиль"
-
 msgid "Check address"
 msgstr "Адрес проверки"
 
 msgid "Answer"
 msgstr "Ответ"
 
-msgid "Handled by the profile"
-msgstr "Обработано профилем"
-
 msgid "with"
-msgstr "с профилем"
+msgstr "с ней"
 
 msgid "without"
-msgstr "без профиля"
+msgstr "без неё"
 
 msgid "s"
 msgstr "с"
@@ -2576,12 +2525,6 @@ msgstr "С тех пор изменились настройки или прог
 
 msgid "profile"
 msgstr "профиль"
-
-msgid "DPI diagnostics"
-msgstr "Диагностика DPI"
-
-msgid "The test is temporary. The working connection and the rotation do not change."
-msgstr "Проверка временная. Рабочее соединение и ротация не изменятся."
 
 msgid "Cancel test"
 msgstr "Отменить"
@@ -2594,9 +2537,6 @@ msgstr "Сеанс истёк. Обновите страницу."
 
 msgid "The router did not answer."
 msgstr "Роутер не ответил."
-
-msgid "a test of one Xray link with nfqws2 from zapret2, started by hand"
-msgstr "ручная проверка одной ссылки Xray с nfqws2 из zapret2"
 
 msgid "ms"
 msgstr "мс"
@@ -2630,3 +2570,207 @@ msgstr "Сохранённый результат прошлой проверк�
 
 msgid "The check site answered through the link, but with a redirect, a refusal or an error. The link itself passes traffic; try another check address."
 msgstr "Сайт проверки ответил через ссылку перенаправлением, отказом или ошибкой. Сама ссылка пропускает трафик; попробуйте другой адрес проверки."
+
+msgid "The firewall rules of the router could not be read, so it is not known whether they are in the way."
+msgstr "Не удалось прочитать правила файрвола роутера, поэтому неизвестно, не помешают ли они проверке."
+
+msgid "Trying strategies"
+msgstr "Перебираю стратегии"
+
+msgid "The time is over, and none of the strategies tried made the link work."
+msgstr "Время вышло, ни одна из проверенных стратегий не помогла."
+
+msgid "All strategies were tried, and none made the link work."
+msgstr "Проверены все стратегии, ни одна не помогла."
+
+msgid "The cause may also be the server itself or a block by address."
+msgstr "Причиной может быть и сам сервер, и блокировка по адресу."
+
+msgid "does not help"
+msgstr "не помогла"
+
+msgid "does not help, but the connection fails in another way"
+msgstr "не помогла, но связь обрывается иначе"
+
+msgid "worked once, not confirmed"
+msgstr "сработала один раз, не подтвердилась"
+
+msgid "not clear"
+msgstr "неясно"
+
+msgid "works"
+msgstr "работает"
+
+msgid "Strategies tried"
+msgstr "Проверено стратегий"
+
+msgid "A strategy worked, checking it again"
+msgstr "Стратегия сработала, перепроверяю"
+
+msgid "automatic search"
+msgstr "автоматический подбор"
+
+msgid "Automatic search"
+msgstr "Автоматический подбор"
+
+msgid "Strategy"
+msgstr "Стратегия"
+
+msgid "With the strategy, each time another check address answered."
+msgstr "Со стратегией каждый раз отвечал другой адрес проверки."
+
+msgid "The link started to work without the strategy as well."
+msgstr "Ссылка заработала и без стратегии."
+
+msgid "There is no confirmation that the strategy handled the connection."
+msgstr "Нет подтверждения, что стратегия обработала соединение."
+
+msgid "The link worked with the strategy once and failed the second time."
+msgstr "Со стратегией ссылка сработала один раз, а во второй нет."
+
+msgid "The server does not accept TCP connections. A strategy changes only what is sent after that, so there was nothing to compare."
+msgstr "Сервер не принимает TCP-соединения. Стратегия меняет только то, что отправляется после этого, поэтому сравнивать нечего."
+
+msgid "Attempt without the strategy"
+msgstr "Попытка без стратегии"
+
+msgid "Attempt with the strategy"
+msgstr "Попытка со стратегией"
+
+msgid "Repeat without the strategy"
+msgstr "Повтор без стратегии"
+
+msgid "The link does not work with this strategy either, though the strategy did handle the connection."
+msgstr "С этой стратегией ссылка тоже не работает, хотя соединение она обработала."
+
+msgid "The link works without a strategy, but not every check address answers. The strategy was not tried."
+msgstr "Ссылка работает без стратегии, но отвечают не все адреса проверки. Стратегия не проверялась."
+
+msgid "The link works without a strategy. The strategy was not tried."
+msgstr "Ссылка работает без стратегии. Стратегия не проверялась."
+
+msgid "Handled by the strategy"
+msgstr "Обработано стратегией"
+
+msgid "This version of zapret2 has not been checked with this package, or its Lua libraries were edited."
+msgstr "Эта версия zapret2 не проверялась с этим пакетом, либо её Lua-библиотеки изменены."
+
+msgid "Works with a DPI bypass strategy:"
+msgstr "Работает со стратегией обхода DPI:"
+
+msgid "DPI bypass"
+msgstr "Обход DPI"
+
+msgid "strategies of nfqws2 from zapret2 for single Xray links; when off, no process or rule of it stays on the router"
+msgstr "стратегии nfqws2 из zapret2 для отдельных ссылок Xray; пока выключено, ни процессов, ни правил на роутере нет"
+
+msgid "DPI bypass is switched off in the Watchdog settings."
+msgstr "Обход DPI выключен в настройках Watchdog."
+
+msgid "This is not a list of nfqws2 options like --payload=... --lua-desync=..."
+msgstr "Это не похоже на параметры nfqws2 вида --payload=... --lua-desync=..."
+
+msgid "The strategy is too long."
+msgstr "Стратегия слишком длинная."
+
+msgid "The strategy uses a function that cannot work here: only outgoing packets are handled."
+msgstr "В стратегии есть функция, которая здесь не работает: обрабатываются только исходящие пакеты."
+
+msgid "The strategy has an option that is not allowed here. Allowed are --payload, --out-range, --lua-desync and --blob."
+msgstr "В стратегии есть недопустимый здесь параметр. Можно использовать --payload, --out-range, --lua-desync и --blob."
+
+msgid "The strategy has no action: at least one --lua-desync is needed."
+msgstr "В стратегии нет действия: нужен хотя бы один --lua-desync."
+
+msgid "nfqws2 does not accept these options."
+msgstr "nfqws2 не принимает эти параметры."
+
+msgid "Another packet handler already takes this connection and has no way to make an exception. It was left alone."
+msgstr "Это соединение уже забирает другой обработчик пакетов, и исключений в нём не предусмотрено. Он не тронут."
+
+msgid "A working strategy was found: with it the connection worked twice, without it, before and in between, it did not."
+msgstr "Найдена рабочая стратегия: с ней связь прошла дважды, а без неё, до этого и между попытками, не прошла."
+
+msgid "With the strategy the connection worked in 2 checks of 2, without it in 0 of 2."
+msgstr "Со стратегией связь прошла 2 из 2 проверок, без неё 0 из 2."
+
+msgid "Use for this link"
+msgstr "Закрепить за ссылкой"
+
+msgid "It is also in the list of working strategies now."
+msgstr "Она уже добавлена в список удачных стратегий."
+
+msgid "check of a strategy"
+msgstr "проверка стратегии"
+
+msgid "There is no zapret2 for the processor of this router:"
+msgstr "Для процессора этого роутера нет сборки zapret2:"
+
+msgid "The kernel module for packet queues is missing. Run on the router:"
+msgstr "Не хватает модуля ядра для очередей пакетов. Выполните на роутере:"
+
+msgid "zapret2 is not installed on the router, and DPI bypass needs its program nfqws2. Run these commands on the router over SSH one after another. The zapret2 service itself does not have to be started."
+msgstr "На роутере не установлен zapret2, а для обхода DPI нужна его программа nfqws2. Выполните эти команды на роутере по SSH одну за другой. Саму службу zapret2 запускать не нужно."
+
+msgid "being applied to the traffic"
+msgstr "применяется к трафику"
+
+msgid "the traffic goes through it now"
+msgstr "трафик сейчас идёт через неё"
+
+msgid "used by checks; the traffic will go through it when the link is applied"
+msgstr "используется при проверках; трафик пойдёт через неё, когда ссылка будет применена"
+
+msgid "Links it worked for:"
+msgstr "Помогла ссылкам:"
+
+msgid "Strategy of this link:"
+msgstr "Стратегия этой ссылки:"
+
+msgid "The strategy was taken away, but the traffic still goes through it: without it the link does not pass the check."
+msgstr "Стратегия снята, но трафик пока идёт через неё: без неё ссылка не проходит проверку."
+
+msgid "The link has no strategy and works as it is."
+msgstr "Стратегия за ссылкой не закреплена, она работает как есть."
+
+msgid "Take the strategy away"
+msgstr "Снять стратегию"
+
+msgid "Type in"
+msgstr "Ввести вручную"
+
+msgid "Choose from the list"
+msgstr "Выбрать из списка"
+
+msgid "Working strategies"
+msgstr "Удачные стратегии"
+
+msgid "nfqws2 options"
+msgstr "Параметры nfqws2"
+
+msgid "Remove from the list"
+msgstr "Убрать из списка"
+
+msgid "Tries first what worked for other links, then makes strategies out of different techniques until one works. May take up to 15 minutes. The working connection does not change."
+msgstr "Сначала проверяет стратегии, которые помогли другим ссылкам, затем составляет новые из разных приёмов, пока одна не сработает. Может занять до 15 минут. Рабочее соединение не меняется."
+
+msgid "Options of nfqws2 for one strategy. A check compares the link with and without it; the working connection does not change."
+msgstr "Параметры nfqws2 для одной стратегии. Проверка сравнивает ссылку с ней и без неё, рабочее соединение не меняется."
+
+msgid "The list is empty. A strategy gets here after a check in which it made a link work."
+msgstr "Список пуст. Стратегия попадает сюда после проверки, в которой ссылка с ней заработала."
+
+msgid "The strategy is kept, but the traffic goes the way it did before: the link did not pass the check, could not be applied, or another link has the traffic by now. The reason is in the Watchdog log."
+msgstr "Стратегия сохранена, но трафик идёт как раньше: ссылка не прошла проверку, применить её не удалось, или рабочей уже стала другая ссылка. Причина записана в журнале Watchdog."
+
+msgid "The rules or the nfqws2 of the strategy did not start."
+msgstr "Правила или nfqws2 для стратегии не запустились."
+
+msgid "Several links of the list give the same connection, so it is not clear which of them has the traffic. Nothing was applied by itself; apply the link you need."
+msgstr "Одно и то же соединение дают несколько ссылок списка, поэтому неясно, какая из них рабочая. Автоматически ничего не применено, примените нужную ссылку."
+
+msgid "No link of the list gives the working connection. Apply the link you need."
+msgstr "Рабочее соединение не совпадает ни с одной ссылкой списка. Примените нужную ссылку."
+
+msgid "The Watchdog is busy. Apply the link again."
+msgstr "Watchdog занят. Примените ссылку ещё раз."
