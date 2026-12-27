@@ -198,22 +198,6 @@ local function command_output(cmd)
   return out
 end
 
-local function number_output(cmd)
-  local out = command_output(cmd)
-  return tonumber(out:match("(%d+)") or "") or 0
-end
-
-local function file_size_kb(path)
-  if not file_exists(path) then return 0 end
-  return number_output("du -k " .. shellescape(path) .. " | awk '{print $1}'")
-end
-
-local function fs_available_kb(path)
-  local dir = path:match("^(.*)/[^/]+$") or path
-  local out = command_output("df -k " .. shellescape(dir) .. " | awk 'NR==2 {print $4}'")
-  return tonumber(out:match("(%d+)") or "") or 0
-end
-
 local function detect_xray_bin()
   local env_bin = trim(os.getenv("XRAY_BIN"))
   if env_bin ~= "" then return env_bin end
@@ -622,20 +606,10 @@ local function download_file(url, path)
   return rc == 0, out
 end
 
-local function replace_xray_binary(bin, unpacked, old_version)
+local function replace_xray_binary(bin, unpacked, old_version, before)
   local bin_dir = bin:match("^(.*)/[^/]+$") or "/usr/bin"
-  local needed_kb = file_size_kb(unpacked)
-  local current_kb = file_size_kb(bin)
-  local available_kb = fs_available_kb(bin_dir)
-  local reserve_kb = 1024
-
-  if needed_kb > 0 and (available_kb + current_kb) < (needed_kb + reserve_kb) then
-    return false, string.format(
-      "not enough overlay space: need %d KB, available after removing old binary %d KB",
-      needed_kb + reserve_kb,
-      available_kb + current_kb
-    )
-  end
+  local fits, no_space = engine_service.fits(unpacked, bin)
+  if not fits then return false, no_space end
 
   -- Refuse rather than write the rollback copy into a directory that is not
   -- exclusively root's: the whole point of the store is that rollback can trust
@@ -664,23 +638,16 @@ local function replace_xray_binary(bin, unpacked, old_version)
   -- re-running install, or manually restoring BACKUP_FILE if it survived).
   -- We accept this risk deliberately to keep flash usage low on routers with
   -- very little free overlay space; do not "fix" it by holding both copies
-  -- on the main partition at once.
-  if have_old then remove_path(bin) end
-  local function undo()
-    remove_path(bin)
-    if not have_old or engine_service.put_back(BACKUP_FILE, bin) then return "" end
-    return "; the previous binary could not be restored, its copy is " .. BACKUP_FILE
-  end
-
-  local rc, out = exec_capture("cp " .. shellescape(unpacked) .. " " .. shellescape(bin) ..
-    " && chmod 0755 " .. shellescape(bin))
-  if rc ~= 0 then
-    return false, "unable to install xray binary: " .. out .. undo()
-  end
+  -- on the main partition at once. A running engine holds its removed binary too:
+  -- engine_service.replace() stops it when there is no space for that.
+  local copy = have_old and BACKUP_FILE or nil
+  local ok, why = engine_service.replace(ENGINE, unpacked, bin, copy, before)
+  if not ok then return false, why end
 
   local new_version, new_raw = current_version(bin)
   if new_version == "" then
-    return false, "installed xray binary is not executable: " .. tostring(new_raw) .. undo()
+    return false, engine_service.undo(ENGINE, bin, copy, before,
+      "installed xray binary is not executable: " .. tostring(new_raw))
   end
 
   return true, new_version
@@ -703,7 +670,7 @@ local function swap_release(item, work)
     return false, "not installed: could not write next to " .. change.path .. ", nothing was changed"
   end
   local had_old = file_exists(bin)
-  local replaced, replace_msg = replace_xray_binary(bin, work .. "/xray", cur_version)
+  local replaced, replace_msg = replace_xray_binary(bin, work .. "/xray", cur_version, before)
   if not replaced then
     discard_managed(change)
     return false, replace_msg
@@ -804,19 +771,14 @@ local function rollback()
       discard_managed(change)
       return false, "unable to prepare rollback swap: " .. out
     end
-    remove_path(bin)
-  end
-  local rc, out = exec_capture("cp " .. shellescape(BACKUP_FILE) .. " " .. shellescape(bin) ..
-    " && chmod 0755 " .. shellescape(bin))
-  if rc ~= 0 then
-    discard_managed(change)
-    if file_exists(tmp) and not engine_service.put_back(tmp, bin) then
-      return false, "unable to restore backup; the current binary is kept in " .. tmp
-    end
-    remove_path(tmp)
-    return false, "unable to restore backup"
   end
   local had_current = file_exists(tmp)
+  local replaced, why = engine_service.replace(ENGINE, BACKUP_FILE, bin, had_current and tmp or nil, before)
+  if not replaced then
+    discard_managed(change)
+    if had_current and exec_ok("cmp -s " .. shellescape(tmp) .. " " .. shellescape(bin)) then remove_path(tmp) end
+    return false, "not rolled back: " .. why
+  end
   local finished, finish_err = finish_change(bin, had_current and tmp or nil, change, valid, before)
   if not finished then
     if had_current and exec_ok("cmp -s " .. shellescape(tmp) .. " " .. shellescape(bin)) then remove_path(tmp) end

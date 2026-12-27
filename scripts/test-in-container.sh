@@ -18,7 +18,8 @@ MOUNTS=(-v "$ROOT:/src:ro")
 [ -z "${ENGINES_DIR:-}" ] || MOUNTS+=(-v "$(cd "$ENGINES_DIR" && pwd):/engines:ro")
 
 # --init reaps helpers the suites leave behind. NET_ADMIN is for the container's own network namespace: nft and ip rules.
-docker run --rm -i --init --cap-add NET_ADMIN -e "TESTS=${TESTS:-}" -e "TPM_HOT_ENGINES=${TPM_HOT_ENGINES:-}" "${MOUNTS[@]}" "$IMAGE" /bin/sh -s <<'INNER'
+# /tpm-small is the tight partition of engine-change.sh.
+docker run --rm -i --init --cap-add NET_ADMIN --tmpfs /tpm-small:exec,size=80m -e TPM_SMALL_DIR=/tpm-small -e "TESTS=${TESTS:-}" -e "TPM_HOT_ENGINES=${TPM_HOT_ENGINES:-}" "${MOUNTS[@]}" "$IMAGE" /bin/sh -s <<'INNER'
 set -eu
 mkdir -p /var/lock /var/run /tmp
 PKGS="luci-compat luci-lib-nixio luci-lib-jsonc luci-lib-ip libuci-lua lua curl nftables ip-full gzip python3-light"

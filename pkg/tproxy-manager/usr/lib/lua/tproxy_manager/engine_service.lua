@@ -10,6 +10,9 @@ local M = {}
 -- The variables are for the tests.
 local START_TIMEOUT = tonumber(os.getenv("TPM_START_TIMEOUT")) or 60
 local WATCHDOG_WAIT = tonumber(os.getenv("TPM_WATCHDOG_WAIT")) or 60
+local STOP_TIMEOUT = 20
+-- What stays free next to a new binary.
+local RESERVE_KB = 1024
 
 local function shellescape(value) return "'" .. tostring(value):gsub("'", "'\\''") .. "'" end
 
@@ -123,11 +126,67 @@ end
 -- The binary
 --------------------------------------------------------------------------
 
+function M.size_kb(path)
+  return tonumber(output("du -k " .. shellescape(path)):match("^%d+")) or 0
+end
+
+function M.free_kb(path)
+  return tonumber(output("df -k " .. shellescape(path:match("^(.*)/[^/]+$") or path) .. " | awk 'NR==2 {print $4}'"):match("%d+")) or 0
+end
+
+-- Space for a new binary once the present one is removed. One that is part of the
+-- firmware image frees nothing. Returns ok, or false and the reason.
+function M.fits(new, bin)
+  local needed, free = M.size_kb(new) + RESERVE_KB, M.free_kb(bin)
+  if file_exists(bin) and not (file_exists("/rom" .. bin) and not file_exists("/overlay/upper" .. bin)) then
+    free = free + M.size_kb(bin)
+  end
+  if needed <= free then return true end
+  return false, string.format("not enough overlay space: need %d KB, available after removing old binary %d KB", needed, free)
+end
+
+-- The processes that run this file, removed or not: its space is taken until they end.
+local function users_of(bin)
+  local path, pids = output("readlink -f " .. shellescape(bin)):match("[^\n]+") or bin, {}
+  for pid, exe in output("ls -l /proc/[0-9]*/exe"):gmatch("/proc/(%d+)/exe %-> ([^\n]+)") do
+    if exe == path or exe == path .. " (deleted)" then pids[#pids + 1] = pid end
+  end
+  return pids
+end
+
+-- Stops the engine so that the space of its binary is given back. Returns ok, or false
+-- and the reason, and whether the service was stopped.
+local function release(engine, bin)
+  local pid, stopped = service_pid(engine), false
+  for _, user in ipairs(users_of(bin)) do
+    -- In a jail the service is the parent of the engine.
+    if not pid or user ~= pid and read_file("/proc/" .. user .. "/status"):match("PPid:%s*(%d+)") ~= pid then
+      return false, "there is no space for a second binary, and process " .. user .. " still runs " .. bin, false
+    end
+    stopped = true
+  end
+  if not stopped then return true, nil, false end
+  exec_ok(engine.service .. " stop >/dev/null 2>&1")
+  for _ = 1, STOP_TIMEOUT do
+    if #users_of(bin) == 0 then return true, nil, true end
+    exec_ok("sleep 1")
+  end
+  return false, "there is no space for a second binary, and " .. engine.label .. " does not stop", true
+end
+
 -- Puts a binary back and checks that it is really there.
-function M.put_back(copy, bin)
-  os.remove(bin)
-  copy, bin = shellescape(copy), shellescape(bin)
-  return exec_ok("cp " .. copy .. " " .. bin .. " 2>/dev/null && chmod 0755 " .. bin .. " && cmp -s " .. copy .. " " .. bin)
+local function put_back(engine, copy, bin)
+  local from, to = shellescape(copy), shellescape(bin)
+  for attempt = 1, 2 do
+    os.remove(bin)
+    if exec_ok("cp " .. from .. " " .. to .. " 2>/dev/null && chmod 0755 " .. to .. " && cmp -s " .. from .. " " .. to) then
+      return true
+    end
+    -- A half of a binary is of no use, and the engine that runs may hold the space.
+    os.remove(bin)
+    if attempt == 1 and not release(engine, bin) then break end
+  end
+  return false
 end
 
 -- Why a running engine is not touched when its present version could not start again.
@@ -144,16 +203,44 @@ function M.undo(engine, bin, copy, before, why, what)
     os.remove(bin)
     return why
   end
-  local failed_pid = service_pid(engine)
-  if not M.put_back(copy, bin) then
+  if not put_back(engine, copy, bin) then
     return why .. "; the previous binary could not be restored, its copy is " .. copy
   end
   why = why .. "; the previous " .. (what or "version was") .. " restored"
   -- Nothing was restarted yet if the process is still the one from before.
-  if before and failed_pid == before.pid then return why end
-  local ok, back_why = M.restart(engine, before and { pid = failed_pid, listens = before.listens })
+  local pid = service_pid(engine)
+  if before and pid == before.pid then return why end
+  local ok, back_why = M.restart(engine, before and { pid = pid, listens = before.listens })
   if not ok then why = why .. ", but " .. back_why end
   return why
+end
+
+-- Puts another file (new) in the place of the binary; copy: where the present one was
+-- saved, nil when there is none. Two of them may not fit, so the present one is removed
+-- first, and when it runs and there is no space next to it, the engine is stopped
+-- before that. Returns ok, or false and the reason, with everything as it was.
+function M.replace(engine, new, bin, copy, before)
+  local stopped = false
+  if copy and M.free_kb(bin) < M.size_kb(new) + RESERVE_KB then
+    local ok, why
+    ok, why, stopped = release(engine, bin)
+    if not ok then
+      local back, back_why = true, nil
+      if stopped then back, back_why = M.restart(engine, before) end
+      return false, why .. "; nothing was changed" .. (back and "" or ", but " .. back_why)
+    end
+  end
+  os.remove(bin)
+  local out = output("{ cp " .. shellescape(new) .. " " .. shellescape(bin) .. " && chmod 0755 " .. shellescape(bin) .. "; } 2>&1; printf '\n%d' $?")
+  local text, rc = out:match("^%s*(.-)%s*\n(%d+)$")
+  if rc == "0" then return true end
+  local why = "unable to write " .. bin .. ": " .. (text or "")
+  -- An engine that was off stays off.
+  if copy and not before and not stopped then
+    return false, why .. (put_back(engine, copy, bin) and "; the previous version was restored"
+      or "; the previous binary could not be restored, its copy is " .. copy)
+  end
+  return false, M.undo(engine, bin, copy, before, why)
 end
 
 --------------------------------------------------------------------------

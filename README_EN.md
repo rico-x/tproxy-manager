@@ -304,6 +304,8 @@ Xray 26.12.22 rejects the former outbound form (`settings.vnext` of VLESS and VM
 
 Before an update or a rollback the new version checks the whole config directory. If the former version accepts it and the new one does not, nothing changes and the page shows the reason. After the swap the config is checked again, Xray is restarted, and the package waits up to 60 seconds for the new process to accept connections. On any error the former binary and file come back, Xray is started on them again, and the page shows the reason. While Xray is stopped, a config that was already broken does not block the change, but the message warns about it. If Xray is running and the config on disk is already broken, the version is not changed: Xray would not come up after the restart.
 
+When there is no space for a second binary next to the running one, the engine is stopped before the replacement: a removed file keeps its space until its process ends. The proxy is unavailable while the file is copied. If the new file still does not fit, the former one comes back and the engine is started on it. When another process runs the same binary, nothing changes and the page shows the process number. Updates and rollbacks of Mihomo and sing-box work the same way.
+
 If Xray was updated with `opkg` or `apk`, run `/usr/bin/tproxy-manager-xray-version.lua convert` or apply a link again. Details: [docs/en/vless2json.md](docs/en/vless2json.md#vless-form-and-the-xray-version).
 
 ### Changing the engine version
@@ -865,7 +867,7 @@ Suites in `tests/`:
 | `connection-journal.lua` | the connection journal: filter validation, the `nft` rules, parsing of the trace and of the three engine logs, grouping |
 | `engine-autostart.lua` | engine autostart: exactly one engine armed |
 | `engine-cache-store.lua` | the store of downloaded engine versions |
-| `engine-change.sh` | changing the Mihomo and sing-box version: the start check, the former version coming back, holding the Watchdog off, refusing a second change |
+| `engine-change.sh` | changing the Mihomo and sing-box version: the start check, the former version coming back, no space for a second binary, holding the Watchdog off, refusing a second change |
 | `engine-probe-routing.sh` | how links are probed for each engine |
 | `hardening-faults.sh` | bounded gzip decompression, list validators, raw-capture TTL, fail-closed sharing, private temp directories, the lifecycle lock |
 | `carry-listeners.lua` | ports and access carried over from a single-file profile: YAML spellings, refusing unclear ones, removed sing-box fields |

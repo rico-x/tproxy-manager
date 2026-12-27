@@ -109,6 +109,64 @@ out="$(tool)"; rc=$?; wait $first
 check "a second change is refused while one is running" "$rc $out" "1 another version change is still running"
 check "  the first one ends as usual" "$(installed) $(up)" "v2.0.0 up"
 
-kill "$(cat "$BASE/pid")" 2>/dev/null; rm -rf "$BASE"
+echo "== NO SPACE FOR TWO BINARIES =="
+# A real program is needed here: a script does not hold its file while it runs. The
+# "versions" are Lua with a tail, which ELF ignores, on a partition of their own.
+halt() { [ ! -f "$BASE/pid" ] || kill "$(cat "$BASE/pid")" 2>/dev/null; rm -f "$BASE/pid"; sleep 1; }
+halt; rm -f "$BASE/refuse" "$BASE/reject"
+SMALL="${TPM_SMALL_DIR:-}"
+free() { df -k "$SMALL" | awk 'NR==2 {print $4}'; }
+if [ -z "$SMALL" ] || [ ! -d "$SMALL" ]; then
+  echo "  SKIP needs an empty partition of 50 to 300 MB in TPM_SMALL_DIR"
+else
+  BIN="$SMALL/engine"; FILLER="$SMALL/filler"; echo 18190 > "$BASE/port"
+  cat > "$SVC" <<EOF
+#!/bin/sh
+[ "\$1" != stop ] || echo stop >> "$BASE/stops"
+[ ! -f "$BASE/pid" ] || kill "\$(cat "$BASE/pid")" 2>/dev/null
+rm -f "$BASE/pid"
+[ "\$1" != stop ] || exit 0
+"$BIN" "$BASE/serve.lua" >/dev/null 2>&1 &
+echo \$! > "$BASE/pid"
+EOF
+  cat > "$BASE/serve.lua" <<EOF
+local nixio = require("nixio")
+local f = io.open("$BIN", "rb"); local size = f:seek("end"); f:close()
+local bad = size == tonumber((io.open("$BASE/bad"):read("*l")))
+if bad and io.open("$BASE/crash") then nixio.nanosleep(1, 0); os.exit(1) end
+local s = not bad and nixio.bind("127.0.0.1", 18190)
+if s then s:listen(5) end
+nixio.nanosleep(120, 0)
+EOF
+  version() { cp "$(readlink -f "$(command -v lua)")" "$1"; dd if=/dev/zero bs=1024 count="$2" 2>/dev/null >> "$1"; chmod 0755 "$1"; }
+  size() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
+  stops() { cat "$BASE/stops" 2>/dev/null | wc -l | tr -d ' '; }
+  tight() { # <KB free next to the present version> <KB of the other one>
+    halt; rm -f "$BIN" "$FILLER" "$COPY" "$COPY.version" "$BASE/crash"; echo 0 > "$BASE/bad"
+    version "$BIN" 12000; version "$COPY" "$2"; OLD="$(size "$BIN")"; NEW="$(size "$COPY")"
+    dd if=/dev/zero of="$FILLER" bs=1024 count=$(($(free) - $1)) 2>/dev/null
+    "$SVC" restart; sleep 1; rm -f "$BASE/stops"
+  }
+  tight 4000 13000; out="$(tool)"; rc=$?
+  check "the engine is stopped first, and the change succeeds" "$rc $(size "$BIN") $(up) $(stops) $out" "0 $NEW up 1 rollback completed"
+  tight 20000 13000; tool >/dev/null; rc=$?
+  check "with enough space it is not stopped" "$rc $(size "$BIN") $(up) $(stops)" "0 $NEW up 0"
+  for kind in crash deaf; do
+    tight 4000 13000; echo "$NEW" > "$BASE/bad"; [ $kind = deaf ] || touch "$BASE/crash"
+    out="$(tool)"; rc=$?
+    check "a version that does not start ($kind) is undone" "$rc $(size "$BIN") $(up)" "1 $OLD up"
+    check "  and reported" "$(echo "$out" | grep -c 'previous version was restored$')" "1"
+  done
+  tight 4000 30000; out="$(tool)"; rc=$?
+  check "one that cannot fit at all: the previous one is back and runs" "$rc $(size "$BIN") $(up)" "1 $OLD up"
+  check "  with the reason" "$(echo "$out" | grep -ci '^not rolled back: .*no space left.*previous version was restored$')" "1"
+  tight 4000 13000; halt; "$BIN" "$BASE/serve.lua" & other=$!; sleep 1
+  out="$(tool)"; rc=$?
+  check "a binary that another process runs is left alone" "$rc $(size "$BIN") $(echo "$out" | grep -c "process $other still runs .*nothing was changed")" "1 $OLD 1"
+  check "  and so is that process" "$(kill -0 $other 2>/dev/null && echo alive)" "alive"
+  kill $other; halt; rm -f "$BIN" "$FILLER"
+fi
+
+[ ! -f "$BASE/pid" ] || kill "$(cat "$BASE/pid")" 2>/dev/null; rm -rf "${BASE:?}"
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

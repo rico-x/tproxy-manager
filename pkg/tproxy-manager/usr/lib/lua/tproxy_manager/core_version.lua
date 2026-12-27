@@ -192,22 +192,6 @@ local function read_trusted_file(path)
   return read_file(path)
 end
 
-local function number_output(cmd)
-  local out = command_output(cmd)
-  return tonumber(out:match("(%d+)") or "") or 0
-end
-
-local function file_size_kb(path)
-  if not file_exists(path) then return 0 end
-  return number_output("du -k " .. shellescape(path) .. " | awk '{print $1}'")
-end
-
-local function fs_available_kb(path)
-  local dir = path:match("^(.*)/[^/]+$") or path
-  local out = command_output("df -k " .. shellescape(dir) .. " | awk 'NR==2 {print $4}'")
-  return tonumber(out:match("(%d+)") or "") or 0
-end
-
 local function parse_version(value)
   local a, b, c = tostring(value or ""):match("v?(%d+)%.(%d+)%.(%d+)")
   if not a then return nil end
@@ -460,23 +444,13 @@ local function unpack_archive(cfg, item, archive, work)
   return nil, "unsupported archive format"
 end
 
-local function replace_binary(cfg, bin, unpacked, old_version)
+local function replace_binary(cfg, bin, unpacked, old_version, before)
   local backup_dir = cfg.backup_dir or ("/tmp/tproxy-manager-" .. tostring(cfg.name or "core") .. "-backup")
   local backup_file = cfg.backup_file or (backup_dir .. "/" .. tostring(cfg.binary or "binary") .. ".previous")
   local backup_meta = cfg.backup_meta or (backup_file .. ".version")
   local bin_dir = bin:match("^(.*)/[^/]+$") or "/usr/bin"
-  local needed_kb = file_size_kb(unpacked)
-  local current_kb = file_size_kb(bin)
-  local available_kb = fs_available_kb(bin_dir)
-  local reserve_kb = tonumber(cfg.install_reserve_kb or 1024) or 1024
-
-  if needed_kb > 0 and (available_kb + current_kb) < (needed_kb + reserve_kb) then
-    return false, string.format(
-      "not enough overlay space: need %d KB, available after removing old binary %d KB",
-      needed_kb + reserve_kb,
-      available_kb + current_kb
-    )
-  end
+  local fits, no_space = engine_service.fits(unpacked, bin)
+  if not fits then return false, no_space end
 
   -- Refuse rather than write the rollback copy into a directory that is not
   -- exclusively root's: the whole point of the store is that rollback can trust
@@ -504,23 +478,16 @@ local function replace_binary(cfg, bin, unpacked, old_version)
   -- re-running install, or manually restoring backup_file if it survived).
   -- We accept this risk deliberately to keep flash usage low on routers with
   -- very little free overlay space; do not "fix" it by holding both copies
-  -- on the main partition at once.
-  if have_old then remove_path(bin) end
-  local function undo()
-    remove_path(bin)
-    if not have_old or engine_service.put_back(backup_file, bin) then return "" end
-    return "; the previous binary could not be restored, its copy is " .. backup_file
-  end
-
-  local rc, out = exec_capture("cp " .. shellescape(unpacked) .. " " .. shellescape(bin) ..
-    " && chmod 0755 " .. shellescape(bin))
-  if rc ~= 0 then
-    return false, "unable to install binary: " .. out .. undo()
-  end
+  -- on the main partition at once. A running engine holds its removed binary too:
+  -- engine_service.replace() stops it when there is no space for that.
+  local copy = have_old and backup_file or nil
+  local ok, why = engine_service.replace(cfg.engine, unpacked, bin, copy, before)
+  if not ok then return false, why end
 
   local new_version, new_raw = current_version(cfg, bin)
   if new_version == "" then
-    return false, "installed binary is not executable on this system: " .. tostring(new_raw) .. undo()
+    return false, engine_service.undo(cfg.engine, bin, copy, before,
+      "installed binary is not executable on this system: " .. tostring(new_raw))
   end
 
   return true, new_version
@@ -604,7 +571,7 @@ local function swap_release(cfg, item, unpacked, work)
   local before = engine_service.state(cfg.engine)
   local safe, why = can_go_back(cfg, bin, before)
   if not safe then return false, "not installed: " .. why end
-  local replaced, new_version = replace_binary(cfg, bin, unpacked, (current_version(cfg, bin)))
+  local replaced, new_version = replace_binary(cfg, bin, unpacked, (current_version(cfg, bin)), before)
   if not replaced then return false, new_version end
   -- The unpacked copy takes a lot of memory: free it before the engine starts.
   remove_path(work)
@@ -672,18 +639,14 @@ function M.rollback(cfg)
     local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(swap) ..
       " && chmod 0755 " .. shellescape(swap))
     if rc ~= 0 then return false, "unable to prepare rollback swap: " .. out end
-    remove_path(bin)
   end
-  local rc, out = exec_capture("cp " .. shellescape(cfg.backup_file) .. " " .. shellescape(bin) ..
-    " && chmod 0755 " .. shellescape(bin))
-  if rc ~= 0 then
-    if file_exists(swap) and not engine_service.put_back(swap, bin) then
-      return false, "unable to restore backup; the current binary is kept in " .. swap
-    end
-    remove_path(swap)
-    return false, "unable to restore backup"
+  local copy = file_exists(swap) and swap or nil
+  local replaced, no_swap = engine_service.replace(cfg.engine, cfg.backup_file, bin, copy, before)
+  if not replaced then
+    if copy and exec_ok("cmp -s " .. shellescape(swap) .. " " .. shellescape(bin)) then remove_path(swap) end
+    return false, "not rolled back: " .. no_swap
   end
-  local finished, note = finish_change(cfg, bin, file_exists(swap) and swap or nil, before)
+  local finished, note = finish_change(cfg, bin, copy, before)
   if not finished then
     if exec_ok("cmp -s " .. shellescape(swap) .. " " .. shellescape(bin)) then remove_path(swap) end
     return false, "not rolled back: " .. note
