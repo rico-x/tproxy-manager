@@ -165,4 +165,16 @@ M.trim = trim
 M.shellescape = shellescape
 M.urldecode_component = urldecode_component
 
+-- The link with this hash in the text of a list, nil when there is none.
+function M.find_by_hash(text, hash)
+  M.prime_hashes(text)
+  for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    local value = trim(line)
+    if value ~= "" and not value:match("^#") then
+      local link = M.split_link_comment(value)
+      if M.is_supported(link) and M.hash(link) == hash then return link end
+    end
+  end
+end
+
 return M

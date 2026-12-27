@@ -184,6 +184,15 @@ local function lock_dir(dir, pid)
   return false
 end
 
+-- A DPI test runs a second copy of the engine. It sees the lock of M.change within a
+-- second and stops by itself; this waits until it has cleaned up.
+local function wait_dpi_test()
+  for _ = 1, 15 do
+    if not exec_ok("[ -d /tmp/tproxy-manager-dpi/lock ] && pgrep -f 'dpi_run.s[h] ' >/dev/null 2>&1") then return end
+    exec_ok("sleep 1")
+  end
+end
+
 -- Runs fn with the Watchdog held off. anyway: also when it stays busy.
 function M.without_watchdog(fn, anyway)
   local pid = require("luci.model.cbi.tproxy_manager.utils").self_pid()
@@ -192,6 +201,7 @@ function M.without_watchdog(fn, anyway)
     if not busy and lock_dir(dir, pid) then held[#held + 1] = dir else busy = true end
   end
   local result = { true, false, "Watchdog is busy checking links or switching servers, nothing was changed; try again in a minute" }
+  if not busy or anyway then wait_dpi_test() end
   if not busy or anyway then result = { pcall(fn) } end
   for _, dir in ipairs(held) do exec_ok("rm -f " .. dir .. "/pid; rmdir " .. dir .. " 2>/dev/null") end
   if not result[1] then error(result[2], 0) end

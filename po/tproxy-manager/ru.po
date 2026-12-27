@@ -1469,7 +1469,6 @@ msgstr "Применить этот бэкап? Текущие настройк�
 msgid "new"
 msgstr "новое"
 
-
 msgid "new file, will be created"
 msgstr "новый файл, будет создан"
 
@@ -1563,110 +1562,83 @@ msgstr "Не удалось сохранить настройки."
 msgid "%s could not be stopped"
 msgstr "Не удалось остановить %s"
 
-
 msgid "%s did not come back up"
 msgstr "%s не запустился обратно"
-
 
 msgid "%s did not start; ROLLBACK INCOMPLETE: %s. Check the engine and service status manually."
 msgstr "%s не запустился; ОТКАТ НЕПОЛНЫЙ: %s. Проверьте состояние ядра и служб вручную."
 
-
 msgid "%s did not start; reverted to %s."
 msgstr "%s не запустился; выполнен возврат к %s."
-
 
 msgid "%s install failed."
 msgstr "Не удалось установить %s."
 
-
 msgid "%s installed."
 msgstr "%s установлен."
-
 
 msgid "%s is already listed in %s"
 msgstr "%s уже есть в %s"
 
-
 msgid "Binary is not installed: %s"
 msgstr "Исполняемый файл не установлен: %s"
-
 
 msgid "Failed to add %s to %s"
 msgstr "Не удалось добавить %s в %s"
 
-
 msgid "Failed to clear the log."
 msgstr "Не удалось очистить журнал."
-
 
 msgid "Failed to delete the subscription."
 msgstr "Не удалось удалить подписку."
 
-
 msgid "Failed to delete the subscription: the link list could not be resynchronised; the previous state was restored."
 msgstr "Не удалось удалить подписку: не удалось пересобрать список ссылок; прежнее состояние восстановлено."
-
 
 msgid "Failed to save settings, and the previous file could not be restored:"
 msgstr "Не удалось сохранить настройки, и прежний файл не восстановлен:"
 
-
 msgid "Failed to save settings; the previous file was restored but its permissions could not be secured:"
 msgstr "Не удалось сохранить настройки; прежний файл восстановлен, но права на него не защищены:"
-
 
 msgid "Failed to save shared subscription settings, and the previous file could not be restored:"
 msgstr "Не удалось сохранить настройки общей подписки, и прежний файл не восстановлен:"
 
-
 msgid "Failed to save shared subscription settings; the previous file was restored but its permissions could not be secured:"
 msgstr "Не удалось сохранить настройки общей подписки; прежний файл восстановлен, но права на него не защищены:"
-
 
 msgid "Failed to save the engine selection - no services were restarted."
 msgstr "Не удалось сохранить выбор ядра — службы не перезапускались."
 
-
 msgid "Failed to stage the engine switch - nothing was changed."
 msgstr "Не удалось подготовить переключение ядра — ничего не изменено."
-
 
 msgid "Latest %s version is not available."
 msgstr "Последняя версия %s недоступна."
 
-
 msgid "No version manager configured for %s."
 msgstr "Для %s не настроен менеджер версий."
-
 
 msgid "ROLLBACK INCOMPLETE: the previous state of these files could not be restored: %s"
 msgstr "ОТКАТ НЕПОЛНЫЙ: не удалось восстановить прежнее состояние файлов: %s"
 
-
 msgid "Settings saved, but the configuration file permissions could not be secured."
 msgstr "Настройки сохранены, но права на файл конфигурации не защищены."
-
 
 msgid "Shared subscription settings saved, but the file permissions could not be secured:"
 msgstr "Настройки общей подписки сохранены, но права на файл не защищены:"
 
-
 msgid "Still running and holding the TPROXY port: %s."
 msgstr "Всё ещё работает и удерживает порт TPROXY: %s."
-
 
 msgid "Warning: %s"
 msgstr "Предупреждение: %s"
 
-
 msgid "could not restart %s"
 msgstr "не удалось перезапустить %s"
 
-
 msgid "the previous configuration could NOT be restored"
 msgstr "прежняя конфигурация НЕ восстановлена"
-
 
 msgid "the restored configuration file permissions could not be secured"
 msgstr "права на восстановленный файл конфигурации не защищены"
@@ -1674,10 +1646,8 @@ msgstr "права на восстановленный файл конфигур
 msgid "Could not create a rollback snapshot: %s"
 msgstr "Не удалось создать снимок для отката: %s"
 
-
 msgid "The previous contents are kept here: %s"
 msgstr "Прежнее содержимое сохранено здесь: %s"
-
 
 msgid "The subscription list is busy with another operation. Try again in a moment."
 msgstr "Список подписок занят другой операцией. Повторите через несколько секунд."
@@ -1688,34 +1658,26 @@ msgstr "TPROXY: служба не запустилась; сохранённая
 msgid "The interrupted change was rolled back; the previous state is restored."
 msgstr "Прерванное изменение откатано; прежнее состояние восстановлено."
 
-
 msgid "Could not restore the previous state of: %s. The snapshot is kept at %s."
 msgstr "Не удалось восстановить прежнее состояние: %s. Снимок сохранён в %s."
-
 
 msgid "The kept snapshot was discarded; the current state is left as it is."
 msgstr "Сохранённый снимок удалён; текущее состояние оставлено как есть."
 
-
 msgid "An earlier change was interrupted before it finished"
 msgstr "Более раннее изменение было прервано до завершения"
-
 
 msgid "was absent"
 msgstr "отсутствовал"
 
-
 msgid "Restore the previous state"
 msgstr "Восстановить прежнее состояние"
-
 
 msgid "Discard the kept snapshot and keep the current state?"
 msgstr "Удалить сохранённый снимок и оставить текущее состояние?"
 
-
 msgid "Discard"
 msgstr "Удалить"
-
 
 msgid "These files may be half-written. Restore the previous state, or discard the snapshot to keep what is on disk now."
 msgstr "Эти файлы могут быть записаны наполовину. Восстановите прежнее состояние либо удалите снимок, оставив то, что сейчас на диске."
@@ -2341,3 +2303,330 @@ msgstr "не удалось расшифровать ссылку Happ"
 
 msgid "Subscriptions updated: %d, ok: %d, failed: %d"
 msgstr "Обновлялось подписок: %d, успешно: %d, с ошибкой: %d"
+
+msgid "supported"
+msgstr "поддерживается"
+
+msgid "not supported, only VLESS with TLS or REALITY and Trojan with TLS over plain TCP"
+msgstr "не поддерживается: только VLESS с TLS или REALITY и Trojan с TLS поверх обычного TCP"
+
+msgid "DPI diagnostics are switched off in the Watchdog settings."
+msgstr "Диагностика DPI выключена в настройках Watchdog."
+
+msgid "Only links of Xray can be tested, and another engine is active."
+msgstr "Проверяются только ссылки Xray, а сейчас активно другое ядро."
+
+msgid "nfqws2 is not installed. Install zapret2 in /opt/zapret2 first."
+msgstr "nfqws2 не установлен. Сначала установите zapret2 в /opt/zapret2."
+
+msgid "The kernel has no NFQUEUE support. Install kmod-nft-queue."
+msgstr "В ядре нет поддержки NFQUEUE. Установите kmod-nft-queue."
+
+msgid "A program the test needs is missing: nft, curl, ip, flock, setsid, pgrep or lua."
+msgstr "Не хватает программы, нужной для проверки: nft, curl, ip, flock, setsid, pgrep или lua."
+
+msgid "The list of profiles is missing from the package."
+msgstr "В пакете нет списка профилей."
+
+msgid "Another test is running."
+msgstr "Уже идёт другая проверка."
+
+msgid "This version of zapret2 has not been checked with the profiles, or its Lua libraries were edited."
+msgstr "Эта версия zapret2 не проверялась с профилями, либо её Lua-библиотеки изменены."
+
+msgid "Xray is not installed."
+msgstr "Xray не установлен."
+
+msgid "Too little free memory for a second Xray."
+msgstr "Мало свободной памяти для второго Xray."
+
+msgid "Another packet handler, such as a running zapret2, already takes this connection. It was left alone."
+msgstr "Это соединение уже забирает другой обработчик пакетов, например работающий zapret2. Он не тронут."
+
+msgid "Other firewall or routing rules use the packet marks the test needs."
+msgstr "Метки пакетов, нужные для проверки, заняты другими правилами файрвола или маршрутизации."
+
+msgid "There is no free NFQUEUE number."
+msgstr "Нет свободного номера очереди NFQUEUE."
+
+msgid "The routing rules send marked packets another way, so the comparison would not be fair."
+msgstr "Правила маршрутизации отправляют помеченные пакеты другим путём, сравнение было бы нечестным."
+
+msgid "Xray was being replaced, and that goes first. Start the test again later."
+msgstr "В это время менялась версия Xray, она важнее. Запустите проверку позже."
+
+msgid "Only VLESS and Trojan are supported."
+msgstr "Поддерживаются только VLESS и Trojan."
+
+msgid "Only plain TCP without disguise is supported."
+msgstr "Поддерживается только обычный TCP без маскировки."
+
+msgid "Only TLS and REALITY are supported."
+msgstr "Поддерживаются только TLS и REALITY."
+
+msgid "The outbound works through another outbound."
+msgstr "Outbound работает через другой outbound."
+
+msgid "The outbound template sets socket options the test cannot keep."
+msgstr "Шаблон outbound задаёт параметры сокета, которые проверка не может сохранить."
+
+msgid "The outbound template sets a packet mark of its own."
+msgstr "Шаблон outbound задаёт собственную метку пакетов."
+
+msgid "The server address is IPv6, the test works over IPv4 only."
+msgstr "Адрес сервера IPv6, а проверка работает только по IPv4."
+
+msgid "The server address is not clear."
+msgstr "Не удалось разобрать адрес сервера."
+
+msgid "The outbound template gives several proxy outbounds, or the proxy is not the first one."
+msgstr "Шаблон outbound даёт несколько прокси, либо прокси в нём не первый."
+
+msgid "Xray does not support this link."
+msgstr "Xray не поддерживает эту ссылку."
+
+msgid "Wrong link id."
+msgstr "Неверный идентификатор ссылки."
+
+msgid "Unknown profile."
+msgstr "Неизвестный профиль."
+
+msgid "Wrong test id."
+msgstr "Неверный идентификатор проверки."
+
+msgid "This test is no longer kept."
+msgstr "Результат этой проверки уже удалён."
+
+msgid "The link is no longer in the list."
+msgstr "Ссылки больше нет в списке."
+
+msgid "The directory for the test could not be made."
+msgstr "Не удалось создать каталог для проверки."
+
+msgid "There is not enough space in /tmp."
+msgstr "Не хватает места в /tmp."
+
+msgid "The test could not be started."
+msgstr "Не удалось запустить проверку."
+
+msgid "The Xray configuration could not be made from the link."
+msgstr "Не удалось получить конфигурацию Xray из ссылки."
+
+msgid "Xray does not accept the test configuration."
+msgstr "Xray не принимает проверочную конфигурацию."
+
+msgid "There is no free local port."
+msgstr "Нет свободного локального порта."
+
+msgid "The test Xray did not start."
+msgstr "Проверочный Xray не запустился."
+
+msgid "The temporary firewall rules could not be loaded."
+msgstr "Не удалось загрузить временные правила файрвола."
+
+msgid "The name of the proxy server does not resolve to an address."
+msgstr "Имя прокси-сервера не преобразуется в адрес."
+
+msgid "The server showed a wrong certificate or key. The cause is the link or the server, not the way to it."
+msgstr "Сервер предъявил неверный сертификат или ключ. Причина в ссылке или сервере, а не в пути до него."
+
+msgid "There is no route to the server."
+msgstr "Нет маршрута до сервера."
+
+msgid "The test process stopped unexpectedly."
+msgstr "Процесс проверки неожиданно завершился."
+
+msgid "The test process was stopped from outside."
+msgstr "Процесс проверки остановлен извне."
+
+msgid "The test was interrupted and is not cleaned up yet. Clear the result or start another test, this removes what is left."
+msgstr "Проверка прервана, следы ещё не убраны. Очистите результат или запустите новую проверку, остатки будут удалены."
+
+msgid "The temporary rules or processes could not be removed. New tests are not allowed until they are. Run tproxy-manager-watchdog.sh dpi-stop on the router, or reboot it."
+msgstr "Не удалось удалить временные правила или процессы. До этого новые проверки запрещены. Выполните на роутере tproxy-manager-watchdog.sh dpi-stop или перезагрузите его."
+
+msgid "The link started to work without the profile as well."
+msgstr "Ссылка заработала и без профиля."
+
+msgid "There is no confirmation that the profile handled the connection."
+msgstr "Нет подтверждения, что профиль обработал соединение."
+
+msgid "With the profile, each time another check address answered."
+msgstr "С профилем каждый раз отвечал другой адрес проверки."
+
+msgid "The link worked with the profile once and failed the second time."
+msgstr "С профилем ссылка сработала один раз, а во второй нет."
+
+msgid "The server does not accept TCP connections. The profile changes only what is sent after that, so there was nothing to compare."
+msgstr "Сервер не принимает TCP-соединения. Профиль меняет только то, что отправляется после этого, поэтому сравнивать нечего."
+
+msgid "The server does not accept TCP connections, and the router does not reach the internet either."
+msgstr "Сервер не принимает TCP-соединения, и у роутера, похоже, нет интернета."
+
+msgid "The test connection went over IPv6 or another protocol, those packets were dropped."
+msgstr "Проверочное соединение пошло по IPv6 или другому протоколу, эти пакеты отброшены."
+
+msgid "The route, the server address or the firewall rules changed during the test."
+msgstr "Во время проверки изменились маршрут, адрес сервера или правила файрвола."
+
+msgid "The link or the settings changed during the test."
+msgstr "Во время проверки изменились ссылка или настройки."
+
+msgid "nfqws2 did not start or stopped during the test."
+msgstr "nfqws2 не запустился или остановился во время проверки."
+
+msgid "The test Xray stopped during the test."
+msgstr "Проверочный Xray остановился во время проверки."
+
+msgid "The time limit was reached."
+msgstr "Закончилось отведённое время."
+
+msgid "The test was cancelled."
+msgstr "Проверка отменена."
+
+msgid "Starting"
+msgstr "Запуск"
+
+msgid "Checking the link and the router"
+msgstr "Проверка ссылки и роутера"
+
+msgid "Attempt without the profile"
+msgstr "Попытка без профиля"
+
+msgid "Attempt with the profile"
+msgstr "Попытка с профилем"
+
+msgid "Repeat without the profile"
+msgstr "Повтор без профиля"
+
+msgid "Removing the temporary rules"
+msgstr "Удаление временных правил"
+
+msgid "With the profile the connection worked in 2 checks of 2, without it in 0 of 2. The profile is not applied to the working link."
+msgstr "С профилем связь прошла 2 из 2 проверок, без него — 0 из 2. Профиль не применён к рабочей ссылке."
+
+msgid "The link does not work with this profile either, though the profile did handle the connection."
+msgstr "С этим профилем ссылка тоже не работает, хотя профиль соединение обработал."
+
+msgid "The link works without the profile, but not every check address answers. The profile was not tried."
+msgstr "Ссылка работает без профиля, но отвечают не все адреса проверки. Профиль не проверялся."
+
+msgid "The link works without the profile. The profile was not tried."
+msgstr "Ссылка работает без профиля. Профиль не проверялся."
+
+msgid "This link cannot be tested."
+msgstr "Эту ссылку проверить нельзя."
+
+msgid "The test is not possible now."
+msgstr "Сейчас проверка невозможна."
+
+msgid "The test failed."
+msgstr "Проверка не удалась."
+
+msgid "No conclusion."
+msgstr "Вывода нет."
+
+msgid "no connection"
+msgstr "нет соединения"
+
+msgid "timed out"
+msgstr "истекло время"
+
+msgid "TLS error"
+msgstr "ошибка TLS"
+
+msgid "empty answer"
+msgstr "пустой ответ"
+
+msgid "connection broken"
+msgstr "соединение оборвано"
+
+msgid "wrong certificate"
+msgstr "неверный сертификат"
+
+msgid "error"
+msgstr "ошибка"
+
+msgid "Attempt"
+msgstr "Попытка"
+
+msgid "Profile"
+msgstr "Профиль"
+
+msgid "Check address"
+msgstr "Адрес проверки"
+
+msgid "Answer"
+msgstr "Ответ"
+
+msgid "Handled by the profile"
+msgstr "Обработано профилем"
+
+msgid "with"
+msgstr "с профилем"
+
+msgid "without"
+msgstr "без профиля"
+
+msgid "s"
+msgstr "с"
+
+msgid "The settings or the programs have changed since then, so this result no longer applies."
+msgstr "С тех пор изменились настройки или программы, этот результат больше не действует."
+
+msgid "profile"
+msgstr "профиль"
+
+msgid "DPI diagnostics"
+msgstr "Диагностика DPI"
+
+msgid "The test is temporary. The working connection and the rotation do not change."
+msgstr "Проверка временная. Рабочее соединение и ротация не изменятся."
+
+msgid "Cancel test"
+msgstr "Отменить"
+
+msgid "Clear result"
+msgstr "Очистить результат"
+
+msgid "The session has expired. Reload the page."
+msgstr "Сеанс истёк. Обновите страницу."
+
+msgid "The router did not answer."
+msgstr "Роутер не ответил."
+
+msgid "a test of one Xray link with nfqws2 from zapret2, started by hand"
+msgstr "ручная проверка одной ссылки Xray с nfqws2 из zapret2"
+
+msgid "ms"
+msgstr "мс"
+
+msgid "In one of the attempts not every request had an open connection to the server, so the attempts cannot be compared."
+msgstr "В одной из попыток не у каждого запроса было открытое соединение с сервером, поэтому попытки несравнимы."
+
+msgid "It is not known which way the test connection went, so the attempts cannot be compared."
+msgstr "Неизвестно, каким путём шло проверочное соединение, поэтому попытки несравнимы."
+
+msgid "curl did not report on every check address, so the attempts cannot be compared."
+msgstr "curl отчитался не о каждом адресе проверки, поэтому попытки несравнимы."
+
+msgid "no result"
+msgstr "нет результата"
+
+msgid "redirect"
+msgstr "перенаправление"
+
+msgid "access denied"
+msgstr "доступ запрещён"
+
+msgid "too many requests"
+msgstr "слишком много запросов"
+
+msgid "site error"
+msgstr "ошибка сайта"
+
+msgid "Saved result of an earlier test:"
+msgstr "Сохранённый результат прошлой проверки:"
+
+msgid "The check site answered through the link, but with a redirect, a refusal or an error. The link itself passes traffic; try another check address."
+msgstr "Сайт проверки ответил через ссылку перенаправлением, отказом или ошибкой. Сама ссылка пропускает трафик; попробуйте другой адрес проверки."

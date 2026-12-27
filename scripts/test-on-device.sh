@@ -76,6 +76,8 @@ copy "$ROOT/pkg/tproxy-manager/usr/libexec/tproxy-manager/hot-switch" "$TARGET:$
 # Staged, never run: the suite lifts one function out of it. Executing this file
 # would rewrite the router's own configuration.
 copy "$DEFAULTS_FILE" "$TARGET:$STAGE/uci-defaults"
+# The same for the removal script: the suite runs its part about DPI tests only.
+copy "$ROOT/pkg/tproxy-manager/CONTROL/prerm" "$TARGET:$STAGE/prerm"
 # The shipped templates, so a suite checks the working tree's copy rather than
 # whatever /etc happens to hold on this router.
 for shared_file in "$SHARE_DIR"/*; do
@@ -117,7 +119,7 @@ for suite in "$TESTS_DIR"/*.lua "$TESTS_DIR"/*.sh; do
       # libraries rather than the installed ones — otherwise a suite could pass
       # against a release that is already on the router while the change being
       # prepared is untested.
-      if ! run "LUA_PATH='$STAGED_LUA_PATH' TPM_STAGE_BIN=$STAGE/bin TPM_STAGE_LIBEXEC=$STAGE/libexec TPM_ASSEMBLE_CONFIG=$STAGE/libexec/assemble-config TPM_STAGE_DEFAULTS=$STAGE/uci-defaults TPM_STAGE_MODULES=$STAGE/lua/luci/model/cbi/tproxy_manager/modules TPM_STAGE_SHARE=$STAGE/share TPM_ENGINES_CONF=$STAGE/share/engines.conf TPM_STAGE_EXAMPLES=$STAGE/examples TPM_TEST_BASE=/tmp/tpm-test-run-sh sh $STAGE/tests/$name"; then
+      if ! run "LUA_PATH='$STAGED_LUA_PATH' TPM_STAGE_BIN=$STAGE/bin TPM_STAGE_LIBEXEC=$STAGE/libexec TPM_ASSEMBLE_CONFIG=$STAGE/libexec/assemble-config TPM_STAGE_DEFAULTS=$STAGE/uci-defaults TPM_STAGE_PRERM=$STAGE/prerm TPM_STAGE_MODULES=$STAGE/lua/luci/model/cbi/tproxy_manager/modules TPM_STAGE_SHARE=$STAGE/share TPM_ENGINES_CONF=$STAGE/share/engines.conf TPM_STAGE_EXAMPLES=$STAGE/examples TPM_TEST_BASE=/tmp/tpm-test-run-sh sh $STAGE/tests/$name"; then
         status=1
       fi
       ;;

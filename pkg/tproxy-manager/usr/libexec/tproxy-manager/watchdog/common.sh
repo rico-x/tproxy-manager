@@ -85,6 +85,12 @@ usage() {
   $0 test-link <line_hash>
   $0 apply-link <line_hash>
   $0 check-all
+  $0 dpi-capabilities
+  $0 dpi-start <line_hash> <profile_id>
+  $0 dpi-status <job_id>
+  $0 dpi-cancel <job_id>
+  $0 dpi-clear <job_id>
+  $0 dpi-stop
   $0 help
 EOF
 }

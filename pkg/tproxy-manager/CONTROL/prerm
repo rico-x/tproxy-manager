@@ -1,5 +1,21 @@
 #!/bin/sh
+# A DPI test still running takes its temporary rules and processes along, before an
+# upgrade as well: it would go on with the files of two versions. dpi-stop repeats the
+# cleaning for up to 20 seconds. If something is left even then, the state stays in
+# DPI_DIR: a package installed again finishes the cleaning by it.
+DPI_DIR=/tmp/tproxy-manager-dpi
+DPI_CLEAN=1
+if [ -d "$DPI_DIR/lock" ]; then
+  /usr/bin/tproxy-manager-watchdog.sh dpi-stop >/dev/null 2>&1 || DPI_CLEAN=0
+  if [ "$DPI_CLEAN" = 0 ]; then
+    DPI_JOB="$(tr -dc '0-9a-f' 2>/dev/null < "$DPI_DIR/lock/job")"
+    DPI_NOTE="DPI diagnostics: temporary rules or processes of a test could not be removed. State kept in $DPI_DIR. By hand: nft delete table inet tpm_dpi_$DPI_JOB; pkill -f $DPI_DIR/run-$DPI_JOB/; or reboot."
+    logger -t tproxy-manager -p daemon.err "$DPI_NOTE"
+    echo "$DPI_NOTE" >&2
+  fi
+fi
 [ "$PKG_UPGRADE" = "1" ] && exit 0
+[ "$DPI_CLEAN" = 0 ] || rm -rf "$DPI_DIR"
 if [ -x /usr/libexec/tproxy-manager/journal ]; then
   /usr/libexec/tproxy-manager/journal stop
 fi

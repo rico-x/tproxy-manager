@@ -14,6 +14,7 @@ local proxy_links = require "tproxy_manager.proxy_links"
 local xray_outbound = require "tproxy_manager.xray_outbound"
 local scan_progress = require "tproxy_manager.scan_progress"
 local messages = require "tproxy_manager.watchdog_messages"
+local dpi_view = require "tproxy_manager.dpi_view"
 local fs = require "nixio.fs"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
@@ -1609,6 +1610,7 @@ local function render(ctx)
   local share_export_entries = share.selected_entries(share.parse_links_file(links_path), share_cfg)
   local active_entry, active_detected_by = find_active_entry(links, status)
   local active_hash = active_entry and active_entry.hash or ""
+  local dpi_enabled = getu("watchdog_dpi_enabled", "0") == "1"
   local active_text = active_entry and active_source_text(sub_db, active_entry) or "-"
   local active_subscriptions = {}
 
@@ -2182,6 +2184,13 @@ local function render(ctx)
               pcdata(entry.hash), i == 1 and " disabled" or "",
               pcdata(entry.hash), i == #links and " disabled" or "")
           end
+          if dpi_enabled and not is_excluded_link and dpi_view.fits(entry.raw_link) then
+            local name = trim(entry.comment)
+            if name == "" then name = (entry.protocol_label or "") .. " " .. (entry.raw_link or ""):match("@([^/?#]+)") end
+            action_buttons = action_buttons .. string.format([[
+    <button type="button" class="cbi-button cbi-button-action" data-dpi="%s" data-name="%s">%s</button>]],
+              pcdata(entry.hash), pcdata(name), pcdata(_("DPI diagnostics")))
+          end
           rows[#rows + 1] = string.format([[
 <tr%s>
   <td data-th="]] .. pcdata(_("Source")) .. [[">%s</td>
@@ -2293,6 +2302,7 @@ local function render(ctx)
   });
 })();
 </script>]]
+      if dpi_enabled then rows[#rows + 1] = dpi_view.window(_, pcdata) end
       rows[#rows + 1] = "<details class='wd-details'><summary>" .. _("LINKS_FILE editor") .. "</summary><div class='box editor-wrap editor-wide' style='margin-top:.5rem'>"
       rows[#rows + 1] = string.format("<div class='wd-grid'><label>LINKS_FILE</label><input type='text' name='watchdog_links_file' value='%s'></div>", pcdata(links_path))
       rows[#rows + 1] = "<div style='margin:.5rem 0;color:var(--tpm-muted)'>" .. _("For bulk paste: one proxy link per line. Empty lines and lines starting with # are allowed.") .. "</div>"
@@ -2473,6 +2483,7 @@ local function render(ctx)
       </select>
       <label>%s</label><input type="checkbox" name="watchdog_country_check" value="1" %s>
       <label title="%s">%s</label><span><input type="checkbox" name="watchdog_prefer_country" value="1" title="%s" %s> %s</span>
+      <label>%s</label><span><input type="checkbox" name="watchdog_dpi_enabled" value="1" %s> <small>%s</small></span>
       <label>%s</label><input type="checkbox" name="watchdog_exclude_dead" value="1" %s>
       <label>%s</label><input type="number" min="0" name="watchdog_dead_cooldown_hours" value="%s">
       <label>%s</label><input type="number" min="0" max="59" name="watchdog_dead_cooldown_minutes" value="%s">
@@ -2540,6 +2551,9 @@ local function render(ctx)
         country_hint,
         getu("watchdog_prefer_country", "0") == "1" and "checked" or "",
         pcdata(countries.home or ""),
+        pcdata(_("DPI diagnostics")),
+        dpi_enabled and "checked" or "",
+        pcdata(_("a test of one Xray link with nfqws2 from zapret2, started by hand")),
         pcdata(_("Exclude dead links")),
         getu("watchdog_exclude_dead", "0") == "1" and "checked" or "",
         pcdata(_("Exclusion period: hours")),

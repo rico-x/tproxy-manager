@@ -27,6 +27,7 @@ Main features:
 - Router-side subscription sharing for v2RayTun, Happ, Shadowrocket, v2Box, and V2rayNG clients.
 - Happ subscriptions with regular `https://` URLs, encrypted `happ://crypt*` URLs, and Xray-like JSON responses.
 - Batch proxy checks through one test instance with separate outbound tags and SOCKS ports.
+- Manual DPI diagnostics of one Xray link: a comparison with and without `nfqws2` from zapret2.
 - Active-link selection modes: ordered, random, and fastest.
 - Transactional saves: an operation that touches several files copies them to persistent storage first, and on failure either puts the previous state back or says plainly that it could not.
 - Recovery from the UI for a change that was interrupted mid-write.
@@ -621,6 +622,57 @@ While checking a link, Watchdog learns the country it goes out from: `https://ww
 - The country is set by the link applied by hand and is shown next to the option. Automatic switching does not change it: if a rotation had to leave the country, the next one looks for it again. If no country is set, the one of the current link is used. The return happens at the next rotation; a working connection is not switched for it.
 - Countries are kept in `/etc/tproxy-manager/watchdog.countries` and survive a reboot. Another address that answers with `loc=XX` can be set through UCI: `watchdog_country_url`.
 
+### DPI Diagnostics
+
+A test of one failing Xray link, started by hand: does it get through when the first TLS packets are processed by `nfqws2` from [zapret2](https://github.com/bol-van/zapret2)? The test repairs nothing: the profile is not applied to the working link, and the working connection, the rotation, the settings and the installed zapret2 do not change.
+
+It is off by default. `DPI diagnostics` in the Watchdog settings turns it on, and a button of the same name appears in the link rows. While the option is off, it has no processes, no `nft` rules and makes no requests.
+
+What it needs:
+
+- Xray as the active engine and a VLESS or Trojan link over plain TCP with TLS or REALITY. WebSocket, gRPC, XHTTP, QUIC and IPv6 server addresses are not supported;
+- zapret2 1.0.7, 1.0.8 or 1.0.9 in `/opt/zapret2` with unmodified `zapret-lib.lua` and `zapret-antidpi.lua`. The package does not install it. The zapret2 service need not run: if it already handles the port of this server, the test refuses to start and leaves it alone;
+- `kmod-nft-queue` and at least 48 MB of available memory: a second Xray runs during the test.
+
+How it works. A temporary Xray opens the link without the profile (A), then with it (B), and then both once more. The addresses come from `CHECK_URL`. If the link works at once, the profile is not tried. A test usually takes up to 30 seconds, 90 at most. The window may be closed: the test goes on, and its result is kept in RAM for a day, the latest 20 at most.
+
+| Result | What it means |
+| --- | --- |
+| `With the profile the connection worked in 2 checks of 2, without it in 0 of 2` | the profile helped this time, and it is confirmed that it handled this very connection. This speaks for interference with TLS on the way but does not prove it |
+| `The link does not work with this profile either` | the profile worked but did not help. Try the other one; the cause may also be the server or a block by address |
+| `The link works without the profile` | the link is fine now |
+| `No conclusion` | there was nothing to compare, and the reason is given: an attempt had no TCP connection, the check site answered with a redirect, a refusal or an error, `curl` did not report on every address, the link came back by itself, the route changed and so on |
+| `The test failed`, a wrong certificate or key | the cause is the link or the server, not the way to it |
+| `The test is not possible now` | a program or memory is missing, or another handler has the connection |
+
+One reset or timeout says nothing about DPI, so the test never concludes that from it. If a block does not act every time, repeated tests may differ.
+
+The same from the command line, with answers in JSON:
+
+```sh
+/usr/bin/tproxy-manager-watchdog.sh dpi-capabilities
+/usr/bin/tproxy-manager-watchdog.sh dpi-start <line_hash> tls_split_1
+/usr/bin/tproxy-manager-watchdog.sh dpi-status <job_id> [check]
+/usr/bin/tproxy-manager-watchdog.sh dpi-cancel <job_id>
+/usr/bin/tproxy-manager-watchdog.sh dpi-clear <job_id>
+```
+
+Profiles: `tls_split_1` cuts the first TLS packet into parts, `tls_disorder_1` also sends them in reverse order. `<line_hash>` is the MD5 of the link without its comment. `dpi-status` only reads the state; with `check` the answer also has `outdated`: whether the link, the check addresses or the programs have changed since.
+
+After a crash. The temporary rules live in a table of their own, `tpm_dpi_<id>`, and touch only the marked packets of the test Xray. If the processes of a test are killed, the rules stay but let traffic through. The next start, a cancel or clearing the result removes them, and by hand:
+
+```sh
+/usr/bin/tproxy-manager-watchdog.sh dpi-stop
+nft list tables | grep tpm_dpi_
+pgrep -f /tmp/tproxy-manager-dpi/run-
+```
+
+`dpi-stop` repeats the cleaning for up to 20 seconds and fails when something is left; until the cleaning is confirmed, no new test starts. The last two commands should print nothing.
+
+Removing or upgrading the package during a test stops the test first, in the same way. If the rules could not be removed, syslog says so and the state stays in `/tmp/tproxy-manager-dpi`: a package installed again finishes the cleaning at the first start of a test or with `dpi-stop`.
+
+A reboot removes everything as well: nothing is written to flash.
+
 ### Templates
 
 ![Watchdog outbounds template](docs/screenshots/placeholder-watchdog-outbounds-template.png)
@@ -718,6 +770,7 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | Mihomo version helper | `/usr/bin/tproxy-manager-mihomo-version.lua` |
 | sing-box version helper | `/usr/bin/tproxy-manager-singbox-version.lua` |
 | Watchdog libs | `/usr/libexec/tproxy-manager/watchdog/*` |
+| DPI diagnostics (RAM) | `/tmp/tproxy-manager-dpi` |
 | Connection journal | `/usr/libexec/tproxy-manager/journal`, `/etc/init.d/tproxy-manager-journal` |
 | Journal records (RAM) | `/var/run/tproxy-manager-journal` |
 | Link converter | `/usr/bin/vless2json.sh` |
@@ -834,6 +887,9 @@ Suites in `tests/`:
 | `scan-progress.sh` | progress of a full check: the checker's counters and what LuCI shows, an interrupted check included |
 | `watchdog-link-counts.lua` | link counts of a subscription by state |
 | `watchdog-long-commands.lua` | a long Watchdog command does not hold the page and finishes in the background |
+| `dpi-job.sh` | DPI diagnostics with stand-ins: the decisions of the comparison, refusals, the life of a job and its cleaning |
+| `dpi-outbound.sh` | DPI diagnostics: which links qualify, the test config on real Xray versions, the choice of marks and queue |
+| `dpi-stand.sh` | DPI diagnostics with the real `nfqws2`, Xray and NFQUEUE. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:
 

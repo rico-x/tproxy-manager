@@ -513,6 +513,38 @@ function action_scan_progress()
     }))
 end
 
+-- DPI diagnostics of one link, for its window in the Watchdog tab. GET shows the
+-- state, POST with the session token starts, cancels or clears a test. The browser
+-- sends ids only; the script checks them again.
+function action_dpi()
+    local post = http.getenv("REQUEST_METHOD") == "POST"
+    if http.header then http.header("Cache-Control", "no-store") end
+    if post then
+        local token = csrf_token()
+        if token == "" or http.formvalue("token") ~= token then
+            http.status(403, "Forbidden")
+            http.prepare_content("text/plain")
+            http.write("")
+            return
+        end
+    end
+    local hash = trim(http.formvalue("hash"))
+    local payload = require("tproxy_manager.dpi_view").answer({
+        hash = hash,
+        -- Reads the whole list, so it is called for the opening of the window only.
+        find_link = function()
+            local links = trim(uci:get(PKG, "main", "watchdog_links_file"))
+            return require("tproxy_manager.proxy_links").find_by_hash(
+                fs.readfile(links ~= "" and links or DEFAULT_LINKS_FILE) or "", hash)
+        end,
+        action = post and http.formvalue("action") or nil,
+        profile = trim(http.formvalue("profile")),
+        job = trim(http.formvalue("job")),
+    }, require("luci.model.cbi.tproxy_manager.modules.watchdog_helpers").run_watchdog_command, _, pcdata)
+    http.prepare_content("application/json")
+    http.write(require("luci.jsonc").stringify(payload))
+end
+
 function index()
     if not fs.access("/etc/config/tproxy-manager") then
         entry({"admin","network","tproxy_manager"}, firstchild(), _("TPROXY Manager"), 90)
@@ -523,6 +555,7 @@ function index()
     entry({"admin","network","tproxy_manager_backup_upload"}, call("action_backup_upload"), nil).leaf = true
     entry({"admin","network","tproxy_manager_journal"}, call("action_journal_data"), nil).leaf = true
     entry({"admin","network","tproxy_manager_scan"}, call("action_scan_progress"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_dpi"}, call("action_dpi"), nil).leaf = true
     entry({"tproxy-manager","happ-capture"}, call("action_happ_capture"), nil).leaf = true
     entry({"tproxy-manager","subscription"}, call("action_subscription_share"), nil).leaf = true
 end

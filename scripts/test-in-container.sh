@@ -79,7 +79,7 @@ chmod +x $S/bin/* $S/libexec/assemble-config $S/libexec/geo-fetch $S/libexec/hot
 # TPM_DISPOSABLE unlocks cases that replace binaries and restart services.
 export TPM_ENGINES=/engines TPM_DISPOSABLE=1
 export LUA_PATH="$S/lua/?.lua;;" TPM_STAGE_BIN=$S/bin TPM_STAGE_LIBEXEC=$S/libexec \
-  TPM_ASSEMBLE_CONFIG=$S/libexec/assemble-config TPM_STAGE_DEFAULTS=$S/uci-defaults \
+  TPM_ASSEMBLE_CONFIG=$S/libexec/assemble-config TPM_STAGE_DEFAULTS=$S/uci-defaults TPM_STAGE_PRERM=$P/CONTROL/prerm \
   TPM_STAGE_MODULES=$S/lua/luci/model/cbi/tproxy_manager/modules \
   TPM_STAGE_SHARE=$S/share TPM_ENGINES_CONF=$S/share/engines.conf TPM_STAGE_EXAMPLES=$S/examples TPM_TEST_BASE=/tmp/tpm-test-run
 

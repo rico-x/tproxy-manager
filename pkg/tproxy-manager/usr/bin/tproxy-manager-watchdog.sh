@@ -9,6 +9,15 @@ WATCHDOG_LIB_DIR="/usr/libexec/tproxy-manager/watchdog"
     exit 1
 }
 
+# DPI diagnostics keep their own files and load only what a command needs.
+case "${1:-}" in
+    dpi-*)
+        . "$WATCHDOG_LIB_DIR/dpi.sh"
+        dpi_main "$@"
+        exit
+        ;;
+esac
+
 . "$WATCHDOG_LIB_DIR/common.sh"
 . "$WATCHDOG_LIB_DIR/render_apply.sh"
 . "$WATCHDOG_LIB_DIR/probe.sh"

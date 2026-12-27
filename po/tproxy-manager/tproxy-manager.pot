@@ -1466,7 +1466,6 @@ msgstr ""
 msgid "new"
 msgstr ""
 
-
 msgid "new file, will be created"
 msgstr ""
 
@@ -1560,110 +1559,83 @@ msgstr ""
 msgid "%s could not be stopped"
 msgstr ""
 
-
 msgid "%s did not come back up"
 msgstr ""
-
 
 msgid "%s did not start; ROLLBACK INCOMPLETE: %s. Check the engine and service status manually."
 msgstr ""
 
-
 msgid "%s did not start; reverted to %s."
 msgstr ""
-
 
 msgid "%s install failed."
 msgstr ""
 
-
 msgid "%s installed."
 msgstr ""
-
 
 msgid "%s is already listed in %s"
 msgstr ""
 
-
 msgid "Binary is not installed: %s"
 msgstr ""
-
 
 msgid "Failed to add %s to %s"
 msgstr ""
 
-
 msgid "Failed to clear the log."
 msgstr ""
-
 
 msgid "Failed to delete the subscription."
 msgstr ""
 
-
 msgid "Failed to delete the subscription: the link list could not be resynchronised; the previous state was restored."
 msgstr ""
-
 
 msgid "Failed to save settings, and the previous file could not be restored:"
 msgstr ""
 
-
 msgid "Failed to save settings; the previous file was restored but its permissions could not be secured:"
 msgstr ""
-
 
 msgid "Failed to save shared subscription settings, and the previous file could not be restored:"
 msgstr ""
 
-
 msgid "Failed to save shared subscription settings; the previous file was restored but its permissions could not be secured:"
 msgstr ""
-
 
 msgid "Failed to save the engine selection - no services were restarted."
 msgstr ""
 
-
 msgid "Failed to stage the engine switch - nothing was changed."
 msgstr ""
-
 
 msgid "Latest %s version is not available."
 msgstr ""
 
-
 msgid "No version manager configured for %s."
 msgstr ""
-
 
 msgid "ROLLBACK INCOMPLETE: the previous state of these files could not be restored: %s"
 msgstr ""
 
-
 msgid "Settings saved, but the configuration file permissions could not be secured."
 msgstr ""
-
 
 msgid "Shared subscription settings saved, but the file permissions could not be secured:"
 msgstr ""
 
-
 msgid "Still running and holding the TPROXY port: %s."
 msgstr ""
-
 
 msgid "Warning: %s"
 msgstr ""
 
-
 msgid "could not restart %s"
 msgstr ""
 
-
 msgid "the previous configuration could NOT be restored"
 msgstr ""
-
 
 msgid "the restored configuration file permissions could not be secured"
 msgstr ""
@@ -1671,10 +1643,8 @@ msgstr ""
 msgid "Could not create a rollback snapshot: %s"
 msgstr ""
 
-
 msgid "The previous contents are kept here: %s"
 msgstr ""
-
 
 msgid "The subscription list is busy with another operation. Try again in a moment."
 msgstr ""
@@ -1685,34 +1655,26 @@ msgstr ""
 msgid "The interrupted change was rolled back; the previous state is restored."
 msgstr ""
 
-
 msgid "Could not restore the previous state of: %s. The snapshot is kept at %s."
 msgstr ""
-
 
 msgid "The kept snapshot was discarded; the current state is left as it is."
 msgstr ""
 
-
 msgid "An earlier change was interrupted before it finished"
 msgstr ""
-
 
 msgid "was absent"
 msgstr ""
 
-
 msgid "Restore the previous state"
 msgstr ""
-
 
 msgid "Discard the kept snapshot and keep the current state?"
 msgstr ""
 
-
 msgid "Discard"
 msgstr ""
-
 
 msgid "These files may be half-written. Restore the previous state, or discard the snapshot to keep what is on disk now."
 msgstr ""
@@ -2319,4 +2281,331 @@ msgid "could not decrypt the Happ link"
 msgstr ""
 
 msgid "Subscriptions updated: %d, ok: %d, failed: %d"
+msgstr ""
+
+msgid "supported"
+msgstr ""
+
+msgid "not supported, only VLESS with TLS or REALITY and Trojan with TLS over plain TCP"
+msgstr ""
+
+msgid "DPI diagnostics are switched off in the Watchdog settings."
+msgstr ""
+
+msgid "Only links of Xray can be tested, and another engine is active."
+msgstr ""
+
+msgid "nfqws2 is not installed. Install zapret2 in /opt/zapret2 first."
+msgstr ""
+
+msgid "The kernel has no NFQUEUE support. Install kmod-nft-queue."
+msgstr ""
+
+msgid "A program the test needs is missing: nft, curl, ip, flock, setsid, pgrep or lua."
+msgstr ""
+
+msgid "The list of profiles is missing from the package."
+msgstr ""
+
+msgid "Another test is running."
+msgstr ""
+
+msgid "This version of zapret2 has not been checked with the profiles, or its Lua libraries were edited."
+msgstr ""
+
+msgid "Xray is not installed."
+msgstr ""
+
+msgid "Too little free memory for a second Xray."
+msgstr ""
+
+msgid "Another packet handler, such as a running zapret2, already takes this connection. It was left alone."
+msgstr ""
+
+msgid "Other firewall or routing rules use the packet marks the test needs."
+msgstr ""
+
+msgid "There is no free NFQUEUE number."
+msgstr ""
+
+msgid "The routing rules send marked packets another way, so the comparison would not be fair."
+msgstr ""
+
+msgid "Xray was being replaced, and that goes first. Start the test again later."
+msgstr ""
+
+msgid "Only VLESS and Trojan are supported."
+msgstr ""
+
+msgid "Only plain TCP without disguise is supported."
+msgstr ""
+
+msgid "Only TLS and REALITY are supported."
+msgstr ""
+
+msgid "The outbound works through another outbound."
+msgstr ""
+
+msgid "The outbound template sets socket options the test cannot keep."
+msgstr ""
+
+msgid "The outbound template sets a packet mark of its own."
+msgstr ""
+
+msgid "The server address is IPv6, the test works over IPv4 only."
+msgstr ""
+
+msgid "The server address is not clear."
+msgstr ""
+
+msgid "The outbound template gives several proxy outbounds, or the proxy is not the first one."
+msgstr ""
+
+msgid "Xray does not support this link."
+msgstr ""
+
+msgid "Wrong link id."
+msgstr ""
+
+msgid "Unknown profile."
+msgstr ""
+
+msgid "Wrong test id."
+msgstr ""
+
+msgid "This test is no longer kept."
+msgstr ""
+
+msgid "The link is no longer in the list."
+msgstr ""
+
+msgid "The directory for the test could not be made."
+msgstr ""
+
+msgid "There is not enough space in /tmp."
+msgstr ""
+
+msgid "The test could not be started."
+msgstr ""
+
+msgid "The Xray configuration could not be made from the link."
+msgstr ""
+
+msgid "Xray does not accept the test configuration."
+msgstr ""
+
+msgid "There is no free local port."
+msgstr ""
+
+msgid "The test Xray did not start."
+msgstr ""
+
+msgid "The temporary firewall rules could not be loaded."
+msgstr ""
+
+msgid "The name of the proxy server does not resolve to an address."
+msgstr ""
+
+msgid "The server showed a wrong certificate or key. The cause is the link or the server, not the way to it."
+msgstr ""
+
+msgid "There is no route to the server."
+msgstr ""
+
+msgid "The test process stopped unexpectedly."
+msgstr ""
+
+msgid "The test process was stopped from outside."
+msgstr ""
+
+msgid "The test was interrupted and is not cleaned up yet. Clear the result or start another test, this removes what is left."
+msgstr ""
+
+msgid "The temporary rules or processes could not be removed. New tests are not allowed until they are. Run tproxy-manager-watchdog.sh dpi-stop on the router, or reboot it."
+msgstr ""
+
+msgid "The link started to work without the profile as well."
+msgstr ""
+
+msgid "There is no confirmation that the profile handled the connection."
+msgstr ""
+
+msgid "With the profile, each time another check address answered."
+msgstr ""
+
+msgid "The link worked with the profile once and failed the second time."
+msgstr ""
+
+msgid "The server does not accept TCP connections. The profile changes only what is sent after that, so there was nothing to compare."
+msgstr ""
+
+msgid "The server does not accept TCP connections, and the router does not reach the internet either."
+msgstr ""
+
+msgid "The test connection went over IPv6 or another protocol, those packets were dropped."
+msgstr ""
+
+msgid "The route, the server address or the firewall rules changed during the test."
+msgstr ""
+
+msgid "The link or the settings changed during the test."
+msgstr ""
+
+msgid "nfqws2 did not start or stopped during the test."
+msgstr ""
+
+msgid "The test Xray stopped during the test."
+msgstr ""
+
+msgid "The time limit was reached."
+msgstr ""
+
+msgid "The test was cancelled."
+msgstr ""
+
+msgid "Starting"
+msgstr ""
+
+msgid "Checking the link and the router"
+msgstr ""
+
+msgid "Attempt without the profile"
+msgstr ""
+
+msgid "Attempt with the profile"
+msgstr ""
+
+msgid "Repeat without the profile"
+msgstr ""
+
+msgid "Removing the temporary rules"
+msgstr ""
+
+msgid "With the profile the connection worked in 2 checks of 2, without it in 0 of 2. The profile is not applied to the working link."
+msgstr ""
+
+msgid "The link does not work with this profile either, though the profile did handle the connection."
+msgstr ""
+
+msgid "The link works without the profile, but not every check address answers. The profile was not tried."
+msgstr ""
+
+msgid "The link works without the profile. The profile was not tried."
+msgstr ""
+
+msgid "This link cannot be tested."
+msgstr ""
+
+msgid "The test is not possible now."
+msgstr ""
+
+msgid "The test failed."
+msgstr ""
+
+msgid "No conclusion."
+msgstr ""
+
+msgid "no connection"
+msgstr ""
+
+msgid "timed out"
+msgstr ""
+
+msgid "TLS error"
+msgstr ""
+
+msgid "empty answer"
+msgstr ""
+
+msgid "connection broken"
+msgstr ""
+
+msgid "wrong certificate"
+msgstr ""
+
+msgid "error"
+msgstr ""
+
+msgid "Attempt"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "Check address"
+msgstr ""
+
+msgid "Answer"
+msgstr ""
+
+msgid "Handled by the profile"
+msgstr ""
+
+msgid "with"
+msgstr ""
+
+msgid "without"
+msgstr ""
+
+msgid "s"
+msgstr ""
+
+msgid "The settings or the programs have changed since then, so this result no longer applies."
+msgstr ""
+
+msgid "profile"
+msgstr ""
+
+msgid "DPI diagnostics"
+msgstr ""
+
+msgid "The test is temporary. The working connection and the rotation do not change."
+msgstr ""
+
+msgid "Cancel test"
+msgstr ""
+
+msgid "Clear result"
+msgstr ""
+
+msgid "The session has expired. Reload the page."
+msgstr ""
+
+msgid "The router did not answer."
+msgstr ""
+
+msgid "a test of one Xray link with nfqws2 from zapret2, started by hand"
+msgstr ""
+
+msgid "ms"
+msgstr ""
+
+msgid "In one of the attempts not every request had an open connection to the server, so the attempts cannot be compared."
+msgstr ""
+
+msgid "It is not known which way the test connection went, so the attempts cannot be compared."
+msgstr ""
+
+msgid "curl did not report on every check address, so the attempts cannot be compared."
+msgstr ""
+
+msgid "no result"
+msgstr ""
+
+msgid "redirect"
+msgstr ""
+
+msgid "access denied"
+msgstr ""
+
+msgid "too many requests"
+msgstr ""
+
+msgid "site error"
+msgstr ""
+
+msgid "Saved result of an earlier test:"
+msgstr ""
+
+msgid "The check site answered through the link, but with a redirect, a refusal or an error. The link itself passes traffic; try another check address."
 msgstr ""
