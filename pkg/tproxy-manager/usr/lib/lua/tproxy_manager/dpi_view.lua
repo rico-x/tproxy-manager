@@ -30,6 +30,13 @@ end
 -- converter makes of the link decides when the test starts.
 function M.fits(link) return traits(link) and tostring(link):find("^%a+://[^@]+@[^/?#]") ~= nil end
 
+-- Whether the row of a link gets the button. A strategy is the last resort, so only a link
+-- that failed its last check has one, and a link that has a strategy already: it could not
+-- be changed or taken away otherwise. A link that was not checked yet waits for its check.
+function M.offered(link, state, bound)
+  return M.fits(link) and (bound ~= nil or type(state) == "table" and state.LAST_STATUS == "dead")
+end
+
 function M.support(link, _)
   local ok, scheme, transport, security = traits(link)
   local name = table.concat({ scheme == "trojan" and "Trojan" or (scheme or "?"):upper(), transport:upper(), security:upper() }, ", ")
@@ -82,6 +89,8 @@ function M.reason_text(code, _)
     spawn_failed = _("The test could not be started."),
     strategy_start = _("The rules or the nfqws2 of the strategy did not start."),
     link_ambiguous = _("Several links of the list give the same connection, so it is not clear which of them has the traffic. Nothing was applied by itself; apply the link you need."),
+    link_unbound = _("The working link had a strategy that is no longer given to it. The strategy was switched off; give the link one again if it does not work."),
+    mark_unclear = _("The working outbound has a packet mark, and it is not known whether it is yours or was left by a strategy. It was not changed. If it is not yours, apply the link again."),
     link_unknown = _("No link of the list gives the working connection. Apply the link you need."),
     watchdog_busy = _("The Watchdog is busy. Apply the link again."),
     render = _("The Xray configuration could not be made from the link."),

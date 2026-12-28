@@ -628,7 +628,7 @@ While checking a link, Watchdog learns the country it goes out from: `https://ww
 
 When the provider cuts an Xray link, a strategy of `nfqws2` from [zapret2](https://github.com/bol-van/zapret2) can be found for it and bound to it. The checks of the link and the working traffic through it then use this strategy. Other links and the rest of the router's traffic are not touched.
 
-It is off by default. `DPI bypass` in the Watchdog settings turns it on, and a button of the same name appears in the link rows. While the option is off, there is no button, no process and no `nft` rule; bound strategies are kept but not used. When the router has no zapret2, the commands that install it are shown next to the option and in the window of a link.
+It is off by default. The mode is experimental. `DPI bypass (experimental)` in the Watchdog settings turns it on, and a `DPI bypass` button appears in the link list. It is the last resort, so only the links that failed their last check have it. Links that work and links not checked yet do not. A link with a bound strategy always keeps the button, with a `✓` and the strategy itself in the tooltip: that is where the strategy is changed or removed. While the option is off, there is no button, no process and no `nft` rule; bound strategies are kept but not used. When the router has no zapret2, the commands that install it are shown next to the option and in the window of a link.
 
 What it needs:
 
@@ -653,7 +653,7 @@ A search and a check do not change the working connection, the rotation and the 
 - With a strategy the connection to the server uses IPv4 only.
 - `Take the strategy away` returns the link to normal work. If it does not pass the check without the strategy, the working traffic stays with it until another link is applied, and the window says so.
 - When a link is edited in the list, its strategy stays with it. A link of a subscription whose text changed there is another link, and the strategy has to be bound again; it is in the list of working ones.
-- Bindings and the list are kept in `/etc/tproxy-manager/dpi-strategies` and are a part of the backup. The list holds 50 strategies at most. When a backup is restored, the rules and `nfqws2` for the working link are made anew. If that fails, the page gives the reason, and the link stays without the bypass.
+- Bindings and the list are kept in `/etc/tproxy-manager/dpi-strategies` and are a part of the backup. The list holds 50 strategies at most. When a backup is restored, the rules and `nfqws2` for the working link are made anew. If that fails, the page gives the reason, and the link stays without the bypass. The packet mark the strategy left in the Xray configuration is then removed, and the page warns about it. Marks you set in the template or in the outbound are not changed. When the backup does not tell whose mark it is, the mark stays, and the page asks to apply the link again.
 - The working link is recognized by the whole connection in the Xray configuration: server, account, transport, security and the other settings. If several links of the list give the same connection and even the name does not tell them apart, nothing is applied by itself and the page says so. Apply the link you need.
 
 | Result | What it means |

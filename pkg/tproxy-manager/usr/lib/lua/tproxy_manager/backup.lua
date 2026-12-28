@@ -51,6 +51,7 @@ local DEFAULT_SHARE_FILE = BASE_DIR .. "/watchdog-share.json"
 local DEFAULT_SUBS_FILE  = BASE_DIR .. "/watchdog-subscriptions.json"
 -- Checked line by line whenever it is read, see dpi_strategies.lua.
 local DPI_FILE           = BASE_DIR .. "/dpi-strategies"
+local DPI_LIVE           = BASE_DIR .. "/dpi-live"
 
 M.SCHEMA_VERSION = 1
 M.MODULE_ORDER   = { "core", "xray", "mihomo", "singbox", "watchdog", "geo" }
@@ -488,7 +489,11 @@ function M.export()
   if not write_checked(stage .. "/uci.json", jsonc.stringify(uci_map, true)) then
     return abort("failed to write the configuration snapshot into the backup")
   end
+  -- The packet mark of the strategy in use, 0 without one: M.restore_dpi() tells by it
+  -- a mark of ours from one of the user's.
+  local _hash, own, _own, _queue, aside = read_file(DPI_LIVE):match("^(%x+) (%d+) (%d+) (%d+) (%d+) ")
   if not write_checked(stage .. "/manifest.json", jsonc.stringify({
+    dpi_mark        = own and tonumber(own) + tonumber(aside) or 0,
     schema_version  = M.SCHEMA_VERSION,
     package_version = package_version(),
     created_at      = os.time(),
@@ -1050,9 +1055,9 @@ end
 -- The DPI bypass of the working link after M.apply() and before the services start: the
 -- packet mark in the restored outbound needs rules and a handler made for this router now.
 -- Returns whether Xray has to be restarted, and the reason when the link was left without
--- its strategy.
-function M.restore_dpi()
-  local out = sys.exec("/usr/bin/tproxy-manager-watchdog.sh dpi-restore 2>/dev/null") or ""
+-- its strategy. record: the fourth value of M.apply().
+function M.restore_dpi(record)
+  local out = sys.exec("/usr/bin/tproxy-manager-watchdog.sh dpi-restore " .. utils.shellescape(tostring(record or "")) .. " 2>/dev/null") or ""
   local answer = jsonc.parse(out)
   if type(answer) ~= "table" then return false, "spawn_failed" end
   return answer.changed == true, answer.reason ~= "" and answer.reason or nil
@@ -1112,6 +1117,9 @@ end
 --    import (rollback/ included).
 -- Returns (true, touched) on success, matching the previous contract, or
 -- (false, err) - err is a plain string, never partial success.
+-- After (true, touched) come a warning about permissions, if any, and what the archive
+-- says about the packet mark of the outbound: a number, "archive" for one that says
+-- nothing, "kept" when the outbound file was not in the archive.
 function M.apply(token)
   if not valid_token(token) then return false, "pending import not found or expired" end
 
@@ -1331,7 +1339,16 @@ function M.apply(token)
   utils.snapshot_discard(store)
   unlock()
   M.cancel(token)
-  return true, diff.touched, perm_warning
+  local outbound = trim(uci:get(PKG, "main", "watchdog_outbound_file") or "")
+  if (uci:get(PKG, "main", "proxy_engine") or "xray") ~= "xray" then
+    outbound = trim(uci:get(PKG, "main", "xray_profile_outbound_file") or "")
+  end
+  if outbound == "" then outbound = XRAY_DIR .. "/04_outbounds.json" end
+  local record = "kept"
+  for _, entry in ipairs(diff.manifest.files or {}) do
+    if "/" .. entry.path == outbound then record = tonumber(diff.manifest.dpi_mark) or "archive" end
+  end
+  return true, diff.touched, perm_warning, record
 end
 
 return M

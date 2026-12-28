@@ -274,12 +274,34 @@ live_drop() {
     return 0
 }
 
+# Whose mark a configuration has, see mark_owner() in dpi.lua. The record is what the
+# backup says, "archive" when it says nothing, "kept" when the configuration was not in the
+# backup and still goes with the lane of this router. Without a record it is not known.
+live_owner() { # <outbound file> <record>
+    case "$2" in
+        kept) owner_record=0; ! live_read || owner_record="$((LIVE_M + LIVE_ASIDE))" ;;
+        archive) owner_record="" ;;
+        *) owner_record="$2" ;;
+    esac
+    owner_dir="$(mktemp -d /tmp/tproxy-manager-dpi-active.XXXXXX)" || return 1
+    # What the template itself gives, by a link of the same kind that leads nowhere.
+    owner_link="vless://00000000-0000-4000-8000-000000000000@192.0.2.1:443?type=tcp&security=tls"
+    [ "$(jsonfilter -q -i "$1" -e '@.outbounds[@.tag="proxy"].protocol')" != trojan ] \
+        || owner_link="trojan://none@192.0.2.1:443?type=tcp&security=tls"
+    printf '%s\n' "$owner_link" > "$owner_dir/link"
+    "$VLESS2JSON" -r "$owner_dir/link" -t "$(outbound_template_for_link "$owner_link")" > "$owner_dir/config" 2>/dev/null
+    lua_dpi owner "$1" "$owner_record" "$owner_dir/config"
+    rm -rf "$owner_dir"
+}
+
 # Makes the lane anew for a configuration that came from a backup: its mark was chosen for
 # the rules and the lane of another day or another router. Without a strategy for the link,
-# or when it is not clear which link it is, the mark goes away. Sets LIVE_CHANGED when the file was changed. False, with LANE_WHY,
+# or when it is not clear which link it is, the mark goes away; a mark of the user stays. Sets LIVE_CHANGED when the file was changed. False, with LANE_WHY,
 # when the link was left without its strategy.
-live_restore() { # <outbound file of Xray>
+live_restore() { # <outbound file of Xray> <record of its mark, see live_owner>
     LIVE_CHANGED=""; LANE_WHY=""
+    restore_owner=none
+    [ ! -s "$1" ] || restore_owner="$(live_owner "$1" "$2")"
     live_drop
     [ -s "$1" ] || return 0
     live_new="$1.dpi.$$"
@@ -287,12 +309,15 @@ live_restore() { # <outbound file of Xray>
     restore_args=""; restore_why=""; restore_rc=0
     restore_hash="$(carrier_of "$1")" || { [ $? -eq 2 ] && restore_why=link_ambiguous || restore_why=link_unknown; }
     [ -z "$restore_hash" ] || restore_args="$(lua_strategies of "$restore_hash")" || restore_args=""
-    if [ -z "$restore_args" ]; then
-        if lua_dpi remark "$live_new" 0; then
-            LIVE_CHANGED=1
-            [ -z "$restore_why" ] || { LANE_WHY="$restore_why"; restore_rc=1; }
-        fi
-    elif lua_dpi remark "$live_new" 0 bare; then
+    if [ "$restore_owner" = none ]; then
+        : # It went without a strategy.
+    elif [ "$restore_owner" = user ]; then
+        [ -z "$restore_args" ] || { LANE_WHY=mark_in_use; restore_rc=1; }
+    elif [ "$restore_owner" != ours ] || ! lua_dpi remark "$live_new" 0; then
+        LANE_WHY=mark_unclear; restore_rc=1
+    elif [ -z "$restore_args" ]; then
+        LIVE_CHANGED=1; LANE_WHY="${restore_why:-link_unbound}"; restore_rc=1
+    else
         LIVE_CHANGED=1
         restore_rc=1
         LANE_WHY=nfqws2_missing
@@ -300,11 +325,11 @@ live_restore() { # <outbound file of Xray>
         flock 6
         # The port of the server is all that is read from the link.
         dpi_find_link "$restore_hash" > "$live_new.link"
-        # The mark that says "none" is not one of ours any more, so start from the file again.
+        # Without the mark there is no place to write one, so start from the file again.
         if [ -x "$DPI_NFQWS" ] && dpi_library_args && lane_numbers "$live_new.link"; then
             LANE_WHY=no_space
             if ( umask 077; cp "$1" "$live_new.marked" ) \
-                && lua_dpi remark "$live_new.marked" "$((LANE_M + LANE_ASIDE))" bare \
+                && lua_dpi remark "$live_new.marked" "$((LANE_M + LANE_ASIDE))" \
                 && live_write "$restore_hash $LANE_M $LANE_G $LANE_QUEUE $LANE_ASIDE $restore_args"; then
                 mv -f "$live_new.marked" "$live_new"; LANE_WHY=""; restore_rc=0
             fi
@@ -321,6 +346,8 @@ live_restore() { # <outbound file of Xray>
     if [ -s "$DPI_LIVE" ]; then
         "$DPI_SERVICE" enable >/dev/null 2>&1; "$DPI_SERVICE" start >/dev/null 2>&1
     fi
+    # A mark nobody can explain is worth a word in any case.
+    [ "$LANE_WHY" != mark_unclear ] || return 1
     # With the option off or another engine the lane waits for its time.
     dpi_enabled && engine_is_xray || return 0
     [ -s "$DPI_LIVE" ] || return "$restore_rc"

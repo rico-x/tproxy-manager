@@ -162,6 +162,8 @@ run_case() { # waits for the end, leaves "phase/verdict/reason/cleanup attempts"
 short() { wd dpi-status "$1" | sed 's/.*"phase":"\([a-z_]*\)","verdict":"\([a-z_]*\)","reason":"\([a-z0-9_]*\)","cleanup_ok":\([a-z]*\).*/\1 \2 \3 \4/' | tr '\n' ' '
   [ ! -f "$BASE/$C/attempts" ] || printf '%s' "$(wc -l < "$BASE/$C/attempts")"; }
 result() { cat "$BASE/$1/result"; }
+# Waits for a file to have something in it, however busy the machine is.
+filled() { n=0; until [ -s "$1" ] || [ "$n" -gt 60 ]; do n=$((n + 1)); sleep 1; done; }
 F=28:000
 
 #--- all at once -------------------------------------------------------------
@@ -216,7 +218,7 @@ new_case unmarked; printf 'table inet x {\n\tchain c {\n\t\tmeta mark 0x00000000
 new_case version; sed 's/^9\.9\.9:/9.9.8:/' "$BASE/profiles" > "$BASE/$C/profiles"; (export TPM_DPI_PROFILES="$BASE/$C/profiles"; run_case) &
 new_case ws; LINK_WS="vless://$UUID@198.51.100.10:443?type=ws&path=/x&security=tls&sni=secret.example"
 printf '%s\n' "$LINK_WS" > "$BASE/$C/links"; (HASH="$(printf '%s' "$LINK_WS" | md5sum | cut -c1-32)"; run_case) &
-new_case edited $F,$F $F,$F $F,$F; : > "$BASE/$C/slow"; (run_case) & sleep 3; echo > "$BASE/edited/links"
+new_case edited $F,$F $F,$F $F,$F; : > "$BASE/$C/slow"; (run_case) & filled "$BASE/edited/attempts"; echo > "$BASE/edited/links"
 wait
 
 # The search: A, then strategies until one works, then A and the strategy again.
@@ -294,7 +296,7 @@ config_of() { # <link> <file> [template]: what an apply writes
 carry() { # <address>: the working configuration goes there
   config_of "$(printf '%s' "$LINK" | sed "s/198.51.100.10/$1/")" "$BASE/known/outbounds.json"
 }
-check "the working link is applied again" "$(carry 198.51.100.10; use dpi-use "$HASH" "$CUT"; sleep 1; cat "$BASE/known/calls")" "$(printf '{"saved":true,"applying":true}\nwatchdog dpi-apply %s' "$HASH")"
+check "the working link is applied again" "$(carry 198.51.100.10; use dpi-use "$HASH" "$CUT"; filled "$BASE/known/calls"; cat "$BASE/known/calls")" "$(printf '{"saved":true,"applying":true}\nwatchdog dpi-apply %s' "$HASH")"
 carry 198.51.100.77; : > "$BASE/known/calls"
 check "another link has the traffic by now: it stays" "$(use dpi-use "$HASH" "$CUT"; sleep 1; cat "$BASE/known/calls")" '{"saved":true,"applying":false}'
 carry 198.51.100.10; sed -i s/^proxy_engine=.*/proxy_engine=singbox/ "$BASE/known/uci"
@@ -392,16 +394,71 @@ local base = config(false, 443)
 for _, other in ipairs({ config(true, "443"), config(false, 443, { mark = 1073741824 + 262144 }), config(false, 443, { mark = 0 }), config(false, 443, { mark = 255 }), config(true, 444), {} }) do io.write(tostring((dpi.same_connection(base, other))), " ") end
 L
 )" "true true true false false false "
-check "only a mark of ours is changed" "$(lua - <<'L'
+check "the mark of the working outbound is changed, nothing else" "$(lua - <<'L'
 local dpi, jsonc = require "tproxy_manager.dpi", require "luci.jsonc"
 local function out(mark) return '{"outbounds":[{"tag":"proxy","protocol":"trojan","settings":{},"streamSettings":{"alpn":[],"sockopt":{"tcpKeepAliveIdle":5,"mark": ' .. mark .. '}}},{"tag":"x","streamSettings":{"sockopt":{"mark":255}}}]}' end
-for _, case in ipairs({ { 1073741824 + 262144, 0 }, { 1073741824 + 262144, 1073741824 + 524288 }, { 1073741824, 0 }, { 255, 0 }, { 262144, 0 }, { 262144, 0, true }, { 0, 5 } }) do
-  local text = dpi.remark(out(case[1]), case[2], case[3])
+for _, case in ipairs({ { 1073741824 + 262144, 0 }, { 1073741824 + 262144, 1073741824 + 524288 }, { 268435456, 0 }, { 255, 0 }, { 0, 5 } }) do
+  local text = dpi.remark(out(case[1]), case[2])
   io.write(text and (text == out(case[2]) and "yes" or "damaged") or "no", " ")
 end
+local two = '{"outbounds":[{"tag":"x","streamSettings":{"sockopt":{"mark":268435456}}},{"tag":"proxy","protocol":"trojan","settings":{},"streamSettings":{"sockopt":{"mark":268435456}}}]}'
+io.write(dpi.remark(two, 0) == two:gsub("268435456(}}}]})", "0%1") and "right" or "wrong")
 L
-)" "yes yes no no no yes no "
+)" "yes yes yes yes no right"
+check "whose mark it is" "$(lua - <<'L'
+local dpi = require "tproxy_manager.dpi"
+local function out(mark) return '{"outbounds":[{"tag":"proxy","protocol":"trojan","settings":{},"streamSettings":{"sockopt":{' .. (mark and '"mark":' .. mark or "") .. '}}}]}' end
+local bit, both = 268435456, 268435456 + 1073741824
+for _, case in ipairs({
+  { nil }, { 0 }, { 255 }, { 255, 255 },          -- none, or a number we never give
+  { bit, bit }, { both, both }, { bit, 0 }, { bit, both }, -- the record decides
+  { bit }, { both },             -- without a record
+  { bit, bit, bit }, { bit, nil, bit }, { bit, bit, 255 },           -- the template
+}) do io.write(dpi.mark_owner(out(case[1]), case[2], case[3] and out(case[3])), " ") end
+L
+)" "none none user user ours ours user user unclear ours user user ours "
 check "which links get the button" "$(lua -e 'for _, l in ipairs({ "trojan://incomplete", "trojan://", "vless://a@?security=tls", "trojan://p@h:443", "vless://u@h:443?security=reality" }) do io.write(tostring(require("tproxy_manager.dpi_view").fits(l)), " ") end')" "false false false true true "
+
+# back <mark of the outbound> <record> <links> [template]: what a restore answers and leaves
+new_case back; printf 'watchdog_outbound_file=%s\nwatchdog_vless2json=%s\n' "$BASE/back/outbounds.json" "$converter" >> "$BASE/back/uci"
+sed "s/\"streamSettings\" *: *{/&\"sockopt\":{\"mark\":268435456},/" "$SHARE/watchdog-outbound.template.jsonc" > "$BASE/back/template"
+back() {
+  config_of "$S&type=tcp" "$BASE/back/plain"; C=back
+  sed "s/\"streamSettings\" *: *{/&\"sockopt\":{\"mark\":$1},/" "$BASE/back/plain" > "$BASE/back/outbounds.json"
+  case "$3" in twice) printf '%s\n' "$S&type=tcp" "$S&type=tcp&" ;; none) echo "$S&type=ws&path=/a" ;; *) echo "$S&type=tcp" ;; esac > "$BASE/back/links"
+  sed -i '/template_file/d' "$BASE/back/uci"; echo "watchdog_template_file=${4:-$SHARE/watchdog-outbound.template.jsonc}" >> "$BASE/back/uci"
+  rm -f "$BASE/back/live" "$BASE/back/calls"
+  echo "$(wd dpi-restore "$2" | sed 's/[^a-z_:,]//g;s/changed://;s/reason://') $(jsonfilter -i "$BASE/back/outbounds.json" -e '@.outbounds[0].streamSettings.sockopt.mark') $(ls "$BASE/back/live" 2>/dev/null)"
+}
+BIT=268435456
+printf 'link\t%032d\t%s\n' 7 "$CUT" > "$BASE/back/strategies"
+check "a single mark, two links it can be: taken off and said"   "$(back $BIT $BIT twice)" "true,link_ambiguous 0 "
+check "a backup without a record, another link has a strategy: left and said" "$(back $BIT archive twice)" "false,mark_unclear $BIT "
+check "the same with the command alone"                          "$(back $BIT "" twice)" "false,mark_unclear $BIT "
+check "the same when it is clear which link it is"               "$(back $BIT archive one)" "false,mark_unclear $BIT "
+check "no link it can be"                                        "$(back $BIT $BIT none)" "true,link_unknown 0 "
+check "a link that has no strategy any more"                     "$(back $BIT $BIT one)" "true,link_unbound 0 "
+check "with the bit for zapret2"                                 "$(back $((BIT + 1073741824)) archive twice)" "true,link_ambiguous 0 "
+check "the user's own: another number"                           "$(back 255 archive twice)" "false, 255 "
+check "the user's own: the same number, the record says so"      "$(back $BIT 0 twice)" "false, $BIT "
+check "the user's own: the same number in the template"          "$(back $BIT archive twice "$BASE/back/template")" "false, $BIT "
+check "the outbound was not in the backup, no lane here"         "$(back $BIT kept twice)" "false, $BIT "
+printf 'link\t%s\t%s\n' "$(md5_of "$S&type=tcp")" "$CUT" > "$BASE/back/strategies"
+check "and even when that link has a strategy"                   "$(back $BIT archive one)" "false,mark_unclear $BIT "
+sed -i s/enabled=1/enabled=0/ "$BASE/back/uci"
+check "said with the option off too"                             "$(back $BIT archive twice)" "false,mark_unclear $BIT "
+sed -i s/enabled=0/enabled=1/ "$BASE/back/uci"; rm -f "$BASE/back/strategies"
+check "no record and no strategies: left, but said"              "$(back $BIT archive twice)" "false,mark_unclear $BIT "
+
+check "and only a link that failed or has a strategy" "$(lua - <<'L'
+local offered = require("tproxy_manager.dpi_view").offered
+local link = "trojan://p@h:443"
+for _, case in ipairs({ { link, { LAST_STATUS = "dead" } }, { link, { LAST_STATUS = "alive" } }, { link, { LAST_STATUS = "unsupported" } }, { link, {} }, { link },
+  { link, { LAST_STATUS = "alive" }, "--lua-desync=fake" }, { link, nil, "--lua-desync=fake" }, { "trojan://incomplete", { LAST_STATUS = "dead" } } }) do
+  io.write(tostring(offered(case[1], case[2], case[3])), " ")
+end
+L
+)" "true false false false false true true false "
 
 group "MARK OF AN OUTBOUND"
 check "every shape of an outbound" "$(lua - <<'L'
@@ -491,10 +548,10 @@ group "THE JOB"
 new_case life $F,$F; : > "$BASE/life/slow"
 wd dpi-start "$HASH" tls_split_1 > "$BASE/life/one" & wd dpi-start "$HASH" tls_split_1 > "$BASE/life/two" & wait
 check "two starts at once: one job" "$(cat "$BASE/life/one" "$BASE/life/two" | grep -c queued) $(cat "$BASE/life/one" "$BASE/life/two" | grep -c '"verdict":"busy"')" "1 1"
-J="$(grep -h queued "$BASE/life/one" "$BASE/life/two" | job_of)"; sleep 2
+J="$(grep -h queued "$BASE/life/one" "$BASE/life/two" | job_of)"; filled "$BASE/life/attempts"
 check "private directory"           "$(ls -ld "$BASE/life/dpi" "$BASE/life/dpi/run-$J" | cut -c1-10 | sort -u)" "drwx------"
 check "no clearing while it runs"   "$(wd dpi-clear "$J" | grep -c busy)" 1
-wd dpi-cancel "$J" >/dev/null; n=0; until grep -q finished "$BASE/life/dpi/jobs/$J.json" || [ "$n" -gt 15 ]; do n=$((n + 1)); sleep 1; done
+wd dpi-cancel "$J" >/dev/null; n=0; until grep -q finished "$BASE/life/dpi/jobs/$J.json" || [ "$n" -gt 60 ]; do n=$((n + 1)); sleep 1; done
 check "cancelled"                   "$(short "$J")" "cancelled inconclusive cancelled true 1"
 check "only the result is left"     "$(ls -A "$BASE/life/dpi" | tr '\n' ' ')$(pgrep -f "$BASE/life/dpi/run-")" "jobs start.lck "
 check "no secrets in it"            "$(grep -rlE "$UUID|secret|a\.example|198\.51" "$BASE"/*/dpi | wc -l)" 0
@@ -531,14 +588,14 @@ if [ -f "$PRERM" ]; then
     "$(prerm 0 | grep -c "tpm_dpi_$J") $(grep -c "daemon.err.*tpm_dpi_$J" "$BASE/stuck/syslog") $(ls -d "$BASE/stuck/dpi/lock/job" "$BASE/stuck/table" | wc -l)" "1 1 2"
   echo 2 > "$BASE/stuck/stuck"
   check "removal when the third try works" "$(prerm 0)$(ls -d "$BASE/stuck/dpi" "$BASE/stuck/table" 2>/dev/null)" ""
-  new_case upgrade $F,$F; : > "$BASE/upgrade/slow"; wd dpi-start "$HASH" tls_split_1 > "$BASE/upgrade/one"; J="$(job_of < "$BASE/upgrade/one")"; sleep 2
+  new_case upgrade $F,$F; : > "$BASE/upgrade/slow"; wd dpi-start "$HASH" tls_split_1 > "$BASE/upgrade/one"; J="$(job_of < "$BASE/upgrade/one")"; filled "$BASE/upgrade/attempts"
   check "an upgrade stops the test and keeps results" "$(prerm 1)$(ls -d "$BASE/upgrade/dpi/lock" "$BASE/upgrade/table" 2>/dev/null)$(short "$J")" "cancelled inconclusive cancelled true 1"
 else
   echo "  SKIP no prerm to test"
 fi
 new_case again $F,$F; echo 1 > "$BASE/again/stuck"; run_case
 check "deleted at the second try"       "$(result again) $(ls -d "$BASE/again/dpi/lock" "$BASE/again/table" 2>/dev/null)" "done inconclusive nft_failed true 1 "
-new_case dead $F,$F; : > "$BASE/dead/slow"; wd dpi-start "$HASH" tls_split_1 > "$BASE/dead/one"; J="$(job_of < "$BASE/dead/one")"; sleep 3
+new_case dead $F,$F; : > "$BASE/dead/slow"; wd dpi-start "$HASH" tls_split_1 > "$BASE/dead/one"; J="$(job_of < "$BASE/dead/one")"; filled "$BASE/dead/attempts"
 pgrep -f "dpi_run.sh $J" | xargs kill -9; echo 1 > "$BASE/dead/stuck"
 check "dpi-stop after a crash"          "$(stop) $(ls -d "$BASE/dead/dpi/lock" "$BASE/dead/table" 2>/dev/null)$(pgrep -f "$BASE/dead/dpi/run-")" "0 "
 mkdir -p "$BASE/dead/dpi/lock"; check "a lock without a job" "$(stop)$(ls -d "$BASE/dead/dpi/lock" 2>/dev/null)" "0"

@@ -1015,12 +1015,12 @@ local function render(ctx)
     end
     local token = trim(http.formvalue("backup_token") or "")
     local services = backup.engine_services()
-    local ok, touched_or_err, perm_warning = backup.apply(token)
+    local ok, touched_or_err, perm_warning, dpi_record = backup.apply(token)
     if ok then
       -- Report only services that actually came back up, and surface the
       -- ones that failed separately: a restored config paired with a dead
       -- engine is exactly the state the admin must not mistake for success.
-      local dpi_changed, dpi_reason = backup.restore_dpi()
+      local dpi_changed, dpi_reason = backup.restore_dpi(dpi_record)
       if dpi_changed then touched_or_err.xray = true end
       local restarted, failed = backup.restart_services(touched_or_err, services)
       if dpi_reason then

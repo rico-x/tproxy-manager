@@ -425,7 +425,8 @@ dpi_apply() { # [link hash], without it the link that has the traffic
 
 # After a backup was restored, before the services start with it. The answer tells
 # whether Xray has to be started again.
-dpi_restore() {
+dpi_restore() { # [record of the mark, see live_owner]
+    case "${1:-}" in ''|archive|kept) ;; *[!0-9]*) set -- archive ;; esac
     dpi_base_ready || { dpi_refuse failed no_directory; return; }
     dpi_context
     dpi_file="$OUTBOUND_FILE"; dpi_xray=true
@@ -446,7 +447,7 @@ dpi_restore() {
     done
     LIVE_CHANGED=""
     if [ -z "$dpi_why" ]; then
-        live_restore "$dpi_file" || dpi_why="$LANE_WHY"
+        live_restore "$dpi_file" "${1:-}" || dpi_why="$LANE_WHY"
         release_lock
     fi
     [ -z "$dpi_ran" ] || "$dpi_service" start >/dev/null 2>&1
@@ -489,7 +490,8 @@ dpi_main() {
         dpi-use) dpi_use "${2:-}" "${3:-}" ;;
         dpi-unuse) dpi_use "${2:-}" "" ;;
         dpi-apply) dpi_apply "${2:-}" ;;
-        dpi-restore) dpi_restore ;;
+        dpi-restore) dpi_restore "${2:-}" ;;
+        dpi-active) dpi_active_link ;;
         dpi-list) lua_strategies list ;;
         dpi-forget) dpi_store forget "${2:-}" || dpi_refuse failed no_space ;;
         dpi-forget-link) dpi_valid_hex "${2:-}" 32 && dpi_store use "$2" ;;

@@ -12,6 +12,7 @@ local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local share = require "tproxy_manager.subscription_share"
 local proxy_links = require "tproxy_manager.proxy_links"
 local xray_outbound = require "tproxy_manager.xray_outbound"
+local active_link = require "tproxy_manager.active_link"
 local scan_progress = require "tproxy_manager.scan_progress"
 local messages = require "tproxy_manager.watchdog_messages"
 local dpi_view = require "tproxy_manager.dpi_view"
@@ -402,7 +403,8 @@ local function vless_signature(raw_link)
     port = tostring(port),
     public_key = trim(params.pbk ~= "" and params.pbk or params.publicKey or ""),
     short_id = trim(params.sid ~= "" and params.sid or params.shortId or ""),
-    server_name = trim(params.sni ~= "" and params.sni or params.serverName or params.host or "")
+    server_name = trim(params.sni ~= "" and params.sni or params.serverName or params.host or ""),
+    network = params.type, security = params.security
   }
 end
 
@@ -437,6 +439,15 @@ local function first_proxy_outbound(config_text)
   return type(outbounds[1]) == "table" and outbounds[1] or nil
 end
 
+-- Transport and security under one name.
+local function way_of(network, security)
+  network, security = trim(network or ""):lower(), trim(security or ""):lower()
+  if network == "" or network == "raw" then network = "tcp" end
+  if network == "splithttp" then network = "xhttp" end
+  if network == "websocket" then network = "ws" end
+  return network .. " " .. (security ~= "" and security or "none")
+end
+
 local function outbound_value_signature(outbound)
   if type(outbound) ~= "table" then return nil end
   local protocol = trim(outbound.protocol or "")
@@ -467,7 +478,8 @@ local function outbound_value_signature(outbound)
       uuid = trim(server.id or ""),
       public_key = trim(reality.publicKey or ""),
       short_id = trim(reality.shortId or ""),
-      server_name = trim(reality.serverName or tls.serverName or "")
+      server_name = trim(reality.serverName or tls.serverName or ""),
+      way = way_of(stream.network, stream.security)
     }
   end
 
@@ -487,13 +499,15 @@ local function signatures_match(active, candidate)
   end
 
   if active.uuid == "" or candidate.uuid == "" or active.uuid ~= candidate.uuid then return false end
+  if active.way ~= way_of(candidate.network, candidate.security) then return false end
   if active.public_key ~= "" and candidate.public_key ~= "" and active.public_key ~= candidate.public_key then return false end
   if active.short_id ~= "" and candidate.short_id ~= "" and active.short_id ~= candidate.short_id then return false end
   if active.server_name ~= "" and candidate.server_name ~= "" and active.server_name ~= candidate.server_name then return false end
   return true
 end
 
-local function find_active_entry(links, status)
+local function find_active_entry(links, status, links_file, template_file)
+  local applied_hash = trim(status.LAST_APPLIED_HASH or "")
   local outbound_file = trim(status.OUTBOUND_FILE or "")
   if outbound_file ~= "" then
     local config_text = read_file(outbound_file)
@@ -504,24 +518,33 @@ local function find_active_entry(links, status)
         if entry.hash == selected then return entry, "config" end
       end
     elseif config_text ~= "" then
-      local active_sig = outbound_value_signature(first_proxy_outbound(config_text))
-      if active_sig then
+      local outbound = first_proxy_outbound(config_text)
+      local active_sig = outbound_value_signature(outbound)
+      local protocol = outbound and outbound.protocol
+      if protocol == "vless" or protocol == "trojan" then
+        -- The same answer the strategies go by: the whole connection is compared.
+        local exact = active_link.find(outbound_file, { links_file, template_file })
         for __, entry in ipairs(links or {}) do
-          if signatures_match(active_sig, vless_signature(entry.raw_link or entry.link or "")) then
-            return entry, "config"
-          end
-        end
-      else
-        for __, entry in ipairs(links or {}) do
-          if config_contains_signature(config_text, vless_signature(entry.raw_link or entry.link or "")) then
-            return entry, "config"
-          end
+          if entry.hash == exact then return entry, "config" end
         end
       end
+      -- A configuration edited by hand, or another engine: what can be read from it.
+      local found = {}
+      for __, entry in ipairs(links or {}) do
+        local sig = vless_signature(entry.raw_link or entry.link or "")
+        local fits
+        if active_sig then fits = signatures_match(active_sig, sig) else fits = config_contains_signature(config_text, sig) end
+        if fits then found[#found + 1] = entry end
+      end
+      for __, entry in ipairs(found) do
+        if entry.hash == applied_hash then return entry, "state" end
+      end
+      if #found == 1 then return found[1], "config" end
+      -- Several, and no word on which: better none than a wrong one.
+      if #found > 1 or active_sig then return nil, "" end
     end
   end
 
-  local applied_hash = trim(status.LAST_APPLIED_HASH or "")
   if applied_hash ~= "" then
     for __, entry in ipairs(links or {}) do
       if entry.hash == applied_hash then
@@ -1612,7 +1635,8 @@ local function render(ctx)
   local share_token = trim(getu("watchdog_share_token", ""))
   local share_cfg = share.read_config(share_file)
   local share_export_entries = share.selected_entries(share.parse_links_file(links_path), share_cfg)
-  local active_entry, active_detected_by = find_active_entry(links, status)
+  local active_entry, active_detected_by = find_active_entry(links, status, links_path,
+    getu("watchdog_template_file", "/etc/tproxy-manager/watchdog-outbound.template.jsonc"))
   local active_hash = active_entry and active_entry.hash or ""
   local dpi_enabled = getu("watchdog_dpi_enabled", "0") == "1"
   local dpi_links = dpi_enabled and dpi_strategies.load().links or {}
@@ -2189,7 +2213,7 @@ local function render(ctx)
               pcdata(entry.hash), i == 1 and " disabled" or "",
               pcdata(entry.hash), i == #links and " disabled" or "")
           end
-          if dpi_enabled and not is_excluded_link and dpi_view.fits(entry.raw_link) then
+          if dpi_enabled and not is_excluded_link and dpi_view.offered(entry.raw_link, entry.state, dpi_links[entry.hash]) then
             local name = trim(entry.comment)
             if name == "" then name = (entry.protocol_label or "") .. " " .. ((entry.raw_link or ""):match("@([^/?#]+)") or entry.hash) end
             action_buttons = action_buttons .. string.format([[
@@ -2558,9 +2582,9 @@ local function render(ctx)
         country_hint,
         getu("watchdog_prefer_country", "0") == "1" and "checked" or "",
         pcdata(countries.home or ""),
-        pcdata(_("DPI bypass")),
+        pcdata(_("DPI bypass (experimental)")),
         dpi_enabled and "checked" or "",
-        pcdata(_("strategies of nfqws2 from zapret2 for single Xray links; when off, no process or rule of it stays on the router")),
+        pcdata(_("the last resort for links that do not work otherwise: strategies of nfqws2 from zapret2. The button is at the links that failed their last check. When off, no process or rule of it stays on the router")),
         dpi_view.setup(_, pcdata, dpi_enabled),
         pcdata(_("Exclude dead links")),
         getu("watchdog_exclude_dead", "0") == "1" and "checked" or "",

@@ -368,9 +368,9 @@ N
 local b = require "tproxy_manager.backup"
 local token, why = b.extract_pending(arg[1])
 local known = b.engine_services()
-local ok, err = b.apply(token or "")
+local ok, err, _, record = b.apply(token or "")
 if not ok then print("not restored: " .. tostring(why or err)) os.exit(1) end
-local changed, reason = b.restore_dpi()
+local changed, reason = b.restore_dpi(record)
 if changed then err.xray = true end
 local good, bad = b.restart_services({ xray = err.xray }, known)
 print(tostring(changed) .. " " .. tostring(reason) .. " " .. table.concat(good, "+") .. "/" .. table.concat(bad, "+"))
@@ -423,6 +423,23 @@ N
   cp links links.kept; sed -n 's/type=raw&security=tls\(.*\) # tls$/security=tls\&type=raw\1 # again/p' links >> links; use again "$MIX" >/dev/null
   cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
   check "not clear which link it is: none is chosen, and it is said" "$(restore) $(handlers) $(mark)" "true link_ambiguous Xray/ 0 0 0 0 0"
+  # The mark without the bit for zapret2: a router where that bit was taken.
+  wd apply-link "$(hash_of again)" >/dev/null; both="$(mark)"; single=$((both - 1073741824))
+  sed -i "s/\"mark\": *$both/\"mark\": $single/" /etc/xray/04_outbounds.json
+  sed -i 's/^\([0-9a-f]* [0-9]* [0-9]* [0-9]*\) [0-9]*/\1 0/' /etc/tproxy-manager/dpi-live
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  check "a single mark, and not clear which link: taken off and said" "$(mark) $(restore) $(handlers) $(mark)" "$single true link_ambiguous Xray/ 0 0 0 0 0"
+  # An archive of an older version says nothing about the mark; links have strategies.
+  sed -i "s/\"mark\": *0/\"mark\": $single/" /etc/xray/04_outbounds.json
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+  rm -rf old; mkdir old; tar xzf kept.tar.gz -C old; sed -i '/"dpi_mark"/d' old/manifest.json; tar czf kept.tar.gz -C old manifest.json uci.json files
+  sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json
+  check "an older archive: the mark stays, and it is said" "$(restore) $(handlers) $(mark)" "false mark_unclear Xray/ 0 0 0 0 $single"
+  sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json
+  # The same number, set by the user while no strategy was in use.
+  sed -i "s/\"mark\": *0/\"mark\": $single/" /etc/xray/04_outbounds.json
+  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz; sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json
+  check "the same mark of the user: it stays" "$(restore) $(handlers) $(mark)" "false nil Xray/ 0 0 0 0 $single"
   cp links.kept links; cp state.kept /tmp/tproxy-manager-watchdog.state
   rm -f /etc/init.d/xray; [ ! -e stock.init ] || mv stock.init /etc/init.d/xray
   wd apply-link "$(hash_of tls)" >/dev/null

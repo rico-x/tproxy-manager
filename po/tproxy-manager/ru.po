@@ -2658,11 +2658,14 @@ msgstr "Эта версия zapret2 не проверялась с этим па
 msgid "Works with a DPI bypass strategy:"
 msgstr "Работает со стратегией обхода DPI:"
 
+msgid "DPI bypass (experimental)"
+msgstr "Обход DPI (экспериментально)"
+
 msgid "DPI bypass"
 msgstr "Обход DPI"
 
-msgid "strategies of nfqws2 from zapret2 for single Xray links; when off, no process or rule of it stays on the router"
-msgstr "стратегии nfqws2 из zapret2 для отдельных ссылок Xray; пока выключено, ни процессов, ни правил на роутере нет"
+msgid "the last resort for links that do not work otherwise: strategies of nfqws2 from zapret2. The button is at the links that failed their last check. When off, no process or rule of it stays on the router"
+msgstr "последнее средство для ссылок, которые иначе не работают: стратегии nfqws2 из zapret2. Кнопка есть у ссылок, не прошедших последнюю проверку. Если выключено, на роутере нет ни процессов, ни правил этого режима"
 
 msgid "DPI bypass is switched off in the Watchdog settings."
 msgstr "Обход DPI выключен в настройках Watchdog."
@@ -2768,6 +2771,12 @@ msgstr "Правила или nfqws2 для стратегии не запуст
 
 msgid "Several links of the list give the same connection, so it is not clear which of them has the traffic. Nothing was applied by itself; apply the link you need."
 msgstr "Одно и то же соединение дают несколько ссылок списка, поэтому неясно, какая из них рабочая. Автоматически ничего не применено, примените нужную ссылку."
+
+msgid "The working link had a strategy that is no longer given to it. The strategy was switched off; give the link one again if it does not work."
+msgstr "Рабочая ссылка шла через стратегию, которая за ней больше не закреплена. Стратегия отключена. Если ссылка не работает, закрепите стратегию заново."
+
+msgid "The working outbound has a packet mark, and it is not known whether it is yours or was left by a strategy. It was not changed. If it is not yours, apply the link again."
+msgstr "В рабочем outbound есть метка пакетов, и неизвестно, ваша она или осталась от стратегии. Она не изменена. Если метка не ваша, примените ссылку ещё раз."
 
 msgid "No link of the list gives the working connection. Apply the link you need."
 msgstr "Рабочее соединение не совпадает ни с одной ссылкой списка. Примените нужную ссылку."

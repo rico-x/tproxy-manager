@@ -318,21 +318,44 @@ local function given(mark, bare)
   return false
 end
 
--- Changes the mark an outbound got from M.mark() earlier; 0 takes it away. Returns nil
--- when there is none.
-function M.remark(text, mark, bare)
-  local function current(source)
-    local ok, value = pcall(jsonc.parse, source)
-    local outbound = ok and M.working(value)
-    local stream = outbound and outbound.streamSettings
-    local sockopt = type(stream) == "table" and stream.sockopt
-    return type(sockopt) == "table" and tonumber(sockopt.mark) or nil
+-- The mark of the working outbound of a configuration, nil without one.
+local function mark_of(text)
+  local ok, config = pcall(jsonc.parse, text)
+  if ok and type(config) == "table" and config.outbounds == nil then config = { outbounds = config } end
+  local outbound = ok and M.working(config)
+  local stream = outbound and outbound.streamSettings
+  local sockopt = type(stream) == "table" and stream.sockopt
+  return type(sockopt) == "table" and tonumber(sockopt.mark) or nil
+end
+
+-- Whose mark the working outbound has: "none", "ours", "user" or "unclear".
+-- record: the mark of the strategy in use when the configuration was saved, 0 for no
+-- strategy, nil when nobody wrote it down. Then only the form with the bit for zapret2 is
+-- ours. A single bit stays unclear: a user may have chosen the same number, and strategies
+-- of links say nothing about it.
+-- template: a configuration made from the template of the user; its mark is not ours.
+function M.mark_owner(text, record, template)
+  local mark = mark_of(text)
+  if not mark or mark == 0 then return "none" end
+  if not given(mark, true) or template and mark_of(template) == mark then return "user" end
+  if record then return record == mark and "ours" or "user" end
+  return given(mark) and "ours" or "unclear"
+end
+
+-- Changes the mark of the working outbound, 0 takes it away. Whether the mark is ours is
+-- for M.mark_owner() to say. Returns nil when there is none.
+function M.remark(text, mark)
+  local old = mark_of(text)
+  if not old or old == 0 then return nil end
+  -- Another outbound may have the same mark, so the right place is the one that counts.
+  local from = 1
+  while true do
+    local first, last, head = text:find('("mark"%s*:%s*)' .. string.format("%d", old) .. "%f[^%d]", from)
+    if not first then return nil end
+    local changed = text:sub(1, first - 1) .. head .. string.format("%d", mark) .. text:sub(last + 1)
+    if mark_of(changed) == mark then return changed end
+    from = last + 1
   end
-  local old = current(text)
-  if not old or not given(old, bare) then return nil end
-  local changed, count = text:gsub('("mark"%s*:%s*)' .. string.format("%d", old) .. "%f[^%d]", "%1" .. string.format("%d", mark))
-  if count ~= 1 or current(changed) ~= mark then return nil end
-  return changed
 end
 
 --------------------------------------------------------------------------
@@ -548,9 +571,14 @@ function COMMANDS.mark(path, mark)
   return write_private(path, text)
 end
 
--- remark <file> <mark> [bare]: 1 when the outbound has no mark of a strategy
-function COMMANDS.remark(path, mark, bare)
-  local text = M.remark(read_file(path), tonumber(mark), bare ~= nil)
+-- owner <config> <record or ""> <rendered template>
+function COMMANDS.owner(path, record, template)
+  return 0, M.mark_owner(read_file(path), tonumber(record), read_file(template))
+end
+
+-- remark <file> <mark>: 1 when the outbound has no mark
+function COMMANDS.remark(path, mark)
+  local text = M.remark(read_file(path), tonumber(mark))
   if not text then return 1 end
   return write_private(path, text)
 end
