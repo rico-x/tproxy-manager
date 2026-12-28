@@ -430,12 +430,14 @@ N
   cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
   check "a single mark, and not clear which link: taken off and said" "$(mark) $(restore) $(handlers) $(mark)" "$single true link_ambiguous Xray/ 0 0 0 0 0"
   # An archive of an older version says nothing about the mark; links have strategies.
-  sed -i "s/\"mark\": *0/\"mark\": $single/" /etc/xray/04_outbounds.json
-  cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
-  rm -rf old; mkdir old; tar xzf kept.tar.gz -C old; sed -i '/"dpi_mark"/d' old/manifest.json; tar czf kept.tar.gz -C old manifest.json uci.json files
-  sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json
-  check "an older archive: the mark stays, and it is said" "$(restore) $(handlers) $(mark)" "false mark_unclear Xray/ 0 0 0 0 $single"
-  sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json
+  for old in $single $both; do
+    sed -i "s/\"mark\": *0/\"mark\": $old/" /etc/xray/04_outbounds.json
+    cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz
+    rm -rf old; mkdir old; tar xzf kept.tar.gz -C old; sed -i '/"dpi_mark"/d' old/manifest.json; tar czf kept.tar.gz -C old manifest.json uci.json files
+    sed -i "s/\"mark\": *$old/\"mark\": 0/" /etc/xray/04_outbounds.json
+    check "an older archive, mark $([ "$old" = "$both" ] && echo "with the bit for zapret2" || echo single): it stays, and it is said" "$(restore) $(handlers) $(mark)" "false mark_unclear Xray/ 0 0 0 0 $old"
+    sed -i "s/\"mark\": *$old/\"mark\": 0/" /etc/xray/04_outbounds.json
+  done
   # The same number, set by the user while no strategy was in use.
   sed -i "s/\"mark\": *0/\"mark\": $single/" /etc/xray/04_outbounds.json
   cp "$(lua -e 'print((require("tproxy_manager.backup").export()))')" kept.tar.gz; sed -i "s/\"mark\": *$single/\"mark\": 0/" /etc/xray/04_outbounds.json

@@ -413,10 +413,10 @@ for _, case in ipairs({
   { nil }, { 0 }, { 255 }, { 255, 255 },          -- none, or a number we never give
   { bit, bit }, { both, both }, { bit, 0 }, { bit, both }, -- the record decides
   { bit }, { both },             -- without a record
-  { bit, bit, bit }, { bit, nil, bit }, { bit, bit, 255 },           -- the template
+  { bit, bit, bit }, { both, nil, both }, { bit, bit, 255 },           -- the template
 }) do io.write(dpi.mark_owner(out(case[1]), case[2], case[3] and out(case[3])), " ") end
 L
-)" "none none user user ours ours user user unclear ours user user ours "
+)" "none none user user ours ours user user unclear unclear user user ours "
 check "which links get the button" "$(lua -e 'for _, l in ipairs({ "trojan://incomplete", "trojan://", "vless://a@?security=tls", "trojan://p@h:443", "vless://u@h:443?security=reality" }) do io.write(tostring(require("tproxy_manager.dpi_view").fits(l)), " ") end')" "false false false true true "
 
 # back <mark of the outbound> <record> <links> [template]: what a restore answers and leaves
@@ -438,13 +438,17 @@ check "the same with the command alone"                          "$(back $BIT ""
 check "the same when it is clear which link it is"               "$(back $BIT archive one)" "false,mark_unclear $BIT "
 check "no link it can be"                                        "$(back $BIT $BIT none)" "true,link_unknown 0 "
 check "a link that has no strategy any more"                     "$(back $BIT $BIT one)" "true,link_unbound 0 "
-check "with the bit for zapret2"                                 "$(back $((BIT + 1073741824)) archive twice)" "true,link_ambiguous 0 "
+BOTH=$((BIT + 1073741824))
+check "with the bit for zapret2, the record says it is ours"     "$(back $BOTH $BOTH twice)" "true,link_ambiguous 0 "
+check "the same without a record: left and said"                 "$(back $BOTH archive twice)" "false,mark_unclear $BOTH "
+check "the same when no link fits"                               "$(back $BOTH archive none)" "false,mark_unclear $BOTH "
+check "the user's own with that bit, the record says so"         "$(back $BOTH 0 twice)" "false, $BOTH "
 check "the user's own: another number"                           "$(back 255 archive twice)" "false, 255 "
 check "the user's own: the same number, the record says so"      "$(back $BIT 0 twice)" "false, $BIT "
 check "the user's own: the same number in the template"          "$(back $BIT archive twice "$BASE/back/template")" "false, $BIT "
 check "the outbound was not in the backup, no lane here"         "$(back $BIT kept twice)" "false, $BIT "
 printf 'link\t%s\t%s\n' "$(md5_of "$S&type=tcp")" "$CUT" > "$BASE/back/strategies"
-check "and even when that link has a strategy"                   "$(back $BIT archive one)" "false,mark_unclear $BIT "
+check "and even when that link has a strategy"                   "$(back $BIT archive one)$(back $BOTH archive one)" "false,mark_unclear $BIT false,mark_unclear $BOTH "
 sed -i s/enabled=1/enabled=0/ "$BASE/back/uci"
 check "said with the option off too"                             "$(back $BIT archive twice)" "false,mark_unclear $BIT "
 sed -i s/enabled=0/enabled=1/ "$BASE/back/uci"; rm -f "$BASE/back/strategies"

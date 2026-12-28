@@ -310,10 +310,10 @@ function M.mark(text, mark)
   return changed
 end
 
--- Whether a mark was given by M.mark(). bare: also without the bit for zapret2.
-local function given(mark, bare)
+-- Whether a mark can be one of ours, with the bit for zapret2 or without it.
+local function possible(mark)
   for _, bit in ipairs(MARK_BITS) do
-    if mark == ZAPRET_MARK + bit or bare and mark == bit then return true end
+    if mark == bit or mark == ZAPRET_MARK + bit then return true end
   end
   return false
 end
@@ -330,16 +330,15 @@ end
 
 -- Whose mark the working outbound has: "none", "ours", "user" or "unclear".
 -- record: the mark of the strategy in use when the configuration was saved, 0 for no
--- strategy, nil when nobody wrote it down. Then only the form with the bit for zapret2 is
--- ours. A single bit stays unclear: a user may have chosen the same number, and strategies
--- of links say nothing about it.
+-- strategy, nil when nobody wrote it down. Then a mark that can be ours stays unclear: a
+-- user may have chosen the same number, in either form, and nothing else tells whose it is.
 -- template: a configuration made from the template of the user; its mark is not ours.
 function M.mark_owner(text, record, template)
   local mark = mark_of(text)
   if not mark or mark == 0 then return "none" end
-  if not given(mark, true) or template and mark_of(template) == mark then return "user" end
-  if record then return record == mark and "ours" or "user" end
-  return given(mark) and "ours" or "unclear"
+  if not possible(mark) or template and mark_of(template) == mark then return "user" end
+  if not record then return "unclear" end
+  return record == mark and "ours" or "user"
 end
 
 -- Changes the mark of the working outbound, 0 takes it away. Whether the mark is ours is
@@ -447,7 +446,7 @@ function M.same_connection(a, b)
     local stream = outbound.streamSettings
     local sockopt = type(stream) == "table" and stream.sockopt
     if type(sockopt) == "table" then
-      if given(tonumber(sockopt.mark), true) or tonumber(sockopt.mark) == 0 then sockopt.mark = nil end
+      if possible(tonumber(sockopt.mark)) or tonumber(sockopt.mark) == 0 then sockopt.mark = nil end
       if next(sockopt) == nil then stream.sockopt = nil end
     end
     return outbound, config.remarks
