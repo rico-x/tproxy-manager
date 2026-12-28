@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional release tag in vYY.M.D or vYY.M.D.N format"
+        description: "Optional release tag: vYY.M.D, vYY.M.D.N, or with -rcN for a pre-release"
         required: false
         type: string
 
@@ -28,6 +28,7 @@ jobs:
       artifact_version: ${{ steps.meta.outputs.artifact_version }}
       create_release: ${{ steps.meta.outputs.create_release }}
       opkg_version: ${{ steps.meta.outputs.opkg_version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
     steps:
       - name: Checkout
@@ -45,6 +46,7 @@ jobs:
           INPUT_TAG="${{ github.event.inputs.tag || '' }}"
           RELEASE_TAG=""
           CREATE_RELEASE="0"
+          PRERELEASE="0"
 
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             RELEASE_TAG="${GITHUB_REF_NAME}"
@@ -55,19 +57,23 @@ jobs:
           fi
 
           if [[ -n "$RELEASE_TAG" ]]; then
-            if [[ ! "$RELEASE_TAG" =~ ^v[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?$ ]]; then
+            if [[ ! "$RELEASE_TAG" =~ ^v[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-rc[0-9]{1,2})?$ ]]; then
               echo "Invalid release tag: $RELEASE_TAG" >&2
               exit 1
             fi
             BASE_VERSION="${RELEASE_TAG#v}"
+            # Both package managers must sort a release candidate before the release:
+            # opkg wants 26.1.2~rc1, apk wants 26.1.2_rc1.
+            if [[ "$BASE_VERSION" == *-rc* ]]; then PRERELEASE="1"; fi
           else
             BASE_VERSION="$(date -u +%Y.%m.%d)~${SHORT_SHA}"
           fi
 
           echo "artifact_version=$BASE_VERSION" >> "$GITHUB_OUTPUT"
           echo "create_release=$CREATE_RELEASE" >> "$GITHUB_OUTPUT"
-          echo "opkg_version=${BASE_VERSION}-1" >> "$GITHUB_OUTPUT"
-          echo "apk_version=${BASE_VERSION}-r1" >> "$GITHUB_OUTPUT"
+          echo "opkg_version=${BASE_VERSION/-rc/~rc}-1" >> "$GITHUB_OUTPUT"
+          echo "apk_version=${BASE_VERSION/-rc/_rc}-r1" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   build:
@@ -480,8 +486,9 @@ jobs:
     # packages are still built, validated and attached to the run as artifacts,
     # so a test build is downloaded from the run (or published by dispatching
     # this workflow with a tag) rather than picked up from the feed.
+    # A release candidate never gets into the feed.
     needs: [meta, smoke]
-    if: needs.meta.outputs.create_release == '1'
+    if: needs.meta.outputs.create_release == '1' && needs.meta.outputs.prerelease != '1'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -564,12 +571,27 @@ jobs:
 
           echo "body_path=$NOTES_FILE" >> "$GITHUB_OUTPUT"
 
+      # The feed indexes make no sense without the feed. GitHub replaces "~" in names of
+      # files, and the checksums would then name a file that is not there.
+      - name: Prepare files of a release candidate
+        if: needs.meta.outputs.prerelease == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dl/build-24.10/site dl/build-25.12/site
+          for file in dl/build-24.10/dist/24.10/*~rc*.ipk; do mv "$file" "${file/\~rc/-rc}"; done
+          sed -i 's/~rc/-rc/' dl/build-24.10/dist/24.10/SHA256SUMS_24.10.txt
+          for series in 24.10 25.12; do
+            (cd "dl/build-$series/dist/$series" && sha256sum -c "SHA256SUMS_$series.txt")
+          done
+
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.meta.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
-          make_latest: true
+          prerelease: ${{ needs.meta.outputs.prerelease == '1' }}
+          make_latest: ${{ needs.meta.outputs.prerelease != '1' }}
           body_path: ${{ steps.release_notes.outputs.body_path }}
           files: |
             dl/**/dist/**/*.ipk
