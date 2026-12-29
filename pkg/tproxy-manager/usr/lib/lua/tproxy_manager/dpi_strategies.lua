@@ -160,11 +160,13 @@ function COMMANDS.use(hash, args)
   return M.save(store) and 0 or 1
 end
 
--- The link was edited, and its hash with it.
-function COMMANDS.move(from, to)
+-- The link was edited, and its hash with it. With an equal link left in the list both keep
+-- the strategy.
+function COMMANDS.move(from, to, copy)
   local store = M.load()
   if not store.links[from] or from == to then return 0 end
-  store.links[to], store.links[from] = store.links[from], nil
+  store.links[to] = store.links[from]
+  if copy ~= "copy" then store.links[from] = nil end
   return M.save(store) and 0 or 1
 end
 

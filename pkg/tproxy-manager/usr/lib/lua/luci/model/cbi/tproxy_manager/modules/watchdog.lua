@@ -11,19 +11,17 @@ local utils = require "luci.model.cbi.tproxy_manager.utils"
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local share = require "tproxy_manager.subscription_share"
 local proxy_links = require "tproxy_manager.proxy_links"
-local xray_outbound = require "tproxy_manager.xray_outbound"
-local active_link = require "tproxy_manager.active_link"
+local subscription_links = require "tproxy_manager.subscription_links"
+local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
 local scan_progress = require "tproxy_manager.scan_progress"
 local messages = require "tproxy_manager.watchdog_messages"
 local dpi_view = require "tproxy_manager.dpi_view"
-local dpi_strategies = require "tproxy_manager.dpi_strategies"
 local fs = require "nixio.fs"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
 local pcdata = xml.pcdata
 
 local SUBSCRIPTIONS_SCRIPT = "/usr/bin/tproxy-manager-subscriptions.lua"
-local WATCHDOG_LINK_STATE_DIR = "/tmp/tproxy-manager-watchdog-links"
 local DEFAULT_SUBSCRIPTIONS_FILE = "/etc/tproxy-manager/watchdog-subscriptions.json"
 local DEFAULT_CAPTURE_LOG = "/tmp/tproxy-manager-happ-capture.log"
 local DEFAULT_SHARE_FILE = "/etc/tproxy-manager/watchdog-share.json"
@@ -76,26 +74,6 @@ local function duration_text(v)
   return #out > 0 and table.concat(out, " ") or "0 " .. _("h")
 end
 
-local function urldecode_component(s)
-  s = tostring(s or ""):gsub("+", " ")
-  return (s:gsub("%%(%x%x)", function(hex)
-    return string.char(tonumber(hex, 16))
-  end))
-end
-
-local function parse_query(query)
-  local out = {}
-  for pair in (query or ""):gmatch("([^&]+)") do
-    local k, v = pair:match("^([^=]+)=(.*)$")
-    if k then
-      out[urldecode_component(k)] = urldecode_component(v)
-    else
-      out[urldecode_component(pair)] = ""
-    end
-  end
-  return out
-end
-
 local function run_cmd_capture(cmd)
   local marker = "__TPM_WD_RC__:"
   local wrapped = string.format("(%s) 2>&1; printf '\\n%s%%s' \"$?\"", cmd, marker)
@@ -120,40 +98,28 @@ local function run_subscription_command(args, lock_pid)
   return run_cmd_capture(table.concat(parts, " "))
 end
 
-local function default_subscription_db()
-  return {
-    version = 1,
-    next_id = 1,
-    subscriptions = {},
-    links = {},
-    excluded = {},
-    removed = {},
-  }
-end
-
-local function normalize_subscription_db(db)
-  if type(db) ~= "table" then db = default_subscription_db() end
-  db.version = tonumber(db.version) or 1
-  db.next_id = tonumber(db.next_id) or 1
-  if type(db.subscriptions) ~= "table" then db.subscriptions = {} end
-  if type(db.links) ~= "table" then db.links = {} end
-  if type(db.excluded) ~= "table" then db.excluded = {} end
-  if type(db.removed) ~= "table" then db.removed = {} end
-  return db
-end
-
-local function read_subscription_db(path)
-  local raw = read_file(path)
-  if raw == "" then return default_subscription_db() end
-  local ok, parsed = pcall(jsonc.parse, raw)
-  if not ok or type(parsed) ~= "table" then return default_subscription_db() end
-  return normalize_subscription_db(parsed)
-end
+local read_subscription_db, normalize_subscription_db = list.read_subscription_db, list.normalize_subscription_db
+local subscription_sources_for_hash = list.sources
 
 -- Returns the writer's tri-state so callers can distinguish "not written"
 -- from "written but mode not set" instead of always claiming success.
 local function write_subscription_db(path, db)
   return write_file(path, jsonc.stringify(normalize_subscription_db(db), true) .. "\n")
+end
+
+-- The list and the record of which of its lines belong to subscriptions change together.
+-- The database goes first: a request that dies between the two leaves lines that count as
+-- the user's, never a line of the user that counts as a subscription's. `write` returns
+-- whether the list is the new one; if not, the database is put back.
+local function write_with_db(path, db, changed, write)
+  if not changed then return write() end
+  local was = read_file(path)
+  local wrote, why = write_subscription_db(path, db)
+  if not wrote and why ~= "permissions" then return false, why end
+  local done, dwhy = write()
+  if not done and dwhy ~= "permissions" then write_file(path, was); return done, dwhy end
+  if not wrote then return false, why end
+  return done, dwhy
 end
 
 local function next_subscription_id(db)
@@ -182,74 +148,9 @@ local function subscription_source_key(sub)
 end
 
 local function remove_subscription_sources(db, sub)
+  -- The synchronisation that follows takes their lines out of the file.
   local skey = subscription_source_key(sub)
-  for hash, item in pairs(db.links or {}) do
-    if type(item) == "table" and type(item.sources) == "table" and item.sources[skey] then
-      item.sources[skey] = nil
-      db.excluded[skey .. "|" .. hash] = nil
-      local has_source = false
-      for __ in pairs(item.sources) do has_source = true; break end
-      if not has_source then
-        db.links[hash] = nil
-        db.removed[hash] = os.time()
-      end
-    end
-  end
-end
-
-local function subscription_source_entries_for_hash(db, hash)
-  local item = db.links and db.links[hash]
-  local entries = {}
-  if type(item) == "table" and type(item.sources) == "table" then
-    for skey, source in pairs(item.sources) do
-      local typ = tostring(source.type or "happ")
-      local id = tostring(source.id or "")
-      entries[#entries + 1] = {
-        key = skey,
-        label = trim((source.label and tostring(source.label) ~= "" and source.label) or (typ .. " " .. id)),
-        excluded = db.excluded and db.excluded[skey .. "|" .. hash] ~= nil
-      }
-    end
-  end
-  table.sort(entries, function(a, b) return tostring(a.label) < tostring(b.label) end)
-  return entries
-end
-
-local function subscription_sources_for_hash(db, hash)
-  local entries = subscription_source_entries_for_hash(db, hash)
-  local labels = {}
-  for __, source in ipairs(entries) do
-    labels[#labels + 1] = source.label
-  end
-  table.sort(labels)
-  return labels
-end
-
-local function is_subscription_link(db, hash)
-  return #subscription_sources_for_hash(db, hash) > 0
-end
-
-local function is_subscription_link_excluded(db, hash)
-  local entries = subscription_source_entries_for_hash(db, hash)
-  if #entries == 0 then return false end
-  for __, source in ipairs(entries) do
-    if not source.excluded then return false end
-  end
-  return true
-end
-
-local function source_badges(db, hash)
-  local entries = subscription_source_entries_for_hash(db, hash)
-  if #entries == 0 then return "<span class='svc-badge'>" .. pcdata(_("local")) .. "</span>", false end
-  local out = {}
-  for __, source in ipairs(entries) do
-    local class = source.excluded and "svc-badge" or "svc-badge ok"
-    out[#out + 1] = "<span class='" .. class .. "'>" .. pcdata(source.label) .. "</span>"
-  end
-  if is_subscription_link_excluded(db, hash) then
-    out[#out + 1] = "<span class='svc-badge'>" .. _("Excluded") .. "</span>"
-  end
-  return table.concat(out, " "), true
+  for hash in pairs(db.links or {}) do subscription_links.detach(db, skey, hash) end
 end
 
 local TEMPLATE_CHOICES = {
@@ -323,236 +224,6 @@ local function validate_outbound_template(choice, text)
     end
   end
   return true
-end
-
-local function active_source_text(db, entry)
-  if not entry then return "-" end
-  local labels = subscription_sources_for_hash(db, entry.hash)
-  local source = #labels > 0 and table.concat(labels, ", ") or _("local")
-  local comment = trim(entry.comment or "")
-  local hash = tostring(entry.hash or "")
-  local short_hash = hash ~= "" and hash:sub(1, 8) or "-"
-  if comment ~= "" then
-    return string.format("%s · %s · %s", source, comment, short_hash)
-  end
-  return string.format("%s · %s", source, short_hash)
-end
-
-local function vless_signature(raw_link)
-  raw_link = trim(raw_link)
-  local scheme = proxy_links.scheme(raw_link)
-  if scheme == "hysteria2" or scheme == "hy2" then
-    local without_fragment = raw_link:gsub("#.*$", "")
-    local base, query = without_fragment, ""
-    if without_fragment:find("?", 1, true) then
-      base = without_fragment:match("^(.-)%?") or without_fragment
-      query = without_fragment:match("%?(.*)$") or ""
-    end
-    local _, body = base:match("^([A-Za-z][A-Za-z0-9+.-]*)://(.+)$")
-    local authority = (body or ""):gsub("/.*$", "")
-    local userinfo, hostport = authority:match("^(.-)@(.+)$")
-    if not hostport then
-      userinfo = ""
-      hostport = authority
-    end
-    local address, port
-    if hostport:match("^%[") then
-      address, port = hostport:match("^%[([^%]]+)%]:(%d+)")
-      if not address then
-        address = hostport:match("^%[([^%]]+)%]$")
-        port = "443"
-      end
-    else
-      address, port = hostport:match("^([^:]+):(%d+)")
-      if not address then
-        address = hostport
-        port = "443"
-      end
-    end
-    local params = parse_query(query)
-    return {
-      protocol = "hy2",
-      auth = trim(urldecode_component(userinfo or "")),
-      address = trim(address or ""),
-      port = tostring(port or "443"),
-      server_name = trim(params.sni or "")
-    }
-  end
-  local without_fragment = raw_link:gsub("#.*$", "")
-  local base, query = without_fragment, ""
-  if without_fragment:find("?", 1, true) then
-    base = without_fragment:match("^(.-)%?") or without_fragment
-    query = without_fragment:match("%?(.*)$") or ""
-  end
-  local auth = base:match("^vless://(.+)$")
-  if not auth then return nil end
-  local uuid, hostport = auth:match("^(.-)@(.+)$")
-  if not uuid or not hostport then return nil end
-  local address, port
-  if hostport:match("^%[") then
-    address, port = hostport:match("^%[([^%]]+)%]:(%d+)$")
-  else
-    address, port = hostport:match("^([^:]+):(%d+)$")
-  end
-  if not address or not port then return nil end
-  local params = parse_query(query)
-  return {
-    protocol = "vless",
-    uuid = trim(uuid),
-    address = trim(address),
-    port = tostring(port),
-    public_key = trim(params.pbk ~= "" and params.pbk or params.publicKey or ""),
-    short_id = trim(params.sid ~= "" and params.sid or params.shortId or ""),
-    server_name = trim(params.sni ~= "" and params.sni or params.serverName or params.host or ""),
-    network = params.type, security = params.security
-  }
-end
-
-local function config_contains_signature(config_text, sig)
-  if not sig or config_text == "" then return false end
-  if sig.address == "" or sig.port == "" then return false end
-  if not config_text:find(sig.address, 1, true) then return false end
-  if not config_text:find(sig.port, 1, true) then return false end
-  if sig.protocol == "hy2" then
-    if sig.auth ~= "" and not config_text:find(sig.auth, 1, true) then return false end
-    if sig.server_name ~= "" and not config_text:find(sig.server_name, 1, true) then return false end
-    return true
-  end
-  if sig.uuid == "" or not config_text:find(sig.uuid, 1, true) then return false end
-  local strong = 0
-  if sig.public_key ~= "" and config_text:find(sig.public_key, 1, true) then strong = strong + 1 end
-  if sig.short_id ~= "" and config_text:find(sig.short_id, 1, true) then strong = strong + 1 end
-  if sig.server_name ~= "" and config_text:find(sig.server_name, 1, true) then strong = strong + 1 end
-  return strong > 0 or (sig.public_key == "" and sig.short_id == "" and sig.server_name == "")
-end
-
-local function first_proxy_outbound(config_text)
-  local ok, parsed = pcall(jsonc.parse, config_text)
-  if not ok or type(parsed) ~= "table" then return nil end
-  local outbounds = parsed.outbounds
-  if type(outbounds) ~= "table" then return nil end
-  for __, outbound in ipairs(outbounds) do
-    if type(outbound) == "table" and tostring(outbound.tag or "") == "proxy" then
-      return outbound
-    end
-  end
-  return type(outbounds[1]) == "table" and outbounds[1] or nil
-end
-
--- Transport and security under one name.
-local function way_of(network, security)
-  network, security = trim(network or ""):lower(), trim(security or ""):lower()
-  if network == "" or network == "raw" then network = "tcp" end
-  if network == "splithttp" then network = "xhttp" end
-  if network == "websocket" then network = "ws" end
-  return network .. " " .. (security ~= "" and security or "none")
-end
-
-local function outbound_value_signature(outbound)
-  if type(outbound) ~= "table" then return nil end
-  local protocol = trim(outbound.protocol or "")
-  local settings = type(outbound.settings) == "table" and outbound.settings or {}
-  local stream = type(outbound.streamSettings) == "table" and outbound.streamSettings or {}
-
-  if protocol == "hysteria" then
-    local hysteria = type(stream.hysteriaSettings) == "table" and stream.hysteriaSettings or {}
-    local tls = type(stream.tlsSettings) == "table" and stream.tlsSettings or {}
-    return {
-      protocol = "hy2",
-      address = trim(settings.address or ""),
-      port = tostring(settings.port or ""),
-      auth = trim(hysteria.auth or settings.auth or ""),
-      server_name = trim(tls.serverName or "")
-    }
-  end
-
-  if protocol == "vless" then
-    local server = xray_outbound.endpoint(settings)
-    if not server then return nil end
-    local reality = type(stream.realitySettings) == "table" and stream.realitySettings or {}
-    local tls = type(stream.tlsSettings) == "table" and stream.tlsSettings or {}
-    return {
-      protocol = "vless",
-      address = trim(server.address or ""),
-      port = tostring(server.port or ""),
-      uuid = trim(server.id or ""),
-      public_key = trim(reality.publicKey or ""),
-      short_id = trim(reality.shortId or ""),
-      server_name = trim(reality.serverName or tls.serverName or ""),
-      way = way_of(stream.network, stream.security)
-    }
-  end
-
-  return nil
-end
-
-local function signatures_match(active, candidate)
-  if not active or not candidate then return false end
-  if active.protocol ~= candidate.protocol then return false end
-  if active.address == "" or candidate.address == "" or active.address ~= candidate.address then return false end
-  if active.port == "" or candidate.port == "" or active.port ~= candidate.port then return false end
-
-  if active.protocol == "hy2" then
-    if active.auth ~= "" and candidate.auth ~= "" and active.auth ~= candidate.auth then return false end
-    if active.server_name ~= "" and candidate.server_name ~= "" and active.server_name ~= candidate.server_name then return false end
-    return true
-  end
-
-  if active.uuid == "" or candidate.uuid == "" or active.uuid ~= candidate.uuid then return false end
-  if active.way ~= way_of(candidate.network, candidate.security) then return false end
-  if active.public_key ~= "" and candidate.public_key ~= "" and active.public_key ~= candidate.public_key then return false end
-  if active.short_id ~= "" and candidate.short_id ~= "" and active.short_id ~= candidate.short_id then return false end
-  if active.server_name ~= "" and candidate.server_name ~= "" and active.server_name ~= candidate.server_name then return false end
-  return true
-end
-
-local function find_active_entry(links, status, links_file, template_file)
-  local applied_hash = trim(status.LAST_APPLIED_HASH or "")
-  local outbound_file = trim(status.OUTBOUND_FILE or "")
-  if outbound_file ~= "" then
-    local config_text = read_file(outbound_file)
-    -- sing-box holds the whole list there and names the link in use.
-    local selected = config_text:match('"default"%s*:%s*"tpm%-(%x+)"')
-    if selected then
-      for __, entry in ipairs(links or {}) do
-        if entry.hash == selected then return entry, "config" end
-      end
-    elseif config_text ~= "" then
-      local outbound = first_proxy_outbound(config_text)
-      local active_sig = outbound_value_signature(outbound)
-      local protocol = outbound and outbound.protocol
-      if protocol == "vless" or protocol == "trojan" then
-        -- The same answer the strategies go by: the whole connection is compared.
-        local exact = active_link.find(outbound_file, { links_file, template_file })
-        for __, entry in ipairs(links or {}) do
-          if entry.hash == exact then return entry, "config" end
-        end
-      end
-      -- A configuration edited by hand, or another engine: what can be read from it.
-      local found = {}
-      for __, entry in ipairs(links or {}) do
-        local sig = vless_signature(entry.raw_link or entry.link or "")
-        local fits
-        if active_sig then fits = signatures_match(active_sig, sig) else fits = config_contains_signature(config_text, sig) end
-        if fits then found[#found + 1] = entry end
-      end
-      for __, entry in ipairs(found) do
-        if entry.hash == applied_hash then return entry, "state" end
-      end
-      if #found == 1 then return found[1], "config" end
-      -- Several, and no word on which: better none than a wrong one.
-      if #found > 1 or active_sig then return nil, "" end
-    end
-  end
-
-  if applied_hash ~= "" then
-    for __, entry in ipairs(links or {}) do
-      if entry.hash == applied_hash then
-        return entry, "state"
-      end
-    end
-  end
-  return nil, ""
 end
 
 local function parse_capture_headers(path)
@@ -659,38 +330,6 @@ local function collect_subscription_form(existing)
   }
 end
 
-local function merge_excluded_subscription_links(entries, db)
-  local seen, extra = {}, {}
-  for __, entry in ipairs(entries or {}) do
-    if entry.hash and entry.hash ~= "" then seen[entry.hash] = true end
-  end
-  for hash, item in pairs(db.links or {}) do
-    if not seen[hash] and is_subscription_link_excluded(db, hash) and type(item) == "table" and trim(item.raw_link or "") ~= "" then
-      local parsed = helpers.parse_link_line(item.raw_link)
-      if parsed then
-        local state = utils.parse_kv_text(read_file(WATCHDOG_LINK_STATE_DIR .. "/" .. hash .. ".state"))
-        local labels = subscription_sources_for_hash(db, hash)
-        extra[#extra + 1] = {
-          index = #entries + #extra + 1,
-          hash = hash,
-          raw_link = parsed.raw_link,
-          link = parsed.display_link,
-          comment = parsed.comment,
-          state = state,
-          excluded = true,
-          sort_key = table.concat(labels, ",") .. "|" .. (parsed.comment or "") .. "|" .. hash
-        }
-      end
-    end
-  end
-  table.sort(extra, function(a, b) return tostring(a.sort_key) < tostring(b.sort_key) end)
-  for __, entry in ipairs(extra) do
-    entry.sort_key = nil
-    entries[#entries + 1] = entry
-  end
-  return entries
-end
-
 local function render(ctx)
   local m = ctx.m
   local uci = ctx.uci
@@ -698,17 +337,7 @@ local function render(ctx)
   local service_block = ctx.service_block
   local set_err, set_info = ctx.set_err, ctx.set_info
 
-  local function getu(k, def)
-    local v = uci:get(PKG, "main", k)
-    if v ~= nil and v ~= false and v ~= "" then return v end
-
-    local out = sys.exec("uci -q get " .. shellescape(PKG .. ".main." .. k) .. " 2>/dev/null") or ""
-    out = trim(out)
-    if out ~= "" then return out end
-
-    if v == nil or v == false or v == "" then return def or "" end
-    return v
-  end
+  local getu = utils.main_options(uci, PKG)
 
   local links_path = getu("watchdog_links_file", "/etc/tproxy-manager/watchdog.links")
   local subscriptions_path = getu("watchdog_subscriptions_file", DEFAULT_SUBSCRIPTIONS_FILE)
@@ -898,7 +527,7 @@ local function render(ctx)
       "\n" .. string.format(_("The previous contents are kept here: %s"), utils.snapshot_keep(store) or store.dir)
   end
 
-  -- report_links_write: single place that turns write_links_file's tri-state
+  -- report_links_write: single place that turns write_links' tri-state
   -- into a message. Every link mutation used to discard the result and show
   -- "Link added/updated/deleted" even when nothing reached the disk.
   local function report_links_write(wrote, wwhy, ok_message)
@@ -964,16 +593,24 @@ local function render(ctx)
       set_err(_("Shared subscription file path must be absolute."))
     else
       if mode == "selected" then
-        selected = {}
-        local allowed = {}
+        local allowed, kept = {}, {}
         for __, entry in ipairs(helpers.parse_links_file(links_path)) do
           if entry.hash and entry.hash ~= "" then allowed[entry.hash] = true end
         end
+        for hash in pairs(selected) do if allowed[hash] then kept[hash] = true end end
+        selected = kept
+        -- Only what the user saw is changed: the boxes of the shown page, then the marks
+        -- made on other pages ("+hash" and "-hash").
+        for hash in tostring(http.formvalue("share_page_hashes") or ""):gmatch("%x+") do selected[hash:lower()] = nil end
         local values = http.formvalue("share_selected_hash")
         if type(values) ~= "table" then values = values and { values } or {} end
         for __, hash in ipairs(values) do
           hash = trim(hash):lower()
           if allowed[hash] then selected[hash] = true end
+        end
+        for sign, hash in tostring(http.formvalue("share_changes") or ""):gmatch("([+-])(%x+)") do
+          hash = hash:lower()
+          selected[hash] = sign == "+" and allowed[hash] or nil
         end
       end
       -- Transactional: the JSON file and UCI must move together.
@@ -1374,23 +1011,53 @@ local function render(ctx)
     end
   end
 
+  -- What the editor of the links file shows after a refused save: the text the user
+  -- typed, never lost, and the revision it may be saved over next time.
+  local editor_draft
   if http.formvalue("_watchdog_save_links_text") == "1" then
     local path = trim(http.formvalue("watchdog_links_file"))
-    local text = (http.formvalue("watchdog_links_text") or ""):gsub("\r\n", "\n")
-    local ok, bad_line = helpers.validate_links_text(text)
-    if path == "" then
-      set_err(_("LINKS_FILE path is required."))
-    elseif not utils.is_abs_path(path) then
-      set_err(_("LINKS_FILE path must be absolute."))
-    elseif not ok then
-      set_err(_("Invalid line in LINKS_FILE:").." " .. tostring(bad_line))
-    else
-      local body = text ~= "" and (text:gsub("\n*$", "") .. "\n") or ""
-      local okc, msg = save_uci_and_file("watchdog_links_file", path, body, _("LINKS_FILE saved:").." " .. path)
-      if okc then set_err(nil); set_info(msg) else set_info(nil); set_err(msg) end
+    local text = http.formvalue("watchdog_links_text")
+    local opened_rev = trim(http.formvalue("watchdog_links_rev"))
+    if text == nil or opened_rev == "" then
+      -- No field is not an empty list: the editor was never opened.
+      set_info(nil); set_err(_("The LINKS_FILE editor was not loaded, nothing was saved. Open it and try again."))
       helpers.redirect_watchdog()
       return m
     end
+    text = text:gsub("\r\n", "\n")
+    local ok, bad_line = helpers.validate_links_text(text)
+    local problem
+    if path == "" then
+      problem = _("LINKS_FILE path is required.")
+    elseif not utils.is_abs_path(path) then
+      problem = _("LINKS_FILE path must be absolute.")
+    elseif not ok then
+      problem = _("Invalid line in LINKS_FILE:") .. " " .. tostring(bad_line)
+    else
+      local locked, conflict = with_subscription_lock(function()
+        local now_rev = list.content_rev(links_path)
+        if now_rev ~= opened_rev then return now_rev end
+        local body = text ~= "" and (text:gsub("\n*$", "") .. "\n") or ""
+        local db = read_subscription_db(subscriptions_path)
+        local old, new = subscription_links.split(utils.read_file(links_path)), subscription_links.split(body)
+        local owned = subscription_links.follow(old, subscription_links.owned(db, old), new)
+        local okc, msg
+        local kept = write_with_db(subscriptions_path, db, subscription_links.record(db, new, owned), function()
+          okc, msg = save_uci_and_file("watchdog_links_file", path, body, _("LINKS_FILE saved:") .. " " .. path)
+          return okc or utils.read_file(path) == body
+        end)
+        if okc and not kept then
+          okc, msg = false, _("Settings saved, but the configuration file permissions could not be secured.")
+        end
+        if okc then set_err(nil); set_info(msg) else set_info(nil); set_err(msg or _("Failed to save settings.")) end
+      end)
+      if not locked then return m end
+      if not conflict then helpers.redirect_watchdog(); return m end
+      opened_rev = conflict
+      problem = _("LINKS_FILE has changed since the editor was opened. Nothing was saved: your text is kept below, compare it with the list. Saving again replaces the current file.")
+    end
+    set_info(nil); set_err(problem)
+    editor_draft = { path = path, text = text, rev = opened_rev }
   end
 
   if http.formvalue("_watchdog_clear_log") == "1" then
@@ -1510,9 +1177,18 @@ local function render(ctx)
     return m
   end
 
+  local STALE_LIST = _("The link list has changed since this page was opened. Nothing was changed: check the list and repeat.")
+
   if http.formvalue("_wd_edit_start") then
-    local hash = trim(http.formvalue("_wd_edit_start"))
-    helpers.redirect_watchdog("wd_edit_hash=" .. http.urlencode(hash))
+    -- Opened only for the line that the page shows: the same revision and the same place.
+    local place, rev = trim(http.formvalue("_wd_edit_start")), trim(http.formvalue("wl_rev"))
+    local __, now_rev = helpers.parse_links_file(links_path)
+    if rev == "" or rev ~= now_rev then
+      set_info(nil); set_err(STALE_LIST)
+      helpers.redirect_watchdog()
+    else
+      helpers.redirect_watchdog("wd_edit_hash=" .. http.urlencode(place) .. "&wd_edit_rev=" .. rev)
+    end
     return m
   end
 
@@ -1529,103 +1205,157 @@ local function render(ctx)
   -- writing later meant a sync-links that landed in between was silently
   -- overwritten by a stale copy of the list.
   --
-  -- `fn(entries, db)` returns the success message, or nil plus the message to
-  -- show instead of writing. write_links_file is a single atomic write, so a
-  -- failed write leaves the previous file untouched and there is nothing to
-  -- roll back — no snapshot is needed here.
-  local function links_mutate(fn)
+  -- `rev` is the revision of the list the user looked at, nil when the action does not
+  -- depend on it. Another one means that "the second copy" could be another line now, so
+  -- nothing is written. `fn(doc)` changes the lines of the file and returns the success
+  -- message and what to do once the file is written, or nil plus the message to show
+  -- instead of writing. The write is atomic, so a failed one leaves the previous file
+  -- untouched, and what is tied to a link is not touched before it.
+  --
+  -- Returns nil when the lock was busy, "ok", "stale" or "failed".
+  local function links_mutate(rev, fn)
     local locked, done = with_subscription_lock(function()
-      local entries = helpers.parse_links_file(links_path)
+      local doc, why = helpers.open_links(links_path)
+      if not doc then
+        set_info(nil); set_err(_("Failed to save settings.") .. " " .. tostring(why))
+        return "failed"
+      end
+      if rev and (rev == "" or rev ~= doc.rev) then
+        set_info(nil); set_err(STALE_LIST)
+        return "stale"
+      end
       local db = read_subscription_db(subscriptions_path)
-      local ok_message, err_message = fn(entries, db)
+      helpers.mark_managed(doc, db)
+      local ok_message, after = fn(doc)
       if not ok_message then
-        set_info(nil); set_err(err_message or _("Failed to save settings."))
-        return false
+        set_info(nil); set_err(after or _("Failed to save settings."))
+        return "failed"
       end
       -- `true` means the request was valid but changes nothing: writing the
       -- file unchanged and announcing a change would be a false success.
-      if ok_message == true then return true end
-      local wrote, wwhy = helpers.write_links_file(links_path, entries)
+      if ok_message == true then return "ok" end
+      local wrote, wwhy = write_with_db(subscriptions_path, db, helpers.record_managed(doc, db), function()
+        return helpers.write_links(doc)
+      end)
       report_links_write(wrote, wwhy, ok_message)
-      return true
+      if not wrote and wwhy ~= "permissions" then return "failed" end
+      if after then after() end
+      return "ok"
     end)
-    if not locked then return nil end
-    return done
+    return locked and done or nil
+  end
+
+  -- The line a button of the list or the row editor is about, or nil and the message.
+  local function own_link(doc, place, missing)
+    local i = helpers.find_place(doc.entries, place)
+    if not i then return nil, missing end
+    if doc.entries[i].managed then
+      return nil, _("Subscription links cannot be edited directly. Exclude the link or edit the subscription.")
+    end
+    return i, doc.entries[i]
+  end
+
+  local function equal_left(doc, entry)
+    for __, other in ipairs(doc.entries) do
+      if other ~= entry and other.hash == entry.hash then return true end
+    end
+    return false
   end
 
   if http.formvalue("_wd_add") == "1" then
-    local done = links_mutate(function(entries)
+    local done = links_mutate(nil, function(doc)
       local parsed = helpers.parse_link_line(trim(http.formvalue("wd_add_link")))
       if not parsed then
         return nil, _("Added line must start with one of:") .. " " .. proxy_links.SCHEMES_TEXT
       end
-      entries[#entries + 1] = { raw_link = parsed.raw_link }
+      helpers.append_link(doc, parsed)
       return _("Link added.")
     end)
-    if done == nil then return m end
-    if done then helpers.redirect_watchdog(); return m end
+    if not done then return m end
+    if done == "ok" then helpers.redirect_watchdog(); return m end
   end
 
+  -- What the user typed into the row and what became of it: the row stays open after a
+  -- refusal that leaves the line where it was, otherwise the text is shown apart.
+  local row_draft
   if http.formvalue("_wd_edit_save") == "1" then
-    local done = links_mutate(function(entries, db)
-      local hash = trim(http.formvalue("wd_edit_hash"))
-      local idx = helpers.find_entry_index(entries, hash)
-      local parsed = helpers.parse_link_line(trim(http.formvalue("wd_edit_link")))
-      if not idx then
-        return nil, _("Editable link not found.")
-      elseif is_subscription_link(db, hash) then
-        return nil, _("Subscription links cannot be edited directly. Exclude the link or edit the subscription.")
-      elseif not parsed then
+    local place, typed = trim(http.formvalue("wd_edit_hash")), trim(http.formvalue("wd_edit_link"))
+    local rev = trim(http.formvalue("wd_edit_rev"))
+    local done = links_mutate(rev, function(doc)
+      local i, entry = own_link(doc, place, _("Editable link not found."))
+      if not i then return nil, entry end
+      local parsed = helpers.parse_link_line(typed)
+      if not parsed then
         return nil, _("Link must start with one of:") .. " " .. proxy_links.SCHEMES_TEXT
       end
-      entries[idx].raw_link = parsed.raw_link
-      -- The strategy of the link stays with it.
-      helpers.run_watchdog_command({ "dpi-move", hash, parsed.hash })
-      return _("Link updated.")
+      if not helpers.replace_link(doc, i, parsed) then return nil, _("Editable link not found.") end
+      return _("Link updated."), function()
+        -- The strategy of the link stays with it, and with an equal link too.
+        if parsed.hash ~= entry.hash then
+          helpers.run_watchdog_command({ equal_left(doc, entry) and "dpi-copy" or "dpi-move", entry.hash, parsed.hash })
+        end
+      end
     end)
-    if done == nil then return m end
-    if done then helpers.redirect_watchdog(); return m end
+    if not done then return m end
+    if done == "ok" then helpers.redirect_watchdog(); return m end
+    row_draft = { place = place, rev = rev, text = typed }
   end
 
   if http.formvalue("_wd_delete") then
-    local done = links_mutate(function(entries)
-      local idx = helpers.find_entry_index(entries, trim(http.formvalue("_wd_delete")))
-      if not idx then return nil, _("Link to delete was not found.") end
-      helpers.run_watchdog_command({ "dpi-forget-link", entries[idx].hash or "" })
-      table.remove(entries, idx)
-      return _("Link deleted.")
+    local done = links_mutate(trim(http.formvalue("wl_rev")), function(doc)
+      local i, entry = own_link(doc, trim(http.formvalue("_wd_delete")), _("Link to delete was not found."))
+      if not i then return nil, entry end
+      helpers.remove_link(doc, i)
+      return _("Link deleted."), function()
+        if not equal_left(doc, entry) then helpers.run_watchdog_command({ "dpi-forget-link", entry.hash }) end
+      end
     end)
-    if done == nil then return m end
-    if done then helpers.redirect_watchdog(); return m end
+    if not done then return m end
+    helpers.redirect_watchdog()
+    return m
   end
 
   if http.formvalue("_wd_move_up") or http.formvalue("_wd_move_down") then
-    local done = links_mutate(function(entries)
-      local hash = trim(http.formvalue("_wd_move_up") or http.formvalue("_wd_move_down"))
-      local idx = helpers.find_entry_index(entries, hash)
-      if not idx then return nil, _("Link to reorder was not found.") end
-      local swap_idx = http.formvalue("_wd_move_up") and (idx - 1) or (idx + 1)
-      if swap_idx < 1 or swap_idx > #entries then
+    local moved_to
+    -- "One up" means a neighbour the user sees.
+    local done = links_mutate(trim(http.formvalue("wl_rev")), function(doc)
+      local entries = doc.entries
+      local i = helpers.find_place(entries, trim(http.formvalue("_wd_move_up") or http.formvalue("_wd_move_down")))
+      if not i then return nil, _("Link to reorder was not found.") end
+      local k = http.formvalue("_wd_move_up") and (i - 1) or (i + 1)
+      if not entries[k] then
         -- Already at the end of the list: nothing to write, and reporting a
         -- reorder that did not happen would be a false success.
         return true
       end
-      entries[idx], entries[swap_idx] = entries[swap_idx], entries[idx]
+      helpers.swap_links(doc, i, k)
+      -- The page follows the link when it crosses the edge of the page.
+      local entry = entries[i]
+      local copy = entry.copy
+      if entries[k].hash == entry.hash then copy = entries[k].copy end
+      moved_to = entry.hash .. ":" .. copy
       return _("Link order updated.")
     end)
-    if done == nil then return m end
-    if done then helpers.redirect_watchdog(); return m end
+    if not done then return m end
+    helpers.redirect_watchdog(done == "ok" and moved_to and "wl_focus=" .. moved_to)
+    return m
   end
 
-  local status_rc, status_out = helpers.run_watchdog_command({ "status" })
-  local status = status_rc == 0 and helpers.parse_kv_text(status_out) or {}
-  local edit_hash = trim(http.formvalue("wd_edit_hash"))
+  local data = list.collect(getu)
+  local status, sub_db, links, share_cfg = data.status, data.db, data.links, data.share_cfg
+  local active_entry, active_detected_by, active_hash, active_text = data.active, data.active_by, data.active_hash, data.active_text
+  local edit_place, edit_rev = trim(http.formvalue("wd_edit_hash")), trim(http.formvalue("wd_edit_rev"))
+  local edit_entry = edit_place ~= "" and list.editable(data, edit_place, edit_rev) or nil
   local edit_sub_id = trim(http.formvalue("sub_edit_id"))
-  local sub_db = read_subscription_db(subscriptions_path)
   local edit_sub = edit_sub_id ~= "" and find_subscription(sub_db, edit_sub_id) or nil
-  local links = helpers.parse_links_file(links_path)
-  links = merge_excluded_subscription_links(links, sub_db)
-  local countries = helpers.read_countries()
+  local view_params = list.params(http.formvalue)
+  if edit_entry then view_params.focus = helpers.link_place(edit_entry) end
+  local view = list.view(data, view_params)
+  if edit_entry and view.focus ~= edit_entry then
+    -- A check has changed its state meanwhile: the open row must not vanish by a filter.
+    view_params.state, view_params.query = "", ""
+    view = list.view(data, view_params)
+  end
   local share_enabled = getu("watchdog_share_enabled", "0") == "1"
   -- Defaults to token auth so a config predating this option renders (and then
   -- saves) the safe mode rather than the public one.
@@ -1633,18 +1363,11 @@ local function render(ctx)
   if share_auth_mode ~= "public" then share_auth_mode = "token" end
   if share_auth_mode ~= "token" then share_auth_mode = "public" end
   local share_token = trim(getu("watchdog_share_token", ""))
-  local share_cfg = share.read_config(share_file)
-  local share_export_entries = share.selected_entries(share.parse_links_file(links_path), share_cfg)
-  local active_entry, active_detected_by = find_active_entry(links, status, links_path,
-    getu("watchdog_template_file", "/etc/tproxy-manager/watchdog-outbound.template.jsonc"))
-  local active_hash = active_entry and active_entry.hash or ""
-  local dpi_enabled = getu("watchdog_dpi_enabled", "0") == "1"
-  local dpi_links = dpi_enabled and dpi_strategies.load().links or {}
-  local active_text = active_entry and active_source_text(sub_db, active_entry) or "-"
+  local share_export_entries = share.selected_entries(data.shareable, share_cfg)
   local active_subscriptions = {}
 
   if active_entry then
-    local active_item = sub_db.links and sub_db.links[active_hash]
+    local active_item = active_entry.managed and sub_db.links and sub_db.links[active_hash]
     if type(active_item) == "table" and type(active_item.sources) == "table" then
       for __, source in pairs(active_item.sources) do
         local key = tostring(source.type or "happ") .. ":" .. tostring(source.id or "")
@@ -1693,6 +1416,12 @@ local function render(ctx)
 .wd-pane thead th{position:sticky;top:0;z-index:1}
 .wd-sort{margin:0 0 var(--tpm-2);color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
 .wd-sort select{width:auto}
+.wd-sort input[type=search]{width:14rem;max-width:100%}
+.wd-pager{display:flex;flex-wrap:wrap;gap:var(--tpm-1);align-items:center;margin-top:var(--tpm-2)}
+.wd-pager > .tpm-num{color:var(--tpm-muted);font-size:var(--tpm-fs-meta);margin-right:var(--tpm-2)}
+.wd-pager [aria-disabled]{opacity:.55;cursor:default}
+.wd-pager [aria-current]{opacity:1;font-weight:700}
+#wd-links-view[aria-busy=true]{opacity:.6}
 .wd-add{display:flex;flex-wrap:wrap;gap:var(--tpm-1) var(--tpm-2);align-items:center;margin-top:var(--tpm-2)}
 .wd-add input{flex:1 1 16rem;min-width:0;max-width:40rem}
 .wd-add span{color:var(--tpm-muted);font-size:var(--tpm-fs-meta)}
@@ -2098,189 +1827,40 @@ local function render(ctx)
     local dv = sec:option(DummyValue, "_watchdog_links")
     dv.rawhtml = true
     function dv.cfgvalue()
-      local rows = {}
-      local share_mode = share_cfg.selection_mode or "all"
-      local share_selected = share_cfg.selected or {}
-      local function share_checkbox(entry)
-        local hash = tostring(entry.hash or "")
-        local blocked = entry.excluded or hash == ""
-        local selected = share_selected[hash] == true
-        local checked = ((share_mode == "all" and not blocked) or (share_mode == "selected" and selected)) and " checked" or ""
-        local disabled = (share_mode ~= "selected" or blocked) and " disabled" or ""
-        return string.format(
-          "<input class='wd-share-checkbox' type='checkbox' name='share_selected_hash' value='%s' data-share-selected='%s' data-share-blocked='%s'%s%s>",
-          pcdata(hash),
-          selected and "1" or "0",
-          blocked and "1" or "0",
-          checked,
-          disabled)
+      local rows = { "<div class='box'>", list.toolbar(view_params) }
+      local base = disp.build_url("admin", "network", "tproxy_manager") .. "?tab=watchdog&"
+      local function add(html) rows[#rows + 1] = html end
+      add(string.format("<div id='wd-links-view' data-url='%s' data-failed='%s'>", pcdata(disp.build_url("admin", "network", "tproxy_manager_links")),
+        pcdata(_("Failed to load the list. Try again."))))
+      add(list.html(data, view_params, view, function(q) return base .. q .. "#wd-links-bar" end,
+        edit_entry and { entry = edit_entry, text = row_draft and row_draft.text } or nil))
+      add("</div>")
+      if row_draft and not edit_entry then
+        add('<div class="wd-add"><input type="text" id="wd-kept-link" readonly aria-label="' .. pcdata(_("The text that was not saved")) ..
+          '" value="' .. pcdata(row_draft.text) .. '"><span>' .. pcdata(_("The text that was not saved")) .. "</span></div>")
       end
-      rows[#rows + 1] = "<div class='box'>"
-      -- Summary before detail: 55 rows of table cannot be scanned for "how many
-      -- links actually work". The three numbers come from the same per-link state
-      -- files the table itself renders, so they cannot disagree with the rows.
-      do
-        local counts = {}
-        for __, entry in ipairs(links or {}) do
-          local class = entry.excluded and "excluded" or helpers.link_class(entry.state)
-          counts[class] = (counts[class] or 0) + 1
-        end
-        rows[#rows + 1] = string.format([[
-<div class="wd-summary">
-  %s
-  <span class="lbl">%s: <span class="n">%d</span></span>
-</div>]], helpers.counts_html(counts, pcdata), pcdata(_("Links total")), #(links or {}))
-      end
-      rows[#rows + 1] = "<div class='wd-sort'><label for='wd-sort'>" .. pcdata(_("Order")) .. "</label> <select id='wd-sort'><option value=''>" .. pcdata(_("as in the file")) .. "</option><option value='country'>" .. pcdata(_("by country, working first")) .. "</option></select></div>"
-      rows[#rows + 1] = "<div class='wd-pane' id='wd-links-pane' tabindex='0' role='region' aria-label='" .. pcdata(_("Proxy link list")) .. "'><table class='wd-table wd-wide tpm-cards'><thead><tr><th style='width:10%'>" .. _("Source") .. "</th><th style='width:5.2rem'>" .. _("Protocol") .. "</th><th style='width:4.2rem'>" .. _("Country") .. "</th><th style='width:5.2rem'>" .. _("Shared") .. "</th><th style='width:12%'>" .. _("Comment") .. "</th><th>" .. _("Proxy link") .. "</th><th style='width:7rem'>" .. _("Status") .. "</th><th style='width:6.2rem'>" .. _("Last check") .. "</th><th style='width:12.4rem'>" .. _("Action") .. "</th></tr></thead><tbody>"
-      if #links == 0 then
-        rows[#rows + 1] = "<tr><td colspan='9' style='color:var(--tpm-muted)'>" .. _("Link list is empty") .. "</td></tr>"
-      end
-      for i, entry in ipairs(links) do
-        local label, checked = helpers.status_label(entry, pcdata)
-        local source_html, has_subscription_source = source_badges(sub_db, entry.hash)
-        local is_excluded_link = is_subscription_link_excluded(sub_db, entry.hash)
-        local is_active_link = active_hash ~= "" and entry.hash == active_hash
-        local row_class = ""
-        if is_excluded_link then
-          row_class = " class='wd-excluded-row'"
-        elseif is_active_link then
-          row_class = " class='wd-active-row'"
-        end
-        if is_excluded_link then
-          label = label .. "<span class='svc-badge'>" .. _("EXCLUDED") .. "</span>"
-        elseif is_active_link then
-          label = label .. "<span class='wd-active-badge'>" .. pcdata(_("ACTIVE")) .. "</span>"
-        end
-        local country = countries[entry.hash] or ""
-        local country_html = country ~= "" and "<span class='wd-country'>" .. pcdata(country) .. "</span>" or "—"
-        local works = not is_excluded_link and (entry.state or {}).LAST_STATUS == "alive"
-        row_class = row_class .. string.format(" data-country='%s' data-works='%d'", pcdata(country), works and 1 or 0)
-        if edit_hash ~= "" and edit_hash == entry.hash and not has_subscription_source then
-          rows[#rows + 1] = string.format([[
-<tr%s>
-  <td>%s</td>
-  <td><span class="svc-badge">%s</span></td>
-  <td>%s</td>
-  <td style="text-align:center">%s</td>
-  <td><input type="hidden" name="wd_edit_hash" value="%s"><div style="color:var(--tpm-muted)">%s</div></td>
-  <td><input type="text" name="wd_edit_link" value="%s" style="width:100%%"></td>
-  <td>%s</td>
-  <td>%s</td>
-  <td class="wd-actions">
-    <button class="cbi-button cbi-button-apply" name="_wd_edit_save" value="1">%s</button>
-    <button class="cbi-button cbi-button-reset" name="_wd_edit_cancel" value="1">%s</button>
-  </td>
-</tr>]],
-            row_class, source_html, pcdata(entry.protocol_label or "-"), country_html, share_checkbox(entry), pcdata(entry.hash), pcdata(entry.comment or "—"), pcdata(entry.raw_link or ""), label, helpers.when_html(checked, pcdata),
-            pcdata(_("Save")), pcdata(_("Cancel")))
-        else
-          local action_buttons
-          if is_excluded_link then
-            action_buttons = string.format([[
-    <button class="cbi-button cbi-button-apply" disabled>%s</button>
-    <button class="cbi-button cbi-button-action" disabled>%s</button>
-    <button class="cbi-button cbi-button-apply" name="_wd_include" value="%s" onclick="return confirm('%s')">%s</button>
-    <button class="cbi-button cbi-button-action" disabled>&uarr;</button>
-    <button class="cbi-button cbi-button-action" disabled>&darr;</button>]],
-              pcdata(_("Apply")),
-              pcdata(_("Check")),
-              pcdata(entry.hash), pcdata(_("Return link to rotation?")), pcdata(_("Enable")))
-          elseif has_subscription_source then
-            action_buttons = string.format([[
-    <button class="cbi-button cbi-button-apply" name="_wd_apply" value="%s">%s</button>
-    <button class="cbi-button cbi-button-action" name="_wd_test" value="%s">%s</button>
-    <button class="cbi-button cbi-button-remove" name="_wd_exclude" value="%s" onclick="return confirm('%s')">%s</button>
-    <button class="cbi-button cbi-button-action" name="_wd_move_up" value="%s"%s>&uarr;</button>
-    <button class="cbi-button cbi-button-action" name="_wd_move_down" value="%s"%s>&darr;</button>]],
-              pcdata(entry.hash), pcdata(_("Apply")),
-              pcdata(entry.hash), pcdata(_("Check")),
-              pcdata(entry.hash), pcdata(_("Exclude link from rotation?")), pcdata(_("Exclude")),
-              pcdata(entry.hash), i == 1 and " disabled" or "",
-              pcdata(entry.hash), i == #links and " disabled" or "")
-          else
-            action_buttons = string.format([[
-    <button class="cbi-button cbi-button-apply" name="_wd_apply" value="%s">%s</button>
-    <button class="cbi-button cbi-button-action" name="_wd_test" value="%s">%s</button>
-    <button class="cbi-button cbi-button-action" name="_wd_edit_start" value="%s">%s</button>
-    <button class="cbi-button cbi-button-remove" name="_wd_delete" value="%s" onclick="return confirm('%s')">%s</button>
-    <button class="cbi-button cbi-button-action" name="_wd_move_up" value="%s"%s>&uarr;</button>
-    <button class="cbi-button cbi-button-action" name="_wd_move_down" value="%s"%s>&darr;</button>]],
-              pcdata(entry.hash), pcdata(_("Apply")),
-              pcdata(entry.hash), pcdata(_("Check")),
-              pcdata(entry.hash), pcdata(_("Edit")),
-              pcdata(entry.hash), pcdata(_("Delete selected link?")), pcdata(_("Delete")),
-              pcdata(entry.hash), i == 1 and " disabled" or "",
-              pcdata(entry.hash), i == #links and " disabled" or "")
-          end
-          if dpi_enabled and not is_excluded_link and dpi_view.offered(entry.raw_link, entry.state, dpi_links[entry.hash]) then
-            local name = trim(entry.comment)
-            if name == "" then name = (entry.protocol_label or "") .. " " .. ((entry.raw_link or ""):match("@([^/?#]+)") or entry.hash) end
-            action_buttons = action_buttons .. string.format([[
-    <button type="button" class="cbi-button cbi-button-action" data-dpi="%s" data-name="%s" title="%s">%s%s</button>]],
-              pcdata(entry.hash), pcdata(name),
-              pcdata(dpi_links[entry.hash] and _("Works with a DPI bypass strategy:") .. " " .. dpi_links[entry.hash] or ""),
-              pcdata(_("DPI bypass")), dpi_links[entry.hash] and " ✓" or "")
-          end
-          rows[#rows + 1] = string.format([[
-<tr%s>
-  <td data-th="]] .. pcdata(_("Source")) .. [[">%s</td>
-  <td data-th="]] .. pcdata(_("Protocol")) .. [["><span class="svc-badge">%s</span></td>
-  <td data-th="]] .. pcdata(_("Country")) .. [[">%s</td>
-  <td data-th="]] .. pcdata(_("Shared")) .. [[" style="text-align:center">%s</td>
-  <td data-th="]] .. pcdata(_("Comment")) .. [[">%s</td>
-  <td data-th="]] .. pcdata(_("Proxy link")) .. [[" class="wd-code" title="%s"><span class="wd-clamp">%s</span></td>
-  <td data-th="]] .. pcdata(_("Status")) .. [["><span class="wd-status">%s</span></td>
-  <td data-th="]] .. pcdata(_("Last check")) .. [[" class="tpm-num wd-when">%s</td>
-  <td class="wd-actions">
-%s
-  </td>
-</tr>]],
-            row_class,
-            source_html,
-            pcdata(entry.protocol_label or "-"),
-            country_html,
-            share_checkbox(entry),
-            pcdata(entry.comment or "—"),
-            pcdata(entry.raw_link or ""),
-            pcdata(entry.link or ""),
-            label,
-            helpers.when_html(checked, pcdata),
-            action_buttons)
-        end
-      end
-      rows[#rows + 1] = "</tbody></table></div>"
-      rows[#rows + 1] = [[
+      add([[
 <div class="wd-add">
   <input type="text" name="wd_add_link" aria-label="]] .. pcdata(_("New link file line")) .. [[" placeholder="vless://, hysteria2://, vmess://, trojan://, ss://...">
   <button class="cbi-button cbi-button-apply" name="_wd_add" value="1">]] .. pcdata(_("Add")) .. [[</button>
   <span>]] .. pcdata(_("Comment will be taken from the part after # inside the link")) .. [[</span>
 </div>
 <script>
-// Every button reloads the page: put the list back where it was. The page itself
-// is put back only after buttons whose result is seen in the list; the others
-// report at the top.
+// The list below the controls is one page of the whole list; the server filters, sorts
+// and cuts it. Another page replaces only the list, so nothing typed elsewhere is lost.
 (function(){
-  var pane = document.getElementById('wd-links-pane'), key = 'tpm.watchdog.links', st = {};
-  var stay = false;
+  var view = document.getElementById('wd-links-view'), bar = document.getElementById('wd-links-bar'),
+      note = document.getElementById('wd-links-note'), form = view.closest('form'),
+      sort = document.getElementById('wd-sort'), size = document.getElementById('wd-size'), q = document.getElementById('wd-q');
+  var key = 'tpm.watchdog.links', st = {}, stay = false, run = null, timer = null;
   try { st = JSON.parse(sessionStorage.getItem(key)) || {}; sessionStorage.removeItem(key); } catch(e) {}
-  // Sorting is only a view: the order of the file, which the arrows change, stays.
-  var sort = document.getElementById('wd-sort'), body = pane.querySelector('tbody');
-  var rows = Array.prototype.slice.call(body.rows);
-  function show(){
-    var by = sort.value === 'country', list = rows.slice();
-    if (by) list.sort(function(a, b){
-      function k(r){ return (r.dataset.works === '1' ? '0' : '1') + (r.dataset.country || '~'); }
-      return k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : rows.indexOf(a) - rows.indexOf(b);
-    });
-    list.forEach(function(r){ body.appendChild(r); });
-    body.querySelectorAll('button[name^="_wd_move_"]').forEach(function(b){
-      if (b.dataset.off === undefined) b.dataset.off = b.disabled ? '1' : '';
-      b.disabled = by || b.dataset.off === '1';
-    });
+  function pane(){ return document.getElementById('wd-links-pane'); }
+
+  // The order and the size of a page are remembered, as the order was before.
+  function remember(){
+    document.cookie = 'tpm_wd_view=' + sort.value + '.' + size.value + ';path=/cgi-bin/luci;max-age=31536000;SameSite=Strict';
   }
-  try { sort.value = localStorage.getItem('tpm.watchdog.sort') || ''; } catch(e) {}
-  if (sort.value) show();
+
   // A flag next to the country code, only where the browser draws one. Windows shows
   // the two letters instead: twice as wide, and in the colour of the text.
   var flags = {};
@@ -2303,43 +1883,167 @@ local function render(ctx)
       return drawn;
     } catch(e) { return false; }
   }
-  body.querySelectorAll('.wd-country').forEach(function(el){
-    var code = el.textContent;
-    if (!(code in flags)) {
-      var flag = code.replace(/[A-Z]/g, function(l){ return '\uD83C' + String.fromCharCode(0xDDA5 + l.charCodeAt(0)); });
-      flags[code] = has_flag(flag) ? flag : '';
+  function draw_flags(){
+    view.querySelectorAll('.wd-country').forEach(function(el){
+      var code = el.textContent;
+      if (!(code in flags)) {
+        var flag = code.replace(/[A-Z]/g, function(l){ return '\uD83C' + String.fromCharCode(0xDDA5 + l.charCodeAt(0)); });
+        flags[code] = has_flag(flag) ? flag : '';
+      }
+      if (!flags[code]) return;
+      var mark = document.createElement('span');
+      mark.className = 'wd-flag'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = flags[code];
+      el.insertBefore(mark, el.firstChild);
+    });
+  }
+
+  // Marks for sharing: `marks` holds those that differ from what is saved, on any page.
+  var marks = {}, changes = document.createElement('input');
+  changes.type = 'hidden'; changes.name = 'share_changes'; form.appendChild(changes);
+  function boxes(){ return view.querySelectorAll('.wd-share-checkbox'); }
+  function show_marks(){
+    var mode = document.getElementById('share_selection_mode');
+    if (!mode) return;
+    var chosen = mode.value === 'selected', page = document.getElementById('wd-share-page');
+    boxes().forEach(function(b){
+      var blocked = b.dataset.shareBlocked === '1';
+      b.disabled = !chosen || blocked;
+      b.checked = !chosen ? !blocked : b.value in marks ? marks[b.value] : b.dataset.shareSelected === '1';
+    });
+    page.value = chosen ? page.dataset.all : '';
+  }
+  window.__wd_share = show_marks;
+  view.addEventListener('change', function(e){
+    var b = e.target;
+    if (!b.classList || !b.classList.contains('wd-share-checkbox')) return;
+    if (b.checked === (b.dataset.shareSelected === '1')) delete marks[b.value]; else marks[b.value] = b.checked;
+    boxes().forEach(function(o){ if (o.value === b.value) o.checked = b.checked; });
+  });
+  form.addEventListener('submit', function(){
+    changes.value = Object.keys(marks).map(function(h){ return (marks[h] ? '+' : '-') + h; }).join(',');
+  });
+
+  function show_focus(){
+    var row = view.querySelector('tr[data-focus]'), p = pane();
+    if (row) p.scrollTop += row.getBoundingClientRect().top - p.getBoundingClientRect().top - p.clientHeight / 2;
+    return !!row;
+  }
+  function ready(){ draw_flags(); show_marks(); }
+
+  // At most one request: a newer one drops the older, whose answer is never used.
+  function load(query, then){
+    var edit = view.querySelector('input[name="wd_edit_link"]');
+    if (edit && edit.value !== edit.defaultValue && window.__xray_guard && !window.__xray_guard()) return false;
+    if (run) { run.onloadend = null; run.abort(); }
+    var x = run = new XMLHttpRequest();
+    view.setAttribute('aria-busy', 'true'); note.textContent = '';
+    x.open('GET', view.dataset.url + '?' + query + '&_=' + Date.now(), true);
+    x.timeout = 30000;
+    x.onloadend = function(){
+      run = null; view.removeAttribute('aria-busy');
+      if (x.status !== 200 || x.responseText.indexOf('wd-links-pane') < 0) { note.textContent = view.dataset.failed; return; }
+      view.innerHTML = x.responseText;
+      ready();
+      if (then) then();
+    };
+    x.send();
+    return true;
+  }
+  function fields(){
+    return ['wl_sort', 'wl_size', 'wl_state', 'wl_q'].map(function(n){
+      return n + '=' + encodeURIComponent(bar.querySelector('[name="' + n + '"]').value);
+    }).join('&');
+  }
+  view.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('.wd-pager a, .wd-jump');
+    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+      var jump = a.classList.contains('wd-jump'), query = a.getAttribute('href').replace(/^[^?]*\?/, '').replace(/#.*$/, '');
+      if (query.indexOf('wl_sort=') < 0) query += '&wl_sort=' + sort.value;
+      if (query.indexOf('wl_size=') < 0) query += '&wl_size=' + size.value;
+      e.preventDefault();
+      load(query, function(){
+        if (jump) { q.value = ''; bar.querySelector('[name="wl_state"]').value = ''; show_focus(); }
+        pane().focus({ preventScroll: true });
+      });
+      return;
     }
-    if (!flags[code]) return;
-    var mark = document.createElement('span');
-    mark.className = 'wd-flag'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = flags[code];
-    el.insertBefore(mark, el.firstChild);
-  });
-  sort.addEventListener('change', function(){
-    show(); pane.scrollTop = 0;
-    try { localStorage.setItem('tpm.watchdog.sort', sort.value); } catch(e) {}
-  });
-  if (st.top) pane.scrollTop = st.top;
-  if (typeof st.page === 'number') setTimeout(function(){ window.scrollTo(0, st.page); }, 0);
-  var edit = pane.querySelector('input[name="wd_edit_link"]');
-  if (edit && !st.top) pane.scrollTop = edit.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientHeight / 2;
-  pane.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button');
     stay = !!b && /^_wd_(move|edit)_/.test(b.name);
   });
+  bar.addEventListener('change', function(e){
+    if (e.target === q) return;
+    remember(); load(fields());
+  });
+  q.addEventListener('input', function(){
+    clearTimeout(timer);
+    timer = setTimeout(function(){ load(fields()); }, 350);
+  });
+  // Enter in the search must not press the first button of the page.
+  q.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); load(fields()); } });
+
+  // Every other button reloads the page: put the list back where it was. The page itself
+  // is put back only after buttons whose result is seen in the list; the others report
+  // at the top.
+  ready();
+  var old = null;
+  try { old = localStorage.getItem('tpm.watchdog.sort'); localStorage.removeItem('tpm.watchdog.sort'); } catch(e) {}
+  if (old === 'country' && !sort.value) { sort.value = old; remember(); load(fields()); }
+  if (st.top) pane().scrollTop = st.top;
+  var moved = view.querySelector('tr[data-focus]');
+  if (moved && (!st.top || st.at !== view.querySelector('[name="wl_page"]').value)) show_focus();
+  if (typeof st.page === 'number') setTimeout(function(){ window.scrollTo(0, st.page); }, 0);
   window.addEventListener('pagehide', function(){
-    var next = { top: pane.scrollTop };
+    var next = { top: pane().scrollTop, at: view.querySelector('[name="wl_page"]').value };
     if (stay) next.page = window.scrollY;
     try { sessionStorage.setItem(key, JSON.stringify(next)); } catch(e) {}
   });
+
+  // The editor of the file: loaded on opening, and not sent while it is closed.
+  document.addEventListener('DOMContentLoaded', function(){
+    show_marks();
+    var ed = document.getElementById('wd-links-editor'), text = ed.querySelector('textarea'),
+        rev = ed.querySelector('[name="watchdog_links_rev"]'), say = ed.querySelector('[role=status]'), busy = false;
+    function able(on){ ed.querySelectorAll('input,textarea,button').forEach(function(el){ el.disabled = !on; }); }
+    ed.addEventListener('toggle', function(){
+      if (rev.value) { able(ed.open); return; }
+      if (!ed.open || busy) return;
+      busy = true; say.textContent = ed.dataset.loading;
+      var x = new XMLHttpRequest();
+      x.open('GET', ed.dataset.url + '&_=' + Date.now(), true);
+      x.timeout = 30000;
+      x.onloadend = function(){
+        var r = null; busy = false;
+        try { if (x.status === 200) r = JSON.parse(x.responseText); } catch (e) {}
+        if (!r || !r.rev) { say.textContent = ed.dataset.failed; return; }
+        say.textContent = ''; text.value = r.text; rev.value = r.rev; able(ed.open);
+      };
+      x.send();
+    });
+  });
 })();
-</script>]]
-      if dpi_enabled then rows[#rows + 1] = dpi_view.window(_, pcdata) end
-      rows[#rows + 1] = "<details class='wd-details'><summary>" .. _("LINKS_FILE editor") .. "</summary><div class='box editor-wrap editor-wide' style='margin-top:.5rem'>"
-      rows[#rows + 1] = string.format("<div class='wd-grid'><label>LINKS_FILE</label><input type='text' name='watchdog_links_file' value='%s'></div>", pcdata(links_path))
-      rows[#rows + 1] = "<div style='margin:.5rem 0;color:var(--tpm-muted)'>" .. _("For bulk paste: one proxy link per line. Empty lines and lines starting with # are allowed.") .. "</div>"
-      rows[#rows + 1] = string.format("<textarea class='wd-textarea' name='watchdog_links_text' rows='12' spellcheck='false'>%s</textarea>", pcdata(read_file(links_path)))
-      rows[#rows + 1] = "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-apply' name='_watchdog_save_links_text' value='1'>" .. _("Save LINKS_FILE") .. "</button></div>"
-      rows[#rows + 1] = "</div></details></div>"
+</script>]])
+      if data.dpi_enabled then add(dpi_view.window(_, pcdata)) end
+
+      -- The text of the file comes when the editor is opened. After a refused save, and
+      -- without scripts, it is a part of the page.
+      local draft = editor_draft
+      if not draft and http.formvalue("wl_editor") == "1" then
+        local e, why = list.editor_text(links_path)
+        draft = e and { path = links_path, text = e.text, rev = e.rev } or { failed = tostring(why) }
+      end
+      local open = draft and draft.text
+      add(string.format("<details class='wd-details' id='wd-links-editor'%s data-url='%s' data-loading='%s' data-failed='%s'><summary>%s</summary><div class='box editor-wrap editor-wide' style='margin-top:.5rem'>",
+        draft and " open" or "", pcdata(disp.build_url("admin", "network", "tproxy_manager_links") .. "?editor=1"),
+        pcdata(_("Loading…")), pcdata(_("Failed to load LINKS_FILE. Close and open the editor to try again.")), pcdata(_("LINKS_FILE editor"))))
+      local off = open and "" or " disabled"
+      add(string.format("<div class='wd-grid'><label>LINKS_FILE</label><input type='text' name='watchdog_links_file' value='%s'%s></div>", pcdata(open and draft.path or links_path), off))
+      add("<div style='margin:.5rem 0;color:var(--tpm-muted)'>" .. _("For bulk paste: one proxy link per line. Empty lines and lines starting with # are allowed.") .. "</div>")
+      add(string.format("<div role='status' class='wd-editor-note'>%s</div><noscript><a href='%swl_editor=1#wd-links-editor'>%s</a></noscript>",
+        pcdata(draft and draft.failed or ""), pcdata(base), pcdata(_("Load the file"))))
+      add(string.format("<input type='hidden' name='watchdog_links_rev' value='%s'%s>", pcdata(open and draft.rev or ""), off))
+      add(string.format("<textarea class='wd-textarea' name='watchdog_links_text' rows='12' spellcheck='false'%s>\n%s</textarea>", off, pcdata(open or "")))
+      add("<div style='margin-top:.5rem'><button class='cbi-button cbi-button-apply' name='_watchdog_save_links_text' value='1'" .. off .. ">" .. _("Save LINKS_FILE") .. "</button></div>")
+      add("</div></details></div>")
       return table.concat(rows, "\n")
     end
   end
@@ -2351,7 +2055,6 @@ local function render(ctx)
     function dv.cfgvalue()
       local rows = {}
       local mode = share_cfg.selection_mode or "all"
-      local current_entries = share.parse_links_file(links_path)
       local plain_url, base64_url
       if share_auth_mode == "token" and share_token ~= "" then
         plain_url = public_luci_url("tproxy-manager", "subscription", "plain", share_token)
@@ -2405,7 +2108,7 @@ local function render(ctx)
         pcdata(_("Shared subscription file")),
         pcdata(share_file),
         pcdata(_("Available links")),
-        pcdata(tostring(#current_entries)),
+        pcdata(tostring(#data.shareable)),
         pcdata(_("Exported links")),
         pcdata(tostring(#share_export_entries)))
 
@@ -2447,31 +2150,8 @@ local function render(ctx)
       rows[#rows + 1] = [[
 <script>
 (function(){
-  function initShareSelection(){
-    var mode = document.getElementById('share_selection_mode');
-    var boxes = document.querySelectorAll('.wd-share-checkbox');
-    if (!mode || !boxes.length) return;
-    function syncShareBoxes(){
-      var selectedMode = mode.value === 'selected';
-      for (var i = 0; i < boxes.length; i++) {
-        var box = boxes[i];
-        var blocked = box.getAttribute('data-share-blocked') === '1';
-        box.disabled = !selectedMode || blocked;
-        if (selectedMode) {
-          box.checked = box.getAttribute('data-share-selected') === '1';
-        } else {
-          box.checked = !blocked;
-        }
-      }
-    }
-    mode.addEventListener('change', syncShareBoxes);
-    syncShareBoxes();
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initShareSelection);
-  } else {
-    initShareSelection();
-  }
+  var mode = document.getElementById('share_selection_mode');
+  if (mode) mode.addEventListener('change', function(){ if (window.__wd_share) window.__wd_share(); });
 })();
 </script>]]
       rows[#rows + 1] = "</div></details>"
@@ -2581,11 +2261,11 @@ local function render(ctx)
         pcdata(_("Prefer the same country when switching")),
         country_hint,
         getu("watchdog_prefer_country", "0") == "1" and "checked" or "",
-        pcdata(countries.home or ""),
+        pcdata(data.countries.home or ""),
         pcdata(_("DPI bypass (experimental)")),
-        dpi_enabled and "checked" or "",
+        data.dpi_enabled and "checked" or "",
         pcdata(_("the last resort for links that do not work otherwise: strategies of nfqws2 from zapret2. The button is at the links that failed their last check. When off, no process or rule of it stays on the router")),
-        dpi_view.setup(_, pcdata, dpi_enabled),
+        dpi_view.setup(_, pcdata, data.dpi_enabled),
         pcdata(_("Exclude dead links")),
         getu("watchdog_exclude_dead", "0") == "1" and "checked" or "",
         pcdata(_("Exclusion period: hours")),

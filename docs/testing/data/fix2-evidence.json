@@ -1,0 +1,652 @@
+{
+ "24.10.8": {
+  "26.12.28": {
+   "A": {
+    "by hand, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -4 and -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "timeout, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    },
+    "timeout, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    }
+   },
+   "B": {
+    "protocol 221 elsewhere": {
+     "before": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a restart": [],
+     "after a stop and a start": []
+    },
+    "other masks": {
+     "before": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ],
+     "after a stop": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ]
+    },
+    "the same priority, without a protocol": {
+     "before": [],
+     "after a stop": []
+    },
+    "the same priority, with protocol 221": {
+     "before": [],
+     "after a stop": []
+    }
+   }
+  },
+  "26.12.29": {
+   "A": {
+    "by hand, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -4 and -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "timeout, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    },
+    "timeout, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    }
+   },
+   "B": {
+    "protocol 221 elsewhere": {
+     "before": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a restart": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a stop and a start": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ]
+    },
+    "other masks": {
+     "before": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ],
+     "after a stop": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ]
+    },
+    "the same priority, without a protocol": {
+     "before": [],
+     "after a stop": []
+    },
+    "the same priority, with protocol 221": {
+     "before": [],
+     "after a stop": []
+    }
+   }
+  }
+ },
+ "25.12.7": {
+  "26.12.28": {
+   "A": {
+    "by hand, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -4 and -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "timeout, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    },
+    "timeout, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [],
+     "3 after a second stop": [],
+     "4 after start and stop": [],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    }
+   },
+   "B": {
+    "protocol 221 elsewhere": {
+     "before": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a restart": [],
+     "after a stop and a start": []
+    },
+    "other masks": {
+     "before": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ],
+     "after a stop": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ]
+    },
+    "the same priority, without a protocol": {
+     "before": [],
+     "after a stop": []
+    },
+    "the same priority, with protocol 221": {
+     "before": [],
+     "after a stop": []
+    }
+   }
+  },
+  "26.12.29": {
+   "A": {
+    "by hand, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "by hand, -4 and -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back user"
+    },
+    "timeout, -4": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "3 after a second stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "4 after start and stop": [
+      "-4 2 default dev lo table 100 scope 254"
+     ],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    },
+    "timeout, -6": {
+     "0 before": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 proto 221 metric 1024 pref medium"
+     ],
+     "1 on trial, their route added": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "2 after the rollback": [
+      "-4 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-6 10000: from all fwmark 0x1/0x1 lookup 100 proto 221",
+      "-4 2 default dev lo table 100 proto 221 scope 254",
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "3 after a second stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "4 after start and stop": [
+      "-6 2 default dev lo table 100 metric 1024 pref medium"
+     ],
+     "status": "stage=idle\nlast=rolled_back timeout"
+    }
+   },
+   "B": {
+    "protocol 221 elsewhere": {
+     "before": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a restart": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ],
+     "after a stop and a start": [
+      "-4 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-6 509: from all fwmark 0x800/0x800 lookup 390 proto 221",
+      "-4 2 default dev lo table 390 proto 221 scope 254",
+      "-6 2 default dev lo table 390 proto 221 metric 1024 pref medium"
+     ]
+    },
+    "other masks": {
+     "before": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ],
+     "after a stop": [
+      "-4 20001: from all fwmark 0x1/0xf lookup 392 proto 221",
+      "-6 20001: from all fwmark 0x1/0xf lookup 392 proto 221"
+     ]
+    },
+    "the same priority, without a protocol": {
+     "before": [],
+     "after a stop": []
+    },
+    "the same priority, with protocol 221": {
+     "before": [],
+     "after a stop": []
+    }
+   }
+  }
+ }
+}

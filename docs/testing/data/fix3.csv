@@ -1,0 +1,1657 @@
+build,openwrt,engine,group,scenario,check,result
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,the subscription brings A,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,A is deleted in the editor,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,Y and A are added with the button,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,the page shows A as a link of the user,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,A is added by hand below Y: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17,A is added by hand below Y: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17a,the page shows A as a link of the user,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17a,A is added by hand in its old place: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17b,Y is edited into A,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17b,another link is edited into A: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17b,another link is edited into A: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17c,A is written in the editor later: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17c,A is written in the editor later: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17d,an update brings the deleted A back,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17d,the second A is of the user,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17d,A is of both: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,the first A is of the user,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,the line between them is edited,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,and the second A is still of the subscription,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,edited neighbour: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18,edited neighbour: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18b,the line above is deleted,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18b,deleted neighbour: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18b,deleted neighbour: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18c,the line above is moved,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18c,moved neighbour: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18c,moved neighbour: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18d,it is the second one,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18d,moved by the user: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,equal pairs of lines,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,the line of the subscription goes down,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,it is the first of the two,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,it changes places with its copy,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,equal pairs: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19,moved in the editor: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19b,commented in the editor: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19d,other lines are written around it,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19d,lines around it: after the update,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: it is said,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: the list stays,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: it is said,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: the list stays,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,later it works,PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,later it works: after the update,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.29,24.10.8,xray,ui/links_sync.py hand,SYNC-20,later it works: and after one more synchronisation,FAIL
+26.12.29,24.10.8,xray,ui/links_sync.py hand,,no script errors with subscriptions,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,the subscription brings A,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,A is deleted in the editor,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,Y and A are added with the button,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,the page shows A as a link of the user,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,A is added by hand below Y: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17,A is added by hand below Y: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17a,the page shows A as a link of the user,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17a,A is added by hand in its old place: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17b,Y is edited into A,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17b,another link is edited into A: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17b,another link is edited into A: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17c,A is written in the editor later: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17c,A is written in the editor later: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17d,an update brings the deleted A back,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17d,the second A is of the user,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17d,A is of both: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,the first A is of the user,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,the line between them is edited,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,and the second A is still of the subscription,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,edited neighbour: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18,edited neighbour: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18a,edited in the editor: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18b,the line above is deleted,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18b,deleted neighbour: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18b,deleted neighbour: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18c,the line above is moved,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18c,moved neighbour: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18c,moved neighbour: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18d,it is the second one,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18d,moved by the user: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,equal pairs of lines,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,the line of the subscription goes down,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,it is the first of the two,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,it changes places with its copy,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,equal pairs: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19,moved in the editor: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19b,commented in the editor: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19d,other lines are written around it,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19d,lines around it: after the update,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: it is said,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: the list stays,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: it is said,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: the list stays,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,later it works,PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,later it works: after the update,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.29,25.12.7,xray,ui/links_sync.py hand,SYNC-20,later it works: and after one more synchronisation,FAIL
+26.12.29,25.12.7,xray,ui/links_sync.py hand,,no script errors with subscriptions,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,page 2 is shown,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,page 2 has other links,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,25 rows,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,order and size are remembered,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a search without results says so,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,an empty search shows all again,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and the failure is named,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,it is the applied one,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and in sight,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the page follows the moved link,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the link is the first there,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and back to page 1,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the file is as before,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,editing opens on the same page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,cancel returns to the page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the link is among the excluded,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the mark is shown,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,by one request,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the text is saved,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the draft is kept,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the next save replaces the file,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the search is kept,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and off again,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,opening it makes one request,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,typed settings stay,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,no script errors,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and the log,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,it is alone on the second page,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,editing it changes only its address,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,so does deleting the first one,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the page follows it,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and back,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,found by its comment,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"the third one, in another order",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the third one is moved,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,edited,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,edited between spaces,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,an old page does not delete,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and says so,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nor move,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nor open the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nor save,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nor does a save without it,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"corrected, it is",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a save after it is refused,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nor deleted,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the last one takes it along,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,nothing is edited,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,the list is as it was,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,24.10.8,mihomo,ui/links.py,,no script errors with equal links,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,page 2 is shown,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,page 2 has other links,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,25 rows,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,order and size are remembered,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a search without results says so,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,an empty search shows all again,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and the failure is named,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,it is the applied one,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and in sight,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the page follows the moved link,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the link is the first there,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and back to page 1,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the file is as before,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,editing opens on the same page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,cancel returns to the page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the link is among the excluded,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the mark is shown,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,by one request,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the text is saved,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the draft is kept,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the next save replaces the file,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the search is kept,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and off again,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,opening it makes one request,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,typed settings stay,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,no script errors,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and the log,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,it is alone on the second page,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,editing it changes only its address,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,so does deleting the first one,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the page follows it,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and back,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,found by its comment,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"the third one, in another order",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the third one is moved,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,edited,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,edited between spaces,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,an old page does not delete,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and says so,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nor move,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nor open the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nor save,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nor does a save without it,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"corrected, it is",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a save after it is refused,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nor deleted,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the last one takes it along,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,nothing is edited,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,the list is as it was,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,24.10.8,sing-box,ui/links.py,,no script errors with equal links,PASS
+26.12.30,24.10.8,xray,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,page 2 is shown,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,24.10.8,xray,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,24.10.8,xray,ui/links.py,,page 2 has other links,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,24.10.8,xray,ui/links.py,,25 rows,PASS
+26.12.30,24.10.8,xray,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,24.10.8,xray,ui/links.py,,order and size are remembered,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a search without results says so,PASS
+26.12.30,24.10.8,xray,ui/links.py,,an empty search shows all again,PASS
+26.12.30,24.10.8,xray,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and the failure is named,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,it is the applied one,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and in sight,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the page follows the moved link,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the link is the first there,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,24.10.8,xray,ui/links.py,,and back to page 1,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the file is as before,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,24.10.8,xray,ui/links.py,,editing opens on the same page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,cancel returns to the page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the link is among the excluded,PASS
+26.12.30,24.10.8,xray,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,24.10.8,xray,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the mark is shown,PASS
+26.12.30,24.10.8,xray,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,24.10.8,xray,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,24.10.8,xray,ui/links.py,,by one request,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the text is saved,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the draft is kept,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the next save replaces the file,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the search is kept,PASS
+26.12.30,24.10.8,xray,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and off again,PASS
+26.12.30,24.10.8,xray,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,24.10.8,xray,ui/links.py,,opening it makes one request,PASS
+26.12.30,24.10.8,xray,ui/links.py,,typed settings stay,PASS
+26.12.30,24.10.8,xray,ui/links.py,,no script errors,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and the log,PASS
+26.12.30,24.10.8,xray,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,24.10.8,xray,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,24.10.8,xray,ui/links.py,,it is alone on the second page,PASS
+26.12.30,24.10.8,xray,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,24.10.8,xray,ui/links.py,,editing it changes only its address,PASS
+26.12.30,24.10.8,xray,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,24.10.8,xray,ui/links.py,,so does deleting the first one,PASS
+26.12.30,24.10.8,xray,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the page follows it,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and back,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,24.10.8,xray,ui/links.py,,found by its comment,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,24.10.8,xray,ui/links.py,,"the third one, in another order",PASS
+26.12.30,24.10.8,xray,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,24.10.8,xray,ui/links.py,,the third one is moved,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,24.10.8,xray,ui/links.py,,edited,PASS
+26.12.30,24.10.8,xray,ui/links.py,,edited between spaces,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,24.10.8,xray,ui/links.py,,an old page does not delete,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and says so,PASS
+26.12.30,24.10.8,xray,ui/links.py,,nor move,PASS
+26.12.30,24.10.8,xray,ui/links.py,,nor open the editor,PASS
+26.12.30,24.10.8,xray,ui/links.py,,nor save,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,24.10.8,xray,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,24.10.8,xray,ui/links.py,,nor does a save without it,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,24.10.8,xray,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"corrected, it is",PASS
+26.12.30,24.10.8,xray,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a save after it is refused,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the typed text is kept,PASS
+26.12.30,24.10.8,xray,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,24.10.8,xray,ui/links.py,,nor deleted,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,24.10.8,xray,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,24.10.8,xray,ui/links.py,,the last one takes it along,PASS
+26.12.30,24.10.8,xray,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,24.10.8,xray,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,24.10.8,xray,ui/links.py,,nothing is edited,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,24.10.8,xray,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,24.10.8,xray,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,24.10.8,xray,ui/links.py,,the list is as it was,PASS
+26.12.30,24.10.8,xray,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,24.10.8,xray,ui/links.py,,no script errors with equal links,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,page 2 is shown,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,page 2 has other links,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,25 rows,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,order and size are remembered,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a search without results says so,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,an empty search shows all again,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and the failure is named,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,it is the applied one,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and in sight,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the page follows the moved link,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the link is the first there,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and back to page 1,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the file is as before,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,editing opens on the same page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,cancel returns to the page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the link is among the excluded,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the mark is shown,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,by one request,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the text is saved,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the draft is kept,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the next save replaces the file,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the search is kept,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and off again,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,opening it makes one request,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,typed settings stay,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,no script errors,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and the log,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,it is alone on the second page,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,editing it changes only its address,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,so does deleting the first one,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the page follows it,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and back,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,found by its comment,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"the third one, in another order",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the third one is moved,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,edited,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,edited between spaces,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,an old page does not delete,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and says so,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nor move,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nor open the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nor save,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nor does a save without it,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"corrected, it is",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a save after it is refused,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nor deleted,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the last one takes it along,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,nothing is edited,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,the list is as it was,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,25.12.7,mihomo,ui/links.py,,no script errors with equal links,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,page 2 is shown,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,page 2 has other links,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,25 rows,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,order and size are remembered,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a search without results says so,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,an empty search shows all again,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and the failure is named,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,it is the applied one,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and in sight,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the page follows the moved link,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the link is the first there,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and back to page 1,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the file is as before,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,editing opens on the same page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,cancel returns to the page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the link is among the excluded,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the mark is shown,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,by one request,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the text is saved,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the draft is kept,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the next save replaces the file,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the search is kept,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and off again,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,opening it makes one request,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,typed settings stay,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,no script errors,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and the log,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,it is alone on the second page,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,editing it changes only its address,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,so does deleting the first one,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the page follows it,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and back,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,found by its comment,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"the third one, in another order",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the third one is moved,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,edited,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,edited between spaces,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,an old page does not delete,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and says so,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nor move,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nor open the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nor save,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nor does a save without it,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"corrected, it is",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a save after it is refused,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nor deleted,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the last one takes it along,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,nothing is edited,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,the list is as it was,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,25.12.7,sing-box,ui/links.py,,no script errors with equal links,PASS
+26.12.30,25.12.7,xray,ui/links.py,,50 rows on the first screen,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the text of the links file is not on the page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,page 2 is shown,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"with one request, for the list only",PASS
+26.12.30,25.12.7,xray,ui/links.py,,a field outside the list keeps its text,PASS
+26.12.30,25.12.7,xray,ui/links.py,,page 2 has other links,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.30,25.12.7,xray,ui/links.py,,25 rows,PASS
+26.12.30,25.12.7,xray,ui/links.py,,sorted by country the arrows are off,PASS
+26.12.30,25.12.7,xray,ui/links.py,,order and size are remembered,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a search without results says so,PASS
+26.12.30,25.12.7,xray,ui/links.py,,an empty search shows all again,PASS
+26.12.30,25.12.7,xray,ui/links.py,,without a connection the old rows stay,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and the failure is named,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the active link is on the shown page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,it is the applied one,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and in sight,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the page follows the moved link,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the link is the first there,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"two neighbours are swapped in the file, nothing else",PASS
+26.12.30,25.12.7,xray,ui/links.py,,and back to page 1,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the file is as before,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a list changed meanwhile is not reordered,PASS
+26.12.30,25.12.7,xray,ui/links.py,,editing opens on the same page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,cancel returns to the page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,exclusion returns to the page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the link is among the excluded,PASS
+26.12.30,25.12.7,xray,ui/links.py,,inclusion keeps the filter,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the link is not excluded any more,PASS
+26.12.30,25.12.7,xray,ui/links.py,,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the mark is shown,PASS
+26.12.30,25.12.7,xray,ui/links.py,,saving on page 2 leaves page 1 alone,PASS
+26.12.30,25.12.7,xray,ui/links.py,,sharing everything marks everything,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the text is loaded on opening,PASS
+26.12.30,25.12.7,xray,ui/links.py,,by one request,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the text is saved,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a changed file is not overwritten,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the draft is kept,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the next save replaces the file,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a request without the text does not empty the list,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the checked link gets its new result,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the search is kept,PASS
+26.12.30,25.12.7,xray,ui/links.py,,DPI bypass is switched on,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a row loaded later opens the DPI window of its own link,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and off again,PASS
+26.12.30,25.12.7,xray,ui/links.py,,no log is read before it is opened,PASS
+26.12.30,25.12.7,xray,ui/links.py,,opening it makes one request,PASS
+26.12.30,25.12.7,xray,ui/links.py,,typed settings stay,PASS
+26.12.30,25.12.7,xray,ui/links.py,,no script errors,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the pager is made of plain links,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the editor can be opened by a link,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and the log,PASS
+26.12.30,25.12.7,xray,ui/links.py,,26 links are written with the editor,PASS
+26.12.30,25.12.7,xray,ui/links.py,,25 of them are on the first page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the 26th is not in its HTML,PASS
+26.12.30,25.12.7,xray,ui/links.py,,it is alone on the second page,PASS
+26.12.30,25.12.7,xray,ui/links.py,,deleting it on page 2 takes away its line and nothing else,PASS
+26.12.30,25.12.7,xray,ui/links.py,,editing it changes only its address,PASS
+26.12.30,25.12.7,xray,ui/links.py,,editing the first one leaves the second,PASS
+26.12.30,25.12.7,xray,ui/links.py,,so does deleting the first one,PASS
+26.12.30,25.12.7,xray,ui/links.py,,up over the edge of the page: the comment goes along,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the page follows it,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and back,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the header and the empty line stay on top,PASS
+26.12.30,25.12.7,xray,ui/links.py,,found by its comment,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"the second of three, found by a search, is deleted",PASS
+26.12.30,25.12.7,xray,ui/links.py,,"the third one, in another order",PASS
+26.12.30,25.12.7,xray,ui/links.py,,"the second one is edited in a filtered list, with its comment",PASS
+26.12.30,25.12.7,xray,ui/links.py,,the third one is moved,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"CRLF, spaces, no final line end: deleted",PASS
+26.12.30,25.12.7,xray,ui/links.py,,edited,PASS
+26.12.30,25.12.7,xray,ui/links.py,,edited between spaces,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"added at the end, everything before it as it was",PASS
+26.12.30,25.12.7,xray,ui/links.py,,an old page does not delete,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and says so,PASS
+26.12.30,25.12.7,xray,ui/links.py,,nor move,PASS
+26.12.30,25.12.7,xray,ui/links.py,,nor open the editor,PASS
+26.12.30,25.12.7,xray,ui/links.py,,nor save,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a request without the revision changes nothing (delete),PASS
+26.12.30,25.12.7,xray,ui/links.py,,a request without the revision changes nothing (move_up),PASS
+26.12.30,25.12.7,xray,ui/links.py,,nor does a save without it,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a wrong address is not saved,PASS
+26.12.30,25.12.7,xray,ui/links.py,,and stays in the field of its row,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"corrected, it is",PASS
+26.12.30,25.12.7,xray,ui/links.py,,the update of a subscription has brought a link,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a save after it is refused,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the typed text is kept,PASS
+26.12.30,25.12.7,xray,ui/links.py,,a line that has become a subscription's is not edited,PASS
+26.12.30,25.12.7,xray,ui/links.py,,nor deleted,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"the copy of the user, with its comment, is",PASS
+26.12.30,25.12.7,xray,ui/links.py,,a strategy is bound to the link,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"one copy is deleted, the other keeps its strategy",PASS
+26.12.30,25.12.7,xray,ui/links.py,,the last one takes it along,PASS
+26.12.30,25.12.7,xray,ui/links.py,,one copy is edited: both have it,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the only copy is edited: it moves,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the file cannot be written: nothing is deleted,PASS
+26.12.30,25.12.7,xray,ui/links.py,,"it is said, and the strategy stays",PASS
+26.12.30,25.12.7,xray,ui/links.py,,nothing is edited,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the typed text and the strategy stay,PASS
+26.12.30,25.12.7,xray,ui/links.py,,written again: the same form saves it,PASS
+26.12.30,25.12.7,xray,ui/links.py,,marks of two pages are saved,PASS
+26.12.30,25.12.7,xray,ui/links.py,,the list is as it was,PASS
+26.12.30,25.12.7,xray,ui/links.py,,one copy is deleted: the other is still shared,PASS
+26.12.30,25.12.7,xray,ui/links.py,,no script errors with equal links,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,upgrade from the previous version,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,"links, profiles, engines' files and lists are as before",PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,no setting is lost or changed,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,"the same rules, on and at boot",PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,and all of them are marked as ours,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,"the recovery at boot is on, before the network",PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,a trial works right after the upgrade,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,14,the way back by hand,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,one more trial,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,the package is removed,PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,"no rules, no processes, no autostart are left",PASS
+26.12.30,24.10.8,xray,package from 26.12.29,16,the settings that stay are the previous ones,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,upgrade from the previous version,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,"links, profiles, engines' files and lists are as before",PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,no setting is lost or changed,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,"the same rules, on and at boot",PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,and all of them are marked as ours,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,"the recovery at boot is on, before the network",PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,a trial works right after the upgrade,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,14,the way back by hand,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,one more trial,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,the package is removed,PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,"no rules, no processes, no autostart are left",PASS
+26.12.30,25.12.7,xray,package from 26.12.29,16,the settings that stay are the previous ones,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,24.10.8,mihomo,ui/links_sync.py,,no script errors with subscriptions,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,24.10.8,sing-box,ui/links_sync.py,,no script errors with subscriptions,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,24.10.8,xray,ui/links_sync.py,,no script errors with subscriptions,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,25.12.7,mihomo,ui/links_sync.py,,no script errors with subscriptions,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,25.12.7,sing-box,ui/links_sync.py,,no script errors with subscriptions,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-01,the list is written with the editor,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-01,"26 links, two copies, three comments",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-01,a synchronisation without subscriptions changes nothing,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-01,the page shows all of them,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,"the subscription is saved, nothing is refused",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,and the list is as it was,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,its server was asked once,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,"an update adds two links, all else is whole",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,the page shows 28,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,"a link of it can be excluded, not edited",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-05,the second copy of the user can be edited,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-02,"after it the second copy is edited, on page 2",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-02,moved over the edge of the page,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-02,and back,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-02,deleted,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-02,an update does not bring it back,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-09,"the subscription has changed: one goes, one comes",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-06,a link of both is there once,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-06,one gives it up: it stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-08,it is excluded,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-08,an update does not bring it back,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-08,it is returned,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-09,the second subscription is deleted with its links only,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-09,the database is right,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-09,the first one too: the file of the user is left,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-07,a link the user has is not added once more,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-07,the user adds a copy of a link of the subscription,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-07,an exclusion takes the line of the subscription only,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-07,so does deleting it,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,the subscription brings A,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,A is deleted in the editor,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,Y and A are added with the button,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,A is added by hand below Y: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,"A is added by hand below Y: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17,A is added by hand below Y: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17a,the page shows A as a link of the user,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17a,"A is added by hand in its old place: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17a,A is added by hand in its old place: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17b,Y is edited into A,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17b,another link is edited into A: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17b,"another link is edited into A: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17b,another link is edited into A: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17c,A is written in the editor later: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17c,"A is written in the editor later: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17c,A is written in the editor later: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17d,an update brings the deleted A back,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17d,the second A is of the user,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17d,A is of both: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17d,"A is of both: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-17d,A is of both: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,the first A is of the user,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,the line between them is edited,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,and the second A is still of the subscription,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,edited neighbour: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,"edited neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18,edited neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18a,edited in the editor,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18a,edited in the editor: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18a,"edited in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18a,edited in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18b,the line above is deleted,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18b,deleted neighbour: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18b,"deleted neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18b,deleted neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18c,the line above is moved,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18c,moved neighbour: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18c,"moved neighbour: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18c,moved neighbour: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18d,the line of the subscription is moved up,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18d,it is the second one,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18d,moved by the user: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18d,"moved by the user: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18d,moved by the user: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,equal pairs of lines,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,the line of the subscription goes down,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,it is the first of the two,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,it changes places with its copy,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,equal pairs: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,"equal pairs: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-18e,equal pairs: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19,the line of the subscription is moved in the editor,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19,moved in the editor: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19,"moved in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19,moved in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19a,"one of two is deleted in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19a,one of two is deleted in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19b,a comment makes the line a line of the user,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19b,commented in the editor: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19b,"commented in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19b,commented in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19c,three of them in the editor: one is of the subscription,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19c,copies written in the editor: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19c,"copies written in the editor: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19c,copies written in the editor: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19d,other lines are written around it,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19d,lines around it: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19d,"lines around it: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-19d,lines around it: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the database cannot be written: the database stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,the list cannot be written: the database stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,later it works,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,later it works: after the update,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,"later it works: the update is ok, the database knows only Z",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-20,later it works: and after one more synchronisation,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-10,the Watchdog has asked the server by itself,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-10,"its link is added, the rest is whole",PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-10,the same answer again and again: the file is not written,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-10,and is the same,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-10,another answer: only its line changes,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,the server fails: everything stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,404: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,404: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,an empty answer: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,an empty answer: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,a page without links: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-11,a page without links: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the list cannot be written: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the list cannot be written: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the list cannot be written: so does the database,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the database cannot be written: it is said,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the database cannot be written: the list stays,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,the database cannot be written: so does the database,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-12,written again: the update works,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,one user updates while another is typing,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,the older page does not write over it,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,the conflict is said and the typed text is kept,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,repeated on a new page it works,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,every addition is in the list or was refused with a message,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,no line of the user is lost,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,SYNC-13,every link of the subscription is there once,PASS
+26.12.30,25.12.7,xray,ui/links_sync.py,,no script errors with subscriptions,PASS

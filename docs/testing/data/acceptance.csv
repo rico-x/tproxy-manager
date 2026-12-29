@@ -1,0 +1,847 @@
+openwrt,engine,group,scenario,check,result
+24.10.8,mihomo,core,0,all traffic goes through the proxy to begin with,PASS
+24.10.8,mihomo,core,5,refused: wrong list,PASS
+24.10.8,mihomo,core,5,refused: wrong mark,PASS
+24.10.8,mihomo,core,5,refused: wrong port,PASS
+24.10.8,mihomo,core,5,refused: wrong table of someone else,PASS
+24.10.8,mihomo,core,5,refused: wrong routing table of someone else,PASS
+24.10.8,mihomo,core,5,refused: an interface that is not there,PASS
+24.10.8,mihomo,core,5,"no gap, no leak, same rules, same files",PASS
+24.10.8,mihomo,core,5,nothing waits to be applied,PASS
+24.10.8,mihomo,core,1,"saved, the rules stay",PASS
+24.10.8,mihomo,core,1,"the page says so, no timer runs",PASS
+24.10.8,mihomo,core,1,an interface event does not apply it either,PASS
+24.10.8,mihomo,core,3,C is on trial,PASS
+24.10.8,mihomo,core,3,applied without a gap or a leak,PASS
+24.10.8,mihomo,core,3,rolled back without a gap or a leak,PASS
+24.10.8,mihomo,core,3,"disk is B to the byte, the rules are A",PASS
+24.10.8,mihomo,core,3,nothing is left,PASS
+24.10.8,mihomo,core,1,the saved settings can be applied later,PASS
+24.10.8,mihomo,core,1,and back to A,PASS
+24.10.8,mihomo,core,6,all new objects are there,PASS
+24.10.8,mihomo,core,6,none of the old ones,PASS
+24.10.8,mihomo,core,6,the listed ports go through the proxy,PASS
+24.10.8,mihomo,core,6,a port that is not listed goes directly,PASS
+24.10.8,mihomo,core,6,the network and the files are as before,PASS
+24.10.8,mihomo,core,6,"the list of the trial is gone, foreign rules are not",PASS
+24.10.8,mihomo,core,4,the client really loses its route,PASS
+24.10.8,mihomo,core,4,rollback began between 90 and 95 s,PASS
+24.10.8,mihomo,core,4,"traffic, files and rules are back",PASS
+24.10.8,mihomo,core,4,LuCI works and tells why,PASS
+24.10.8,mihomo,core,7,from off: on trial,PASS
+24.10.8,mihomo,core,7,"back to off, autostart as before",PASS
+24.10.8,mihomo,core,7,"the engine is off: said, not started",PASS
+24.10.8,mihomo,core,7,no WAN: the trial works,PASS
+24.10.8,mihomo,core,7,and is undone,PASS
+24.10.8,mihomo,core,2,confirmed,PASS
+24.10.8,mihomo,core,2,no late rollback,PASS
+24.10.8,mihomo,core,2,"stays after a reboot, autostart works",PASS
+24.10.8,singbox,core,0,all traffic goes through the proxy to begin with,PASS
+24.10.8,singbox,core,5,refused: wrong list,PASS
+24.10.8,singbox,core,5,refused: wrong mark,PASS
+24.10.8,singbox,core,5,refused: wrong port,PASS
+24.10.8,singbox,core,5,refused: wrong table of someone else,PASS
+24.10.8,singbox,core,5,refused: wrong routing table of someone else,PASS
+24.10.8,singbox,core,5,refused: an interface that is not there,PASS
+24.10.8,singbox,core,5,"no gap, no leak, same rules, same files",PASS
+24.10.8,singbox,core,5,nothing waits to be applied,PASS
+24.10.8,singbox,core,1,"saved, the rules stay",PASS
+24.10.8,singbox,core,1,"the page says so, no timer runs",PASS
+24.10.8,singbox,core,1,an interface event does not apply it either,PASS
+24.10.8,singbox,core,3,C is on trial,PASS
+24.10.8,singbox,core,3,applied without a gap or a leak,PASS
+24.10.8,singbox,core,3,rolled back without a gap or a leak,PASS
+24.10.8,singbox,core,3,"disk is B to the byte, the rules are A",PASS
+24.10.8,singbox,core,3,nothing is left,PASS
+24.10.8,singbox,core,1,the saved settings can be applied later,PASS
+24.10.8,singbox,core,1,and back to A,PASS
+24.10.8,singbox,core,6,all new objects are there,PASS
+24.10.8,singbox,core,6,none of the old ones,PASS
+24.10.8,singbox,core,6,the listed ports go through the proxy,PASS
+24.10.8,singbox,core,6,a port that is not listed goes directly,PASS
+24.10.8,singbox,core,6,the network and the files are as before,PASS
+24.10.8,singbox,core,6,"the list of the trial is gone, foreign rules are not",PASS
+24.10.8,singbox,core,4,the client really loses its route,PASS
+24.10.8,singbox,core,4,rollback began between 90 and 95 s,PASS
+24.10.8,singbox,core,4,"traffic, files and rules are back",PASS
+24.10.8,singbox,core,4,LuCI works and tells why,PASS
+24.10.8,singbox,core,7,from off: on trial,PASS
+24.10.8,singbox,core,7,"back to off, autostart as before",PASS
+24.10.8,singbox,core,7,"the engine is off: said, not started",PASS
+24.10.8,singbox,core,7,no WAN: the trial works,PASS
+24.10.8,singbox,core,7,and is undone,PASS
+24.10.8,singbox,core,2,confirmed,PASS
+24.10.8,singbox,core,2,no late rollback,PASS
+24.10.8,singbox,core,2,"stays after a reboot, autostart works",PASS
+24.10.8,xray,core,0,all traffic goes through the proxy to begin with,PASS
+24.10.8,xray,core,5,refused: wrong list,PASS
+24.10.8,xray,core,5,refused: wrong mark,PASS
+24.10.8,xray,core,5,refused: wrong port,PASS
+24.10.8,xray,core,5,refused: wrong table of someone else,PASS
+24.10.8,xray,core,5,refused: wrong routing table of someone else,PASS
+24.10.8,xray,core,5,refused: an interface that is not there,PASS
+24.10.8,xray,core,5,"no gap, no leak, same rules, same files",PASS
+24.10.8,xray,core,5,nothing waits to be applied,PASS
+24.10.8,xray,core,1,"saved, the rules stay",PASS
+24.10.8,xray,core,1,"the page says so, no timer runs",PASS
+24.10.8,xray,core,1,an interface event does not apply it either,PASS
+24.10.8,xray,core,3,C is on trial,PASS
+24.10.8,xray,core,3,applied without a gap or a leak,PASS
+24.10.8,xray,core,3,rolled back without a gap or a leak,PASS
+24.10.8,xray,core,3,"disk is B to the byte, the rules are A",PASS
+24.10.8,xray,core,3,nothing is left,PASS
+24.10.8,xray,core,1,the saved settings can be applied later,PASS
+24.10.8,xray,core,1,and back to A,PASS
+24.10.8,xray,core,6,all new objects are there,PASS
+24.10.8,xray,core,6,none of the old ones,PASS
+24.10.8,xray,core,6,the listed ports go through the proxy,PASS
+24.10.8,xray,core,6,a port that is not listed goes directly,PASS
+24.10.8,xray,core,6,the network and the files are as before,PASS
+24.10.8,xray,core,6,"the list of the trial is gone, foreign rules are not",PASS
+24.10.8,xray,core,4,the client really loses its route,PASS
+24.10.8,xray,core,4,rollback began between 90 and 95 s,PASS
+24.10.8,xray,core,4,"traffic, files and rules are back",PASS
+24.10.8,xray,core,4,LuCI works and tells why,PASS
+24.10.8,xray,core,7,from off: on trial,PASS
+24.10.8,xray,core,7,"back to off, autostart as before",PASS
+24.10.8,xray,core,7,"the engine is off: said, not started",PASS
+24.10.8,xray,core,7,no WAN: the trial works,PASS
+24.10.8,xray,core,7,and is undone,PASS
+24.10.8,xray,core,2,confirmed,PASS
+24.10.8,xray,core,2,no late rollback,PASS
+24.10.8,xray,core,2,"stays after a reboot, autostart works",PASS
+25.12.7,mihomo,core,0,all traffic goes through the proxy to begin with,PASS
+25.12.7,mihomo,core,5,refused: wrong list,PASS
+25.12.7,mihomo,core,5,refused: wrong mark,PASS
+25.12.7,mihomo,core,5,refused: wrong port,PASS
+25.12.7,mihomo,core,5,refused: wrong table of someone else,PASS
+25.12.7,mihomo,core,5,refused: wrong routing table of someone else,PASS
+25.12.7,mihomo,core,5,refused: an interface that is not there,PASS
+25.12.7,mihomo,core,5,"no gap, no leak, same rules, same files",PASS
+25.12.7,mihomo,core,5,nothing waits to be applied,PASS
+25.12.7,mihomo,core,1,"saved, the rules stay",PASS
+25.12.7,mihomo,core,1,"the page says so, no timer runs",PASS
+25.12.7,mihomo,core,1,an interface event does not apply it either,PASS
+25.12.7,mihomo,core,3,C is on trial,PASS
+25.12.7,mihomo,core,3,applied without a gap or a leak,PASS
+25.12.7,mihomo,core,3,rolled back without a gap or a leak,PASS
+25.12.7,mihomo,core,3,"disk is B to the byte, the rules are A",PASS
+25.12.7,mihomo,core,3,nothing is left,PASS
+25.12.7,mihomo,core,1,the saved settings can be applied later,PASS
+25.12.7,mihomo,core,1,and back to A,PASS
+25.12.7,mihomo,core,6,all new objects are there,PASS
+25.12.7,mihomo,core,6,none of the old ones,PASS
+25.12.7,mihomo,core,6,the listed ports go through the proxy,PASS
+25.12.7,mihomo,core,6,a port that is not listed goes directly,PASS
+25.12.7,mihomo,core,6,the network and the files are as before,PASS
+25.12.7,mihomo,core,6,"the list of the trial is gone, foreign rules are not",PASS
+25.12.7,mihomo,core,4,the client really loses its route,PASS
+25.12.7,mihomo,core,4,rollback began between 90 and 95 s,PASS
+25.12.7,mihomo,core,4,"traffic, files and rules are back",PASS
+25.12.7,mihomo,core,4,LuCI works and tells why,PASS
+25.12.7,mihomo,core,7,from off: on trial,PASS
+25.12.7,mihomo,core,7,"back to off, autostart as before",PASS
+25.12.7,mihomo,core,7,"the engine is off: said, not started",PASS
+25.12.7,mihomo,core,7,no WAN: the trial works,PASS
+25.12.7,mihomo,core,7,and is undone,PASS
+25.12.7,mihomo,core,2,confirmed,PASS
+25.12.7,mihomo,core,2,no late rollback,PASS
+25.12.7,mihomo,core,2,"stays after a reboot, autostart works",PASS
+25.12.7,singbox,core,0,all traffic goes through the proxy to begin with,PASS
+25.12.7,singbox,core,5,refused: wrong list,PASS
+25.12.7,singbox,core,5,refused: wrong mark,PASS
+25.12.7,singbox,core,5,refused: wrong port,PASS
+25.12.7,singbox,core,5,refused: wrong table of someone else,PASS
+25.12.7,singbox,core,5,refused: wrong routing table of someone else,PASS
+25.12.7,singbox,core,5,refused: an interface that is not there,PASS
+25.12.7,singbox,core,5,"no gap, no leak, same rules, same files",PASS
+25.12.7,singbox,core,5,nothing waits to be applied,PASS
+25.12.7,singbox,core,1,"saved, the rules stay",PASS
+25.12.7,singbox,core,1,"the page says so, no timer runs",PASS
+25.12.7,singbox,core,1,an interface event does not apply it either,PASS
+25.12.7,singbox,core,3,C is on trial,PASS
+25.12.7,singbox,core,3,applied without a gap or a leak,PASS
+25.12.7,singbox,core,3,rolled back without a gap or a leak,PASS
+25.12.7,singbox,core,3,"disk is B to the byte, the rules are A",PASS
+25.12.7,singbox,core,3,nothing is left,PASS
+25.12.7,singbox,core,1,the saved settings can be applied later,PASS
+25.12.7,singbox,core,1,and back to A,PASS
+25.12.7,singbox,core,6,all new objects are there,PASS
+25.12.7,singbox,core,6,none of the old ones,PASS
+25.12.7,singbox,core,6,the listed ports go through the proxy,PASS
+25.12.7,singbox,core,6,a port that is not listed goes directly,PASS
+25.12.7,singbox,core,6,the network and the files are as before,PASS
+25.12.7,singbox,core,6,"the list of the trial is gone, foreign rules are not",PASS
+25.12.7,singbox,core,4,the client really loses its route,PASS
+25.12.7,singbox,core,4,rollback began between 90 and 95 s,PASS
+25.12.7,singbox,core,4,"traffic, files and rules are back",PASS
+25.12.7,singbox,core,4,LuCI works and tells why,PASS
+25.12.7,singbox,core,7,from off: on trial,PASS
+25.12.7,singbox,core,7,"back to off, autostart as before",PASS
+25.12.7,singbox,core,7,"the engine is off: said, not started",PASS
+25.12.7,singbox,core,7,no WAN: the trial works,PASS
+25.12.7,singbox,core,7,and is undone,PASS
+25.12.7,singbox,core,2,confirmed,PASS
+25.12.7,singbox,core,2,no late rollback,PASS
+25.12.7,singbox,core,2,"stays after a reboot, autostart works",PASS
+25.12.7,xray,core,0,all traffic goes through the proxy to begin with,PASS
+25.12.7,xray,core,5,refused: wrong list,PASS
+25.12.7,xray,core,5,refused: wrong mark,PASS
+25.12.7,xray,core,5,refused: wrong port,PASS
+25.12.7,xray,core,5,refused: wrong table of someone else,PASS
+25.12.7,xray,core,5,refused: wrong routing table of someone else,PASS
+25.12.7,xray,core,5,refused: an interface that is not there,PASS
+25.12.7,xray,core,5,"no gap, no leak, same rules, same files",PASS
+25.12.7,xray,core,5,nothing waits to be applied,PASS
+25.12.7,xray,core,1,"saved, the rules stay",PASS
+25.12.7,xray,core,1,"the page says so, no timer runs",PASS
+25.12.7,xray,core,1,an interface event does not apply it either,PASS
+25.12.7,xray,core,3,C is on trial,PASS
+25.12.7,xray,core,3,applied without a gap or a leak,PASS
+25.12.7,xray,core,3,rolled back without a gap or a leak,PASS
+25.12.7,xray,core,3,"disk is B to the byte, the rules are A",PASS
+25.12.7,xray,core,3,nothing is left,PASS
+25.12.7,xray,core,1,the saved settings can be applied later,PASS
+25.12.7,xray,core,1,and back to A,PASS
+25.12.7,xray,core,6,all new objects are there,PASS
+25.12.7,xray,core,6,none of the old ones,PASS
+25.12.7,xray,core,6,the listed ports go through the proxy,PASS
+25.12.7,xray,core,6,a port that is not listed goes directly,PASS
+25.12.7,xray,core,6,the network and the files are as before,PASS
+25.12.7,xray,core,6,"the list of the trial is gone, foreign rules are not",PASS
+25.12.7,xray,core,4,the client really loses its route,PASS
+25.12.7,xray,core,4,rollback began between 90 and 95 s,PASS
+25.12.7,xray,core,4,"traffic, files and rules are back",PASS
+25.12.7,xray,core,4,LuCI works and tells why,PASS
+25.12.7,xray,core,7,from off: on trial,PASS
+25.12.7,xray,core,7,"back to off, autostart as before",PASS
+25.12.7,xray,core,7,"the engine is off: said, not started",PASS
+25.12.7,xray,core,7,no WAN: the trial works,PASS
+25.12.7,xray,core,7,and is undone,PASS
+25.12.7,xray,core,2,confirmed,PASS
+25.12.7,xray,core,2,no late rollback,PASS
+25.12.7,xray,core,2,"stays after a reboot, autostart works",PASS
+24.10.8,xray,faults,16,20 trials leave nothing behind,PASS
+24.10.8,xray,faults,16,and never stop traffic or let it past the proxy,PASS
+24.10.8,xray,faults,12,a double click starts one trial,PASS
+24.10.8,xray,faults,12,GET changes nothing,PASS
+24.10.8,xray,faults,12,wrong token,PASS
+24.10.8,xray,faults,12,no session,PASS
+24.10.8,xray,faults,12,another id,PASS
+24.10.8,xray,faults,12,a jump of the clock does not move the deadline,PASS
+24.10.8,xray,faults,13,refresh keeps the trial,PASS
+24.10.8,xray,faults,13,rotation is refused,PASS
+24.10.8,xray,faults,13,"start, stop, restart are refused",PASS
+24.10.8,xray,faults,13,a restore of a backup is refused,PASS
+24.10.8,xray,faults,13,a version change is refused,PASS
+24.10.8,xray,faults,13,saving a list is refused,PASS
+24.10.8,xray,faults,10,a killed executor comes back with the same deadline,PASS
+24.10.8,xray,faults,12,"confirm at the deadline: one outcome, disk and rules agree",PASS
+24.10.8,xray,faults,13,afterwards everything works again,PASS
+24.10.8,xray,faults,9,commit of nft fails: undone and said,PASS
+24.10.8,xray,faults,9,commit of nft fails: no leak,PASS
+24.10.8,xray,faults,9,ip rule fails: undone and said,PASS
+24.10.8,xray,faults,9,ip rule fails: no leak,PASS
+24.10.8,xray,faults,9,writing of the state fails: undone and said,PASS
+24.10.8,xray,faults,9,writing of the state fails: no leak,PASS
+24.10.8,xray,faults,9,no space: refused before any change,PASS
+24.10.8,xray,faults,9,no space: a save is refused too,PASS
+24.10.8,xray,faults,9,and nothing has changed,PASS
+24.10.8,xray,faults,10,killed while applying: undone by the next executor,PASS
+24.10.8,xray,faults,14,"a damaged copy: said, kept",PASS
+24.10.8,xray,faults,14,new trials are refused,PASS
+24.10.8,xray,faults,14,repaired and repeated from the console,PASS
+24.10.8,xray,faults,14,the old rules cannot be built: said,PASS
+24.10.8,xray,faults,14,repeated from LuCI,PASS
+24.10.8,xray,faults,11,"prepared: the previous settings, and only they, are started",PASS
+24.10.8,xray,faults,11,the files are already new when the power goes,PASS
+24.10.8,xray,faults,11,"applying, after the files: the previous settings, and only they, are started",PASS
+24.10.8,xray,faults,11,undone before the start of the rules,PASS
+24.10.8,xray,faults,11,"pending: the previous settings, and only they, are started",PASS
+24.10.8,xray,faults,11,undone before the start of the rules,PASS
+24.10.8,xray,faults,11,"rolling back: the previous settings, and only they, are started",PASS
+24.10.8,xray,faults,11,"confirmed, not cleaned up yet",PASS
+24.10.8,xray,faults,11,confirmed: kept,PASS
+24.10.8,xray,faults,16,the next version is installed,PASS
+24.10.8,xray,faults,16,an upgrade ends the trial first,PASS
+25.12.7,xray,faults,16,20 trials leave nothing behind,PASS
+25.12.7,xray,faults,16,and never stop traffic or let it past the proxy,PASS
+25.12.7,xray,faults,12,a double click starts one trial,PASS
+25.12.7,xray,faults,12,GET changes nothing,PASS
+25.12.7,xray,faults,12,wrong token,PASS
+25.12.7,xray,faults,12,no session,PASS
+25.12.7,xray,faults,12,another id,PASS
+25.12.7,xray,faults,12,a jump of the clock does not move the deadline,PASS
+25.12.7,xray,faults,13,refresh keeps the trial,PASS
+25.12.7,xray,faults,13,rotation is refused,PASS
+25.12.7,xray,faults,13,"start, stop, restart are refused",PASS
+25.12.7,xray,faults,13,a restore of a backup is refused,PASS
+25.12.7,xray,faults,13,a version change is refused,PASS
+25.12.7,xray,faults,13,saving a list is refused,PASS
+25.12.7,xray,faults,10,a killed executor comes back with the same deadline,PASS
+25.12.7,xray,faults,12,"confirm at the deadline: one outcome, disk and rules agree",PASS
+25.12.7,xray,faults,13,afterwards everything works again,PASS
+25.12.7,xray,faults,9,commit of nft fails: undone and said,PASS
+25.12.7,xray,faults,9,commit of nft fails: no leak,PASS
+25.12.7,xray,faults,9,ip rule fails: undone and said,PASS
+25.12.7,xray,faults,9,ip rule fails: no leak,PASS
+25.12.7,xray,faults,9,writing of the state fails: undone and said,PASS
+25.12.7,xray,faults,9,writing of the state fails: no leak,PASS
+25.12.7,xray,faults,9,no space: refused before any change,PASS
+25.12.7,xray,faults,9,no space: a save is refused too,PASS
+25.12.7,xray,faults,9,and nothing has changed,PASS
+25.12.7,xray,faults,10,killed while applying: undone by the next executor,PASS
+25.12.7,xray,faults,14,"a damaged copy: said, kept",PASS
+25.12.7,xray,faults,14,new trials are refused,PASS
+25.12.7,xray,faults,14,repaired and repeated from the console,PASS
+25.12.7,xray,faults,14,the old rules cannot be built: said,PASS
+25.12.7,xray,faults,14,repeated from LuCI,PASS
+25.12.7,xray,faults,11,"prepared: the previous settings, and only they, are started",PASS
+25.12.7,xray,faults,11,the files are already new when the power goes,PASS
+25.12.7,xray,faults,11,"applying, after the files: the previous settings, and only they, are started",PASS
+25.12.7,xray,faults,11,undone before the start of the rules,PASS
+25.12.7,xray,faults,11,"pending: the previous settings, and only they, are started",PASS
+25.12.7,xray,faults,11,undone before the start of the rules,PASS
+25.12.7,xray,faults,11,"rolling back: the previous settings, and only they, are started",PASS
+25.12.7,xray,faults,11,"confirmed, not cleaned up yet",PASS
+25.12.7,xray,faults,11,confirmed: kept,PASS
+25.12.7,xray,faults,16,the next version is installed,PASS
+25.12.7,xray,faults,16,an upgrade ends the trial first,PASS
+24.10.8,xray,package,16,upgrade from the previous version,PASS
+24.10.8,xray,package,16,"links, profiles, engines' files and lists are as before",PASS
+24.10.8,xray,package,16,no setting is lost or changed,PASS
+24.10.8,xray,package,16,"the same rules, on and at boot",PASS
+24.10.8,xray,package,16,"the recovery at boot is on, before the network",PASS
+24.10.8,xray,package,16,a trial works right after the upgrade,PASS
+24.10.8,xray,package,14,the way back by hand,PASS
+24.10.8,xray,package,16,one more trial,PASS
+24.10.8,xray,package,16,the package is removed,PASS
+24.10.8,xray,package,16,"no rules, no processes, no autostart are left",PASS
+24.10.8,xray,package,16,the settings that stay are the previous ones,PASS
+25.12.7,xray,package,16,upgrade from the previous version,PASS
+25.12.7,xray,package,16,"links, profiles, engines' files and lists are as before",PASS
+25.12.7,xray,package,16,no setting is lost or changed,PASS
+25.12.7,xray,package,16,"the same rules, on and at boot",PASS
+25.12.7,xray,package,16,"the recovery at boot is on, before the network",PASS
+25.12.7,xray,package,16,a trial works right after the upgrade,PASS
+25.12.7,xray,package,14,the way back by hand,PASS
+25.12.7,xray,package,16,one more trial,PASS
+25.12.7,xray,package,16,the package is removed,PASS
+25.12.7,xray,package,16,"no rules, no processes, no autostart are left",PASS
+25.12.7,xray,package,16,the settings that stay are the previous ones,PASS
+24.10.8,mihomo,browser,8,50 rows on the first screen,PASS
+24.10.8,mihomo,browser,8,the text of the links file is not on the page,PASS
+24.10.8,mihomo,browser,8,page 2 is shown,PASS
+24.10.8,mihomo,browser,8,"with one request, for the list only",PASS
+24.10.8,mihomo,browser,8,a field outside the list keeps its text,PASS
+24.10.8,mihomo,browser,8,page 2 has other links,PASS
+24.10.8,mihomo,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+24.10.8,mihomo,browser,8,25 rows,PASS
+24.10.8,mihomo,browser,8,sorted by country the arrows are off,PASS
+24.10.8,mihomo,browser,8,order and size are remembered,PASS
+24.10.8,mihomo,browser,8,a search without results says so,PASS
+24.10.8,mihomo,browser,8,an empty search shows all again,PASS
+24.10.8,mihomo,browser,8,without a connection the old rows stay,PASS
+24.10.8,mihomo,browser,8,and the failure is named,PASS
+24.10.8,mihomo,browser,8,the active link is on the shown page,PASS
+24.10.8,mihomo,browser,8,it is the applied one,PASS
+24.10.8,mihomo,browser,8,and in sight,PASS
+24.10.8,mihomo,browser,8,the page follows the moved link,PASS
+24.10.8,mihomo,browser,8,the link is the first there,PASS
+24.10.8,mihomo,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+24.10.8,mihomo,browser,8,and back to page 1,PASS
+24.10.8,mihomo,browser,8,the file is as before,PASS
+24.10.8,mihomo,browser,8,a list changed meanwhile is not reordered,PASS
+24.10.8,mihomo,browser,8,editing opens on the same page,PASS
+24.10.8,mihomo,browser,8,cancel returns to the page,PASS
+24.10.8,mihomo,browser,8,exclusion returns to the page,PASS
+24.10.8,mihomo,browser,8,the link is among the excluded,PASS
+24.10.8,mihomo,browser,8,inclusion keeps the filter,PASS
+24.10.8,mihomo,browser,8,the link is not excluded any more,PASS
+24.10.8,mihomo,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+24.10.8,mihomo,browser,8,the mark is shown,PASS
+24.10.8,mihomo,browser,8,saving on page 2 leaves page 1 alone,PASS
+24.10.8,mihomo,browser,8,sharing everything marks everything,PASS
+24.10.8,mihomo,browser,8,the text is loaded on opening,PASS
+24.10.8,mihomo,browser,8,by one request,PASS
+24.10.8,mihomo,browser,8,the text is saved,PASS
+24.10.8,mihomo,browser,8,a changed file is not overwritten,PASS
+24.10.8,mihomo,browser,8,the draft is kept,PASS
+24.10.8,mihomo,browser,8,the next save replaces the file,PASS
+24.10.8,mihomo,browser,8,a request without the text does not empty the list,PASS
+24.10.8,mihomo,browser,8,the checked link gets its new result,PASS
+24.10.8,mihomo,browser,8,the search is kept,PASS
+24.10.8,mihomo,browser,8,DPI bypass is switched on,PASS
+24.10.8,mihomo,browser,8,a row loaded later opens the DPI window of its own link,PASS
+24.10.8,mihomo,browser,8,and off again,PASS
+24.10.8,mihomo,browser,8,no log is read before it is opened,PASS
+24.10.8,mihomo,browser,8,opening it makes one request,PASS
+24.10.8,mihomo,browser,8,typed settings stay,PASS
+24.10.8,mihomo,browser,8,no script errors,PASS
+24.10.8,mihomo,browser,8,the pager is made of plain links,PASS
+24.10.8,mihomo,browser,8,the editor can be opened by a link,PASS
+24.10.8,mihomo,browser,8,and the log,PASS
+24.10.8,mihomo,browser,15,no buttons of a trial without one,PASS
+24.10.8,mihomo,browser,15,saved,PASS
+24.10.8,mihomo,browser,15,the page says it is not applied,PASS
+24.10.8,mihomo,browser,15,"back again, the note is gone",PASS
+24.10.8,mihomo,browser,15,discarded edits are gone,PASS
+24.10.8,mihomo,browser,15,nothing is written before the start,PASS
+24.10.8,mihomo,browser,15,the change is listed,PASS
+24.10.8,mihomo,browser,15,the form keeps the edit,PASS
+24.10.8,mihomo,browser,15,cancelled,PASS
+24.10.8,mihomo,browser,15,and can be prepared again from the same page,PASS
+24.10.8,mihomo,browser,15,the countdown starts at 90 or a little less,PASS
+24.10.8,mihomo,browser,15,and goes down,PASS
+24.10.8,mihomo,browser,15,the banner is on watchdog,PASS
+24.10.8,mihomo,browser,15,the banner is on journal,PASS
+24.10.8,mihomo,browser,15,the banner is on updates,PASS
+24.10.8,mihomo,browser,15,restart is refused meanwhile,PASS
+24.10.8,mihomo,browser,15,Enter in a field does not confirm,PASS
+24.10.8,mihomo,browser,15,confirmed,PASS
+24.10.8,mihomo,browser,15,on trial,PASS
+24.10.8,mihomo,browser,15,undone,PASS
+24.10.8,mihomo,browser,15,the page tells why,PASS
+24.10.8,mihomo,browser,15,back to the first settings,PASS
+24.10.8,mihomo,browser,15,the file and the line are named,PASS
+24.10.8,mihomo,browser,15,the fields stay,PASS
+24.10.8,mihomo,browser,15,nothing is written,PASS
+24.10.8,mihomo,browser,15,an older page does not overwrite,PASS
+24.10.8,mihomo,browser,15,no token: refused,PASS
+24.10.8,mihomo,browser,15,another id: refused,PASS
+24.10.8,mihomo,browser,15,the answer is not cached,PASS
+24.10.8,mihomo,browser,15,two actions in one request: neither,PASS
+24.10.8,mihomo,browser,15,a save without the token: refused,PASS
+24.10.8,mihomo,browser,15,no script errors,PASS
+24.10.8,mihomo,browser,15,on trial,PASS
+24.10.8,mihomo,browser,15,undone,PASS
+24.10.8,singbox,browser,8,50 rows on the first screen,PASS
+24.10.8,singbox,browser,8,the text of the links file is not on the page,PASS
+24.10.8,singbox,browser,8,page 2 is shown,PASS
+24.10.8,singbox,browser,8,"with one request, for the list only",PASS
+24.10.8,singbox,browser,8,a field outside the list keeps its text,PASS
+24.10.8,singbox,browser,8,page 2 has other links,PASS
+24.10.8,singbox,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+24.10.8,singbox,browser,8,25 rows,PASS
+24.10.8,singbox,browser,8,sorted by country the arrows are off,PASS
+24.10.8,singbox,browser,8,order and size are remembered,PASS
+24.10.8,singbox,browser,8,a search without results says so,PASS
+24.10.8,singbox,browser,8,an empty search shows all again,PASS
+24.10.8,singbox,browser,8,without a connection the old rows stay,PASS
+24.10.8,singbox,browser,8,and the failure is named,PASS
+24.10.8,singbox,browser,8,the active link is on the shown page,PASS
+24.10.8,singbox,browser,8,it is the applied one,PASS
+24.10.8,singbox,browser,8,and in sight,PASS
+24.10.8,singbox,browser,8,the page follows the moved link,PASS
+24.10.8,singbox,browser,8,the link is the first there,PASS
+24.10.8,singbox,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+24.10.8,singbox,browser,8,and back to page 1,PASS
+24.10.8,singbox,browser,8,the file is as before,PASS
+24.10.8,singbox,browser,8,a list changed meanwhile is not reordered,PASS
+24.10.8,singbox,browser,8,editing opens on the same page,PASS
+24.10.8,singbox,browser,8,cancel returns to the page,PASS
+24.10.8,singbox,browser,8,exclusion returns to the page,PASS
+24.10.8,singbox,browser,8,the link is among the excluded,PASS
+24.10.8,singbox,browser,8,inclusion keeps the filter,PASS
+24.10.8,singbox,browser,8,the link is not excluded any more,PASS
+24.10.8,singbox,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+24.10.8,singbox,browser,8,the mark is shown,PASS
+24.10.8,singbox,browser,8,saving on page 2 leaves page 1 alone,PASS
+24.10.8,singbox,browser,8,sharing everything marks everything,PASS
+24.10.8,singbox,browser,8,the text is loaded on opening,PASS
+24.10.8,singbox,browser,8,by one request,PASS
+24.10.8,singbox,browser,8,the text is saved,PASS
+24.10.8,singbox,browser,8,a changed file is not overwritten,PASS
+24.10.8,singbox,browser,8,the draft is kept,PASS
+24.10.8,singbox,browser,8,the next save replaces the file,PASS
+24.10.8,singbox,browser,8,a request without the text does not empty the list,PASS
+24.10.8,singbox,browser,8,the checked link gets its new result,PASS
+24.10.8,singbox,browser,8,the search is kept,PASS
+24.10.8,singbox,browser,8,DPI bypass is switched on,PASS
+24.10.8,singbox,browser,8,a row loaded later opens the DPI window of its own link,PASS
+24.10.8,singbox,browser,8,and off again,PASS
+24.10.8,singbox,browser,8,no log is read before it is opened,PASS
+24.10.8,singbox,browser,8,opening it makes one request,PASS
+24.10.8,singbox,browser,8,typed settings stay,PASS
+24.10.8,singbox,browser,8,no script errors,PASS
+24.10.8,singbox,browser,8,the pager is made of plain links,PASS
+24.10.8,singbox,browser,8,the editor can be opened by a link,PASS
+24.10.8,singbox,browser,8,and the log,PASS
+24.10.8,singbox,browser,15,no buttons of a trial without one,PASS
+24.10.8,singbox,browser,15,saved,PASS
+24.10.8,singbox,browser,15,the page says it is not applied,PASS
+24.10.8,singbox,browser,15,"back again, the note is gone",PASS
+24.10.8,singbox,browser,15,discarded edits are gone,PASS
+24.10.8,singbox,browser,15,nothing is written before the start,PASS
+24.10.8,singbox,browser,15,the change is listed,PASS
+24.10.8,singbox,browser,15,the form keeps the edit,PASS
+24.10.8,singbox,browser,15,cancelled,PASS
+24.10.8,singbox,browser,15,and can be prepared again from the same page,PASS
+24.10.8,singbox,browser,15,the countdown starts at 90 or a little less,PASS
+24.10.8,singbox,browser,15,and goes down,PASS
+24.10.8,singbox,browser,15,the banner is on watchdog,PASS
+24.10.8,singbox,browser,15,the banner is on journal,PASS
+24.10.8,singbox,browser,15,the banner is on updates,PASS
+24.10.8,singbox,browser,15,restart is refused meanwhile,PASS
+24.10.8,singbox,browser,15,Enter in a field does not confirm,PASS
+24.10.8,singbox,browser,15,confirmed,PASS
+24.10.8,singbox,browser,15,on trial,PASS
+24.10.8,singbox,browser,15,undone,PASS
+24.10.8,singbox,browser,15,the page tells why,PASS
+24.10.8,singbox,browser,15,back to the first settings,PASS
+24.10.8,singbox,browser,15,the file and the line are named,PASS
+24.10.8,singbox,browser,15,the fields stay,PASS
+24.10.8,singbox,browser,15,nothing is written,PASS
+24.10.8,singbox,browser,15,an older page does not overwrite,PASS
+24.10.8,singbox,browser,15,no token: refused,PASS
+24.10.8,singbox,browser,15,another id: refused,PASS
+24.10.8,singbox,browser,15,the answer is not cached,PASS
+24.10.8,singbox,browser,15,two actions in one request: neither,PASS
+24.10.8,singbox,browser,15,a save without the token: refused,PASS
+24.10.8,singbox,browser,15,no script errors,PASS
+24.10.8,singbox,browser,15,on trial,PASS
+24.10.8,singbox,browser,15,undone,PASS
+24.10.8,xray,browser,8,50 rows on the first screen,PASS
+24.10.8,xray,browser,8,the text of the links file is not on the page,PASS
+24.10.8,xray,browser,8,page 2 is shown,PASS
+24.10.8,xray,browser,8,"with one request, for the list only",PASS
+24.10.8,xray,browser,8,a field outside the list keeps its text,PASS
+24.10.8,xray,browser,8,page 2 has other links,PASS
+24.10.8,xray,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+24.10.8,xray,browser,8,25 rows,PASS
+24.10.8,xray,browser,8,sorted by country the arrows are off,PASS
+24.10.8,xray,browser,8,order and size are remembered,PASS
+24.10.8,xray,browser,8,a search without results says so,PASS
+24.10.8,xray,browser,8,an empty search shows all again,PASS
+24.10.8,xray,browser,8,without a connection the old rows stay,PASS
+24.10.8,xray,browser,8,and the failure is named,PASS
+24.10.8,xray,browser,8,the active link is on the shown page,PASS
+24.10.8,xray,browser,8,it is the applied one,PASS
+24.10.8,xray,browser,8,and in sight,PASS
+24.10.8,xray,browser,8,the page follows the moved link,PASS
+24.10.8,xray,browser,8,the link is the first there,PASS
+24.10.8,xray,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+24.10.8,xray,browser,8,and back to page 1,PASS
+24.10.8,xray,browser,8,the file is as before,PASS
+24.10.8,xray,browser,8,a list changed meanwhile is not reordered,PASS
+24.10.8,xray,browser,8,editing opens on the same page,PASS
+24.10.8,xray,browser,8,cancel returns to the page,PASS
+24.10.8,xray,browser,8,exclusion returns to the page,PASS
+24.10.8,xray,browser,8,the link is among the excluded,PASS
+24.10.8,xray,browser,8,inclusion keeps the filter,PASS
+24.10.8,xray,browser,8,the link is not excluded any more,PASS
+24.10.8,xray,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+24.10.8,xray,browser,8,the mark is shown,PASS
+24.10.8,xray,browser,8,saving on page 2 leaves page 1 alone,PASS
+24.10.8,xray,browser,8,sharing everything marks everything,PASS
+24.10.8,xray,browser,8,the text is loaded on opening,PASS
+24.10.8,xray,browser,8,by one request,PASS
+24.10.8,xray,browser,8,the text is saved,PASS
+24.10.8,xray,browser,8,a changed file is not overwritten,PASS
+24.10.8,xray,browser,8,the draft is kept,PASS
+24.10.8,xray,browser,8,the next save replaces the file,PASS
+24.10.8,xray,browser,8,a request without the text does not empty the list,PASS
+24.10.8,xray,browser,8,the checked link gets its new result,PASS
+24.10.8,xray,browser,8,the search is kept,PASS
+24.10.8,xray,browser,8,DPI bypass is switched on,PASS
+24.10.8,xray,browser,8,a row loaded later opens the DPI window of its own link,PASS
+24.10.8,xray,browser,8,and off again,PASS
+24.10.8,xray,browser,8,no log is read before it is opened,PASS
+24.10.8,xray,browser,8,opening it makes one request,PASS
+24.10.8,xray,browser,8,typed settings stay,PASS
+24.10.8,xray,browser,8,no script errors,PASS
+24.10.8,xray,browser,8,the pager is made of plain links,PASS
+24.10.8,xray,browser,8,the editor can be opened by a link,PASS
+24.10.8,xray,browser,8,and the log,PASS
+24.10.8,xray,browser,15,no buttons of a trial without one,PASS
+24.10.8,xray,browser,15,saved,PASS
+24.10.8,xray,browser,15,the page says it is not applied,PASS
+24.10.8,xray,browser,15,"back again, the note is gone",PASS
+24.10.8,xray,browser,15,discarded edits are gone,PASS
+24.10.8,xray,browser,15,nothing is written before the start,PASS
+24.10.8,xray,browser,15,the change is listed,PASS
+24.10.8,xray,browser,15,the form keeps the edit,PASS
+24.10.8,xray,browser,15,cancelled,PASS
+24.10.8,xray,browser,15,and can be prepared again from the same page,PASS
+24.10.8,xray,browser,15,the countdown starts at 90 or a little less,PASS
+24.10.8,xray,browser,15,and goes down,PASS
+24.10.8,xray,browser,15,the banner is on watchdog,PASS
+24.10.8,xray,browser,15,the banner is on journal,PASS
+24.10.8,xray,browser,15,the banner is on updates,PASS
+24.10.8,xray,browser,15,restart is refused meanwhile,PASS
+24.10.8,xray,browser,15,Enter in a field does not confirm,PASS
+24.10.8,xray,browser,15,confirmed,PASS
+24.10.8,xray,browser,15,on trial,PASS
+24.10.8,xray,browser,15,undone,PASS
+24.10.8,xray,browser,15,the page tells why,PASS
+24.10.8,xray,browser,15,back to the first settings,PASS
+24.10.8,xray,browser,15,the file and the line are named,PASS
+24.10.8,xray,browser,15,the fields stay,PASS
+24.10.8,xray,browser,15,nothing is written,PASS
+24.10.8,xray,browser,15,an older page does not overwrite,PASS
+24.10.8,xray,browser,15,no token: refused,PASS
+24.10.8,xray,browser,15,another id: refused,PASS
+24.10.8,xray,browser,15,the answer is not cached,PASS
+24.10.8,xray,browser,15,two actions in one request: neither,PASS
+24.10.8,xray,browser,15,a save without the token: refused,PASS
+24.10.8,xray,browser,15,no script errors,PASS
+24.10.8,xray,browser,15,on trial,PASS
+24.10.8,xray,browser,15,undone,PASS
+25.12.7,mihomo,browser,8,50 rows on the first screen,PASS
+25.12.7,mihomo,browser,8,the text of the links file is not on the page,PASS
+25.12.7,mihomo,browser,8,page 2 is shown,PASS
+25.12.7,mihomo,browser,8,"with one request, for the list only",PASS
+25.12.7,mihomo,browser,8,a field outside the list keeps its text,PASS
+25.12.7,mihomo,browser,8,page 2 has other links,PASS
+25.12.7,mihomo,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+25.12.7,mihomo,browser,8,25 rows,PASS
+25.12.7,mihomo,browser,8,sorted by country the arrows are off,PASS
+25.12.7,mihomo,browser,8,order and size are remembered,PASS
+25.12.7,mihomo,browser,8,a search without results says so,PASS
+25.12.7,mihomo,browser,8,an empty search shows all again,PASS
+25.12.7,mihomo,browser,8,without a connection the old rows stay,PASS
+25.12.7,mihomo,browser,8,and the failure is named,PASS
+25.12.7,mihomo,browser,8,the active link is on the shown page,PASS
+25.12.7,mihomo,browser,8,it is the applied one,PASS
+25.12.7,mihomo,browser,8,and in sight,PASS
+25.12.7,mihomo,browser,8,the page follows the moved link,PASS
+25.12.7,mihomo,browser,8,the link is the first there,PASS
+25.12.7,mihomo,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+25.12.7,mihomo,browser,8,and back to page 1,PASS
+25.12.7,mihomo,browser,8,the file is as before,PASS
+25.12.7,mihomo,browser,8,a list changed meanwhile is not reordered,PASS
+25.12.7,mihomo,browser,8,editing opens on the same page,PASS
+25.12.7,mihomo,browser,8,cancel returns to the page,PASS
+25.12.7,mihomo,browser,8,exclusion returns to the page,PASS
+25.12.7,mihomo,browser,8,the link is among the excluded,PASS
+25.12.7,mihomo,browser,8,inclusion keeps the filter,PASS
+25.12.7,mihomo,browser,8,the link is not excluded any more,PASS
+25.12.7,mihomo,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+25.12.7,mihomo,browser,8,the mark is shown,PASS
+25.12.7,mihomo,browser,8,saving on page 2 leaves page 1 alone,PASS
+25.12.7,mihomo,browser,8,sharing everything marks everything,PASS
+25.12.7,mihomo,browser,8,the text is loaded on opening,PASS
+25.12.7,mihomo,browser,8,by one request,PASS
+25.12.7,mihomo,browser,8,the text is saved,PASS
+25.12.7,mihomo,browser,8,a changed file is not overwritten,PASS
+25.12.7,mihomo,browser,8,the draft is kept,PASS
+25.12.7,mihomo,browser,8,the next save replaces the file,PASS
+25.12.7,mihomo,browser,8,a request without the text does not empty the list,PASS
+25.12.7,mihomo,browser,8,the checked link gets its new result,PASS
+25.12.7,mihomo,browser,8,the search is kept,PASS
+25.12.7,mihomo,browser,8,DPI bypass is switched on,PASS
+25.12.7,mihomo,browser,8,a row loaded later opens the DPI window of its own link,PASS
+25.12.7,mihomo,browser,8,and off again,PASS
+25.12.7,mihomo,browser,8,no log is read before it is opened,PASS
+25.12.7,mihomo,browser,8,opening it makes one request,PASS
+25.12.7,mihomo,browser,8,typed settings stay,PASS
+25.12.7,mihomo,browser,8,no script errors,PASS
+25.12.7,mihomo,browser,8,the pager is made of plain links,PASS
+25.12.7,mihomo,browser,8,the editor can be opened by a link,PASS
+25.12.7,mihomo,browser,8,and the log,PASS
+25.12.7,mihomo,browser,15,no buttons of a trial without one,PASS
+25.12.7,mihomo,browser,15,saved,PASS
+25.12.7,mihomo,browser,15,the page says it is not applied,PASS
+25.12.7,mihomo,browser,15,"back again, the note is gone",PASS
+25.12.7,mihomo,browser,15,discarded edits are gone,PASS
+25.12.7,mihomo,browser,15,nothing is written before the start,PASS
+25.12.7,mihomo,browser,15,the change is listed,PASS
+25.12.7,mihomo,browser,15,the form keeps the edit,PASS
+25.12.7,mihomo,browser,15,cancelled,PASS
+25.12.7,mihomo,browser,15,and can be prepared again from the same page,PASS
+25.12.7,mihomo,browser,15,the countdown starts at 90 or a little less,PASS
+25.12.7,mihomo,browser,15,and goes down,PASS
+25.12.7,mihomo,browser,15,the banner is on watchdog,PASS
+25.12.7,mihomo,browser,15,the banner is on journal,PASS
+25.12.7,mihomo,browser,15,the banner is on updates,PASS
+25.12.7,mihomo,browser,15,restart is refused meanwhile,PASS
+25.12.7,mihomo,browser,15,Enter in a field does not confirm,PASS
+25.12.7,mihomo,browser,15,confirmed,PASS
+25.12.7,mihomo,browser,15,on trial,PASS
+25.12.7,mihomo,browser,15,undone,PASS
+25.12.7,mihomo,browser,15,the page tells why,PASS
+25.12.7,mihomo,browser,15,back to the first settings,PASS
+25.12.7,mihomo,browser,15,the file and the line are named,PASS
+25.12.7,mihomo,browser,15,the fields stay,PASS
+25.12.7,mihomo,browser,15,nothing is written,PASS
+25.12.7,mihomo,browser,15,an older page does not overwrite,PASS
+25.12.7,mihomo,browser,15,no token: refused,PASS
+25.12.7,mihomo,browser,15,another id: refused,PASS
+25.12.7,mihomo,browser,15,the answer is not cached,PASS
+25.12.7,mihomo,browser,15,two actions in one request: neither,PASS
+25.12.7,mihomo,browser,15,a save without the token: refused,PASS
+25.12.7,mihomo,browser,15,no script errors,PASS
+25.12.7,mihomo,browser,15,on trial,PASS
+25.12.7,mihomo,browser,15,undone,PASS
+25.12.7,singbox,browser,8,50 rows on the first screen,PASS
+25.12.7,singbox,browser,8,the text of the links file is not on the page,PASS
+25.12.7,singbox,browser,8,page 2 is shown,PASS
+25.12.7,singbox,browser,8,"with one request, for the list only",PASS
+25.12.7,singbox,browser,8,a field outside the list keeps its text,PASS
+25.12.7,singbox,browser,8,page 2 has other links,PASS
+25.12.7,singbox,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+25.12.7,singbox,browser,8,25 rows,PASS
+25.12.7,singbox,browser,8,sorted by country the arrows are off,PASS
+25.12.7,singbox,browser,8,order and size are remembered,PASS
+25.12.7,singbox,browser,8,a search without results says so,PASS
+25.12.7,singbox,browser,8,an empty search shows all again,PASS
+25.12.7,singbox,browser,8,without a connection the old rows stay,PASS
+25.12.7,singbox,browser,8,and the failure is named,PASS
+25.12.7,singbox,browser,8,the active link is on the shown page,PASS
+25.12.7,singbox,browser,8,it is the applied one,PASS
+25.12.7,singbox,browser,8,and in sight,PASS
+25.12.7,singbox,browser,8,the page follows the moved link,PASS
+25.12.7,singbox,browser,8,the link is the first there,PASS
+25.12.7,singbox,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+25.12.7,singbox,browser,8,and back to page 1,PASS
+25.12.7,singbox,browser,8,the file is as before,PASS
+25.12.7,singbox,browser,8,a list changed meanwhile is not reordered,PASS
+25.12.7,singbox,browser,8,editing opens on the same page,PASS
+25.12.7,singbox,browser,8,cancel returns to the page,PASS
+25.12.7,singbox,browser,8,exclusion returns to the page,PASS
+25.12.7,singbox,browser,8,the link is among the excluded,PASS
+25.12.7,singbox,browser,8,inclusion keeps the filter,PASS
+25.12.7,singbox,browser,8,the link is not excluded any more,PASS
+25.12.7,singbox,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+25.12.7,singbox,browser,8,the mark is shown,PASS
+25.12.7,singbox,browser,8,saving on page 2 leaves page 1 alone,PASS
+25.12.7,singbox,browser,8,sharing everything marks everything,PASS
+25.12.7,singbox,browser,8,the text is loaded on opening,PASS
+25.12.7,singbox,browser,8,by one request,PASS
+25.12.7,singbox,browser,8,the text is saved,PASS
+25.12.7,singbox,browser,8,a changed file is not overwritten,PASS
+25.12.7,singbox,browser,8,the draft is kept,PASS
+25.12.7,singbox,browser,8,the next save replaces the file,PASS
+25.12.7,singbox,browser,8,a request without the text does not empty the list,PASS
+25.12.7,singbox,browser,8,the checked link gets its new result,PASS
+25.12.7,singbox,browser,8,the search is kept,PASS
+25.12.7,singbox,browser,8,DPI bypass is switched on,PASS
+25.12.7,singbox,browser,8,a row loaded later opens the DPI window of its own link,PASS
+25.12.7,singbox,browser,8,and off again,PASS
+25.12.7,singbox,browser,8,no log is read before it is opened,PASS
+25.12.7,singbox,browser,8,opening it makes one request,PASS
+25.12.7,singbox,browser,8,typed settings stay,PASS
+25.12.7,singbox,browser,8,no script errors,PASS
+25.12.7,singbox,browser,8,the pager is made of plain links,PASS
+25.12.7,singbox,browser,8,the editor can be opened by a link,PASS
+25.12.7,singbox,browser,8,and the log,PASS
+25.12.7,singbox,browser,15,no buttons of a trial without one,PASS
+25.12.7,singbox,browser,15,saved,PASS
+25.12.7,singbox,browser,15,the page says it is not applied,PASS
+25.12.7,singbox,browser,15,"back again, the note is gone",PASS
+25.12.7,singbox,browser,15,discarded edits are gone,PASS
+25.12.7,singbox,browser,15,nothing is written before the start,PASS
+25.12.7,singbox,browser,15,the change is listed,PASS
+25.12.7,singbox,browser,15,the form keeps the edit,PASS
+25.12.7,singbox,browser,15,cancelled,PASS
+25.12.7,singbox,browser,15,and can be prepared again from the same page,PASS
+25.12.7,singbox,browser,15,the countdown starts at 90 or a little less,PASS
+25.12.7,singbox,browser,15,and goes down,PASS
+25.12.7,singbox,browser,15,the banner is on watchdog,PASS
+25.12.7,singbox,browser,15,the banner is on journal,PASS
+25.12.7,singbox,browser,15,the banner is on updates,PASS
+25.12.7,singbox,browser,15,restart is refused meanwhile,PASS
+25.12.7,singbox,browser,15,Enter in a field does not confirm,PASS
+25.12.7,singbox,browser,15,confirmed,PASS
+25.12.7,singbox,browser,15,on trial,PASS
+25.12.7,singbox,browser,15,undone,PASS
+25.12.7,singbox,browser,15,the page tells why,PASS
+25.12.7,singbox,browser,15,back to the first settings,PASS
+25.12.7,singbox,browser,15,the file and the line are named,PASS
+25.12.7,singbox,browser,15,the fields stay,PASS
+25.12.7,singbox,browser,15,nothing is written,PASS
+25.12.7,singbox,browser,15,an older page does not overwrite,PASS
+25.12.7,singbox,browser,15,no token: refused,PASS
+25.12.7,singbox,browser,15,another id: refused,PASS
+25.12.7,singbox,browser,15,the answer is not cached,PASS
+25.12.7,singbox,browser,15,two actions in one request: neither,PASS
+25.12.7,singbox,browser,15,a save without the token: refused,PASS
+25.12.7,singbox,browser,15,no script errors,PASS
+25.12.7,singbox,browser,15,on trial,PASS
+25.12.7,singbox,browser,15,undone,PASS
+25.12.7,xray,browser,8,50 rows on the first screen,PASS
+25.12.7,xray,browser,8,the text of the links file is not on the page,PASS
+25.12.7,xray,browser,8,page 2 is shown,PASS
+25.12.7,xray,browser,8,"with one request, for the list only",PASS
+25.12.7,xray,browser,8,a field outside the list keeps its text,PASS
+25.12.7,xray,browser,8,page 2 has other links,PASS
+25.12.7,xray,browser,8,"an applied link is offered from page 1, where it is not shown",PASS
+25.12.7,xray,browser,8,25 rows,PASS
+25.12.7,xray,browser,8,sorted by country the arrows are off,PASS
+25.12.7,xray,browser,8,order and size are remembered,PASS
+25.12.7,xray,browser,8,a search without results says so,PASS
+25.12.7,xray,browser,8,an empty search shows all again,PASS
+25.12.7,xray,browser,8,without a connection the old rows stay,PASS
+25.12.7,xray,browser,8,and the failure is named,PASS
+25.12.7,xray,browser,8,the active link is on the shown page,PASS
+25.12.7,xray,browser,8,it is the applied one,PASS
+25.12.7,xray,browser,8,and in sight,PASS
+25.12.7,xray,browser,8,the page follows the moved link,PASS
+25.12.7,xray,browser,8,the link is the first there,PASS
+25.12.7,xray,browser,8,"two neighbours are swapped in the file, nothing else",PASS
+25.12.7,xray,browser,8,and back to page 1,PASS
+25.12.7,xray,browser,8,the file is as before,PASS
+25.12.7,xray,browser,8,a list changed meanwhile is not reordered,PASS
+25.12.7,xray,browser,8,editing opens on the same page,PASS
+25.12.7,xray,browser,8,cancel returns to the page,PASS
+25.12.7,xray,browser,8,exclusion returns to the page,PASS
+25.12.7,xray,browser,8,the link is among the excluded,PASS
+25.12.7,xray,browser,8,inclusion keeps the filter,PASS
+25.12.7,xray,browser,8,the link is not excluded any more,PASS
+25.12.7,xray,browser,8,marks made on pages 1 and 2 are saved from page 3,PASS
+25.12.7,xray,browser,8,the mark is shown,PASS
+25.12.7,xray,browser,8,saving on page 2 leaves page 1 alone,PASS
+25.12.7,xray,browser,8,sharing everything marks everything,PASS
+25.12.7,xray,browser,8,the text is loaded on opening,PASS
+25.12.7,xray,browser,8,by one request,PASS
+25.12.7,xray,browser,8,the text is saved,PASS
+25.12.7,xray,browser,8,a changed file is not overwritten,PASS
+25.12.7,xray,browser,8,the draft is kept,PASS
+25.12.7,xray,browser,8,the next save replaces the file,PASS
+25.12.7,xray,browser,8,a request without the text does not empty the list,PASS
+25.12.7,xray,browser,8,the checked link gets its new result,PASS
+25.12.7,xray,browser,8,the search is kept,PASS
+25.12.7,xray,browser,8,DPI bypass is switched on,PASS
+25.12.7,xray,browser,8,a row loaded later opens the DPI window of its own link,PASS
+25.12.7,xray,browser,8,and off again,PASS
+25.12.7,xray,browser,8,no log is read before it is opened,PASS
+25.12.7,xray,browser,8,opening it makes one request,PASS
+25.12.7,xray,browser,8,typed settings stay,PASS
+25.12.7,xray,browser,8,no script errors,PASS
+25.12.7,xray,browser,8,the pager is made of plain links,PASS
+25.12.7,xray,browser,8,the editor can be opened by a link,PASS
+25.12.7,xray,browser,8,and the log,PASS
+25.12.7,xray,browser,15,no buttons of a trial without one,PASS
+25.12.7,xray,browser,15,saved,PASS
+25.12.7,xray,browser,15,the page says it is not applied,PASS
+25.12.7,xray,browser,15,"back again, the note is gone",PASS
+25.12.7,xray,browser,15,discarded edits are gone,PASS
+25.12.7,xray,browser,15,nothing is written before the start,PASS
+25.12.7,xray,browser,15,the change is listed,PASS
+25.12.7,xray,browser,15,the form keeps the edit,PASS
+25.12.7,xray,browser,15,cancelled,PASS
+25.12.7,xray,browser,15,and can be prepared again from the same page,PASS
+25.12.7,xray,browser,15,the countdown starts at 90 or a little less,PASS
+25.12.7,xray,browser,15,and goes down,PASS
+25.12.7,xray,browser,15,the banner is on watchdog,PASS
+25.12.7,xray,browser,15,the banner is on journal,PASS
+25.12.7,xray,browser,15,the banner is on updates,PASS
+25.12.7,xray,browser,15,restart is refused meanwhile,PASS
+25.12.7,xray,browser,15,Enter in a field does not confirm,PASS
+25.12.7,xray,browser,15,confirmed,PASS
+25.12.7,xray,browser,15,on trial,PASS
+25.12.7,xray,browser,15,undone,PASS
+25.12.7,xray,browser,15,the page tells why,PASS
+25.12.7,xray,browser,15,back to the first settings,PASS
+25.12.7,xray,browser,15,the file and the line are named,PASS
+25.12.7,xray,browser,15,the fields stay,PASS
+25.12.7,xray,browser,15,nothing is written,PASS
+25.12.7,xray,browser,15,an older page does not overwrite,PASS
+25.12.7,xray,browser,15,no token: refused,PASS
+25.12.7,xray,browser,15,another id: refused,PASS
+25.12.7,xray,browser,15,the answer is not cached,PASS
+25.12.7,xray,browser,15,two actions in one request: neither,PASS
+25.12.7,xray,browser,15,a save without the token: refused,PASS
+25.12.7,xray,browser,15,no script errors,PASS
+25.12.7,xray,browser,15,on trial,PASS
+25.12.7,xray,browser,15,undone,PASS

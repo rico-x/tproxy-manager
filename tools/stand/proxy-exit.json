@@ -1,0 +1,13 @@
+{
+  "log": { "loglevel": "warning" },
+  "dns": { "servers": [ "198.51.100.1" ], "queryStrategy": "UseIPv4" },
+  "inbounds": [
+    { "listen": "203.0.113.50", "port": 8443, "protocol": "shadowsocks",
+      "settings": { "method": "aes-256-gcm", "password": "stand-password", "network": "tcp,udp" } }
+  ],
+  "outbounds": [
+    { "tag": "v4", "protocol": "freedom", "settings": { "finalRules": [ { "action": "allow" } ] }, "streamSettings": { "sockopt": { "domainStrategy": "UseIPv4" } }, "sendThrough": "203.0.113.50" },
+    { "tag": "v6", "protocol": "freedom", "settings": { "finalRules": [ { "action": "allow" } ] }, "sendThrough": "2001:db8:f::50" }
+  ],
+  "routing": { "domainStrategy": "AsIs", "rules": [ { "type": "field", "ip": [ "::/0" ], "outboundTag": "v6" } ] }
+}

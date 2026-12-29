@@ -150,6 +150,20 @@ check("snapshot_keep returns nil when it cannot mark", utils.snapshot_keep(st), 
 sys.call("rm -rf " .. st.dir)
 
 --------------------------------------------------------------------------
+group("BYTES: line ends and a missing last one come back as they were")
+--------------------------------------------------------------------------
+for name, bytes in pairs({ CRLF = "a # one\r\n\r\nb\r\n", mixed = "a\r\nb\n\tc", ["no end"] = "a\nb", empty = "" }) do
+  local f = assert(io.open(A, "wb")); f:write(bytes); f:close()
+  st = utils.snapshot_begin("bytes")
+  check(name .. ": the snapshot is taken", utils.snapshot_add(st, A), true)
+  utils.write_file(A, "clobbered")
+  check(name .. ": nothing is reported", #utils.snapshot_restore(st), 0)
+  f = assert(io.open(A, "rb")); local got = f:read("*a"); f:close()
+  check(name .. ": every byte is back", got, bytes)
+  utils.snapshot_discard(st)
+end
+
+--------------------------------------------------------------------------
 group("STAGE WRITE FAULT: arming must fail loudly, never silently")
 --------------------------------------------------------------------------
 st = utils.snapshot_begin("stage")
@@ -495,17 +509,17 @@ do
   check("proc_starttime matches an independent parse (plain name)",
     utils.proc_starttime(mine), starttime_via_shell(mine))
 
-  -- A process whose comm contains ")". busybox is a single binary, so a copy
-  -- under an awkward name is a normal process with an awkward comm.
+  -- A process whose comm contains ")". A script takes its own name there; a copy of
+  -- busybox would not run at all, it looks for an applet of that name.
   -- Retried: on a busy router a single attempt loses the race between the spawn
   -- and reading /proc, and the whole group then vanished from the count.
   local odd_pid, comm = "", ""
   for _ = 1, 3 do
-    sys.call("cp /bin/sleep " .. BASE .. "/'a)b' 2>/dev/null || cp /bin/busybox " .. BASE .. "/'a)b'")
+    sys.call("printf '#!/bin/sh\\nwhile :; do sleep 1; done\\n' > " .. BASE .. "/'a)b'")
     sys.call("chmod 0755 " .. BASE .. "/'a)b'")
-    local ph = io.popen(BASE .. "/'a)b' 60 >/dev/null 2>&1 & echo $!")
-    odd_pid = ph and utils.trim(ph:read("*a") or "") or ""
-    if ph then ph:close() end
+    -- Through a file: after a call to ubus the end of the shell interrupts a read from its pipe.
+    sys.call(BASE .. "/'a)b' >/dev/null 2>&1 & echo $! >" .. BASE .. "/odd.pid")
+    odd_pid = utils.trim(utils.read_file(BASE .. "/odd.pid"))
     sys.call("sleep 1")
     comm = utils.read_file("/proc/" .. odd_pid .. "/stat"):match("%((.-)%)%s+%a") or ""
     if odd_pid:match("^%d+$") and comm:find(")", 1, true) then break end
@@ -520,7 +534,7 @@ do
     print(string.format("  %-54s SKIP  (could not spawn a process with ')' in its name)", "proc_starttime with ')' in the name"))
   end
   sys.call("kill " .. odd_pid .. " 2>/dev/null")
-  sys.call("rm -f " .. BASE .. "/'a)b'")
+  sys.call("rm -f " .. BASE .. "/'a)b' " .. BASE .. "/odd.pid")
 end
 
 -- OWNER IDENTITY. The sweeper decides liveness from the recorded owner, so that

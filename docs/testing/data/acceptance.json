@@ -1,0 +1,334 @@
+{
+ "24.10.8 mihomo core": {
+  "engine": "mihomo",
+  "quiet": {
+   "requests": 232,
+   "proxy": 232,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 89,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 42,
+   "proxy": 42,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 53,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 97,
+   "proxy": 97,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 51,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.7,
+  "rollback": {
+   "requests": 66,
+   "proxy": 66,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 53,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.7
+ },
+ "24.10.8 singbox core": {
+  "engine": "singbox",
+  "quiet": {
+   "requests": 233,
+   "proxy": 233,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 91,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 44,
+   "proxy": 44,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 54,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 98,
+   "proxy": 98,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 51,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.7,
+  "rollback": {
+   "requests": 66,
+   "proxy": 66,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.6
+ },
+ "24.10.8 xray core": {
+  "engine": "xray",
+  "quiet": {
+   "requests": 232,
+   "proxy": 232,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 111,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 42,
+   "proxy": 42,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 97,
+   "proxy": 97,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 53,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.5,
+  "rollback": {
+   "requests": 57,
+   "proxy": 57,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 51,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.6
+ },
+ "25.12.7 mihomo core": {
+  "engine": "mihomo",
+  "quiet": {
+   "requests": 233,
+   "proxy": 233,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 85,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 33,
+   "proxy": 33,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 88,
+   "proxy": 88,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.7,
+  "rollback": {
+   "requests": 65,
+   "proxy": 65,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.7
+ },
+ "25.12.7 singbox core": {
+  "engine": "singbox",
+  "quiet": {
+   "requests": 233,
+   "proxy": 233,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 90,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 38,
+   "proxy": 38,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 87,
+   "proxy": 87,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.7,
+  "rollback": {
+   "requests": 65,
+   "proxy": 65,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 53,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.8
+ },
+ "25.12.7 xray core": {
+  "engine": "xray",
+  "quiet": {
+   "requests": 233,
+   "proxy": 233,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 89,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "refused": {
+   "requests": 36,
+   "proxy": 36,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 52,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "apply": {
+   "requests": 87,
+   "proxy": 87,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 51,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_s": 0.7,
+  "rollback": {
+   "requests": 65,
+   "proxy": 65,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 51,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  },
+  "rollback_began_after_s": 90.0,
+  "restored_after_s": 90.8
+ },
+ "24.10.8 xray faults": {
+  "cycles": {
+   "requests": 1233,
+   "proxy": 1233,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 93,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0,
+   "switches": 40
+  },
+  "apply_s_p50": 0.84,
+  "boundary": "confirmed",
+  "crash_applying_restored_s": 1.3
+ },
+ "25.12.7 xray faults": {
+  "cycles": {
+   "requests": 1085,
+   "proxy": 1085,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 88,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0,
+   "switches": 40
+  },
+  "apply_s_p50": 0.59,
+  "boundary": "confirmed",
+  "crash_applying_restored_s": 1.5
+ },
+ "24.10.8 xray package": {
+  "upgrade": {
+   "requests": 135,
+   "proxy": 135,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 90,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  }
+ },
+ "25.12.7 xray package": {
+  "upgrade": {
+   "requests": 131,
+   "proxy": 131,
+   "direct": 0,
+   "blocked": 0,
+   "max_pause_ms": 112,
+   "blocked_tcp": 0,
+   "blocked_udp": 0,
+   "long_connection_errors": 0
+  }
+ }
+}

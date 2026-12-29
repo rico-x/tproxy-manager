@@ -5,6 +5,7 @@ local disp = require "luci.dispatcher"
 local utils = require "luci.model.cbi.tproxy_manager.utils"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 local proxy_links = require "tproxy_manager.proxy_links"
+local subscription_links = require "tproxy_manager.subscription_links"
 
 local M = {}
 
@@ -124,50 +125,123 @@ local function md5_hash(link)
   return value
 end
 
-function M.parse_links_file(path)
-  local entries = {}
-  local raw = utils.read_file(path)
-  proxy_links.prime_hashes(raw)
-  local index = 0
-  for line in (raw .. "\n"):gmatch("([^\n]*)\n") do
+-- The links file as it is: { lines, ends, entries, rev }. `ends` are the line ends, so the
+-- parts put together again are the same bytes; an entry knows its line. `rev` stands for the
+-- content. nil and the reason when an existing file cannot be read.
+function M.open_links(path)
+  local raw, why = "", nil
+  if fs.stat(path) then
+    raw, why = utils.read_file_checked(path)
+    if not raw then return nil, why end
+  end
+  local doc = { path = path, entries = {} }
+  doc.rev = proxy_links.prime_hashes(raw, true)
+  if not doc.rev then
+    -- No room for the common run: the file itself, if it is still what was read.
+    local sum = sys.exec("md5sum < " .. utils.shellescape(path) .. " 2>/dev/null"):match("^%x+")
+    doc.rev = sum and utils.read_file(path) == raw and sum or ""
+  end
+  local copies = {}
+  doc.lines, doc.ends = subscription_links.split(raw)
+  for n, line in ipairs(doc.lines) do
     local parsed = parse_link_line(line)
     if parsed then
-      index = index + 1
       local hash = md5_hash(parsed.raw_link)
-      local state = {}
-      if hash ~= "" then
-        state = read_state_file(WATCHDOG_LINK_STATE_DIR .. "/" .. hash .. ".state")
-      end
-      entries[#entries + 1] = {
-        index = index,
+      copies[hash] = (copies[hash] or 0) + 1
+      doc.entries[#doc.entries + 1] = {
+        index = #doc.entries + 1,
+        line = n,
         hash = hash,
+        copy = copies[hash],
         raw_link = parsed.raw_link,
         link = parsed.display_link,
         comment = parsed.comment,
         protocol = parsed.protocol,
         protocol_label = parsed.protocol_label,
-        state = state
+        state = hash ~= "" and read_state_file(WATCHDOG_LINK_STATE_DIR .. "/" .. hash .. ".state") or {}
       }
     end
   end
-  return entries
+  return doc
 end
 
-function M.write_links_file(path, entries)
-  local out = {}
-  for __, entry in ipairs(entries or {}) do
-    local raw_link = trim(entry.raw_link or entry.link)
-    if raw_link ~= "" then
-      out[#out + 1] = raw_link
-    end
+-- With the subscription database every entry also knows whether its line belongs to a
+-- subscription; an equal line that the user has added does not.
+function M.parse_links_file(path, db)
+  local doc = M.open_links(path)
+  if not doc then return {}, "" end
+  if db then M.mark_managed(doc, db) end
+  return doc.entries, doc.rev
+end
+
+function M.mark_managed(doc, db)
+  local owned = subscription_links.owned(db, doc.lines)
+  for __, entry in ipairs(doc.entries) do entry.managed = owned[entry.line] ~= nil end
+  -- One for each line, so that it goes with the line in every change below.
+  doc.owned = {}
+  for n = 1, #doc.lines do doc.owned[n] = owned[n] or false end
+end
+
+-- After the changes: writes into the database where the lines of the subscriptions are
+-- now. Returns whether it has changed.
+function M.record_managed(doc, db)
+  local owned = {}
+  for n, hash in ipairs(doc.owned) do if hash then owned[n] = hash end end
+  return subscription_links.record(db, doc.lines, owned)
+end
+
+-- A comment written after a link in the typed line.
+local function typed_comment(parsed)
+  return (parsed.external_comment or "") ~= "" and " # " .. parsed.external_comment or nil
+end
+
+-- Another address in the line of an entry. Everything around it stays, its comment too,
+-- unless a new one is typed.
+function M.replace_link(doc, i, parsed)
+  local n, old = doc.entries[i].line, doc.entries[i].raw_link
+  local line = doc.lines[n]
+  local from = line:find(old, 1, true)
+  if not from then return nil end
+  doc.lines[n] = line:sub(1, from - 1) .. parsed.raw_link .. (typed_comment(parsed) or line:sub(from + #old))
+  return true
+end
+
+function M.remove_link(doc, i)
+  local n = doc.entries[i].line
+  table.remove(doc.lines, n); table.remove(doc.ends, n); table.remove(doc.owned, n)
+end
+
+-- Two entries change places with their comments; other lines stay where they are.
+function M.swap_links(doc, i, k)
+  local a, b = doc.entries[i].line, doc.entries[k].line
+  doc.lines[a], doc.lines[b] = doc.lines[b], doc.lines[a]
+  doc.owned[a], doc.owned[b] = doc.owned[b], doc.owned[a]
+  -- The last line of the file may have no end; it stays the last one without it.
+  if doc.ends[a] ~= "" and doc.ends[b] ~= "" then doc.ends[a], doc.ends[b] = doc.ends[b], doc.ends[a] end
+end
+
+function M.append_link(doc, parsed)
+  local n = #doc.lines
+  local ending = doc.ends[n] or "\n"
+  if ending == "" then
+    ending = doc.ends[n - 1] or "\n"
+    doc.ends[n] = ending
   end
-  -- Result is returned to the caller: "permissions" still means the file
-  -- was written, only its mode could not be set. The caches are invalidated
-  -- first - returning before them would have left stale link state behind.
-  local wrote, wwhy = utils.write_file(path, table.concat(out, "\n") .. (#out > 0 and "\n" or ""))
+  doc.lines[n + 1], doc.ends[n + 1] = parsed.raw_link .. (typed_comment(parsed) or ""), ending
+  doc.owned[n + 1] = false
+end
+
+-- One atomic write. "permissions" still means that the file was written, only its mode
+-- could not be set. What is on disk then is compared with what was meant.
+function M.write_links(doc)
+  local out = {}
+  for n, line in ipairs(doc.lines) do out[#out + 1] = line .. doc.ends[n] end
+  local text = table.concat(out)
+  local wrote, why = utils.secure_write(doc.path, text, true)
   md5_cache = {}
   state_cache = {}
-  return wrote, wwhy
+  if (wrote or why == "permissions") and utils.read_file(doc.path) ~= text then return false, "write" end
+  return wrote, why
 end
 
 function M.validate_links_text(text)
@@ -182,9 +256,21 @@ function M.validate_links_text(text)
   return true
 end
 
-function M.find_entry_index(entries, hash)
+-- "<hash>:<number among equal links>", the address of one line of the list.
+function M.link_place(entry) return entry.hash .. ":" .. (entry.copy or 1) end
+function M.find_place(entries, place)
+  local hash, copy = tostring(place or ""):match("^(%x+):(%d+)$")
+  return hash and M.find_entry_index(entries, hash, tonumber(copy)) or nil
+end
+
+-- `copy` is the number of the entry among equal lines, 1 by default.
+function M.find_entry_index(entries, hash, copy)
+  copy = copy or 1
   for i, entry in ipairs(entries or {}) do
-    if entry.hash == hash then return i end
+    if entry.hash == hash then
+      if copy == 1 then return i end
+      copy = copy - 1
+    end
   end
   return nil
 end
@@ -226,7 +312,7 @@ function M.subscription_counts(links, db)
   local counts = {}
   for __, entry in ipairs(links or {}) do
     local item = db.links and db.links[entry.hash]
-    if type(item) == "table" and type(item.sources) == "table" then
+    if entry.managed ~= false and type(item) == "table" and type(item.sources) == "table" then
       for key in pairs(item.sources) do
         local excluded = db.excluded and db.excluded[key .. "|" .. entry.hash] ~= nil
         local class = excluded and "excluded" or M.link_class(entry.state)
@@ -322,8 +408,12 @@ function M.clear_watchdog_log()
   return utils.write_file(WATCHDOG_LOG_FILE, "")
 end
 
+-- Back to the same place of the link list: its fields come with every button.
 function M.redirect_watchdog(extra)
+  local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
   local url = disp.build_url("admin", "network", "tproxy_manager") .. "?tab=watchdog"
+  local place = list.query(list.params(http.formvalue))
+  if place ~= "" then url = url .. "&" .. place end
   if extra and extra ~= "" then
     url = url .. "&" .. extra
   end

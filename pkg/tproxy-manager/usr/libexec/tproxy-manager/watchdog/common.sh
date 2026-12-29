@@ -893,6 +893,22 @@ release_scan_lock() {
     release_lock_dir "$SCAN_LOCK_DIR"
 }
 
+# A trial of TPROXY settings (tproxy_manager/safe_apply.lua) is not finished: the engine
+# must not be switched under it. Asked after taking the lock; the trial waits for the lock.
+settings_trial_active() {
+    _txn="${TPM_TXN_DIR:-/etc/tproxy-manager/.safe-apply/txn}"
+    [ -f "$_txn/stage" ] || return 1
+    read -r _stage _reason < "$_txn/stage" || true
+    # Decided in this boot, perhaps with the flash not writable: see decide() there.
+    if [ -f "${TPM_TXN_RAM:-/var/run/tproxy-manager.safe-apply}/decided" ]; then
+        _id=""; _now=""
+        read -r _id _now _reason < "${TPM_TXN_RAM:-/var/run/tproxy-manager.safe-apply}/decided" || true
+        [ -z "$_id" ] || [ "$_id" != "$(cat "$_txn/id" 2>/dev/null)" ] || _stage="$_now"
+    fi
+    case "$_stage" in ''|prepared|confirmed|rolled_back) return 1 ;; esac
+    return 0
+}
+
 with_lock_begin() {
     acquire_lock || return 1
 }

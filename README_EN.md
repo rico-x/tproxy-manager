@@ -120,6 +120,7 @@ The package post-install script:
 - On a first install, enables and starts `/etc/init.d/tproxy-manager` only if a proxy engine is already listening on the TPROXY port. Otherwise interception stays off and the installer says how to enable it.
 - On an upgrade, keeps the current state: enabled interception is re-applied by the new version, disabled interception stays disabled.
 - On an upgrade, restarts Watchdog if it is running, so that it uses the new code.
+- If a [trial of the settings](#trial-with-an-automatic-rollback) is running, an upgrade or a removal restores the previous ones first.
 - Does not enable or start Watchdog unless the user explicitly does it.
 
 The default GEO source file contains:
@@ -228,6 +229,45 @@ Main list files:
 - `/etc/tproxy-manager/tproxy-manager.src6.bypass`
 
 The embedded editor can modify these files directly from LuCI. Source lists also support quick IP insertion from active DHCP leases.
+
+There are three buttons at the bottom of the tab:
+
+| Button | What it does |
+| --- | --- |
+| `Apply with confirmation` | shows what will change and turns the new settings on for 90 seconds |
+| `Save without applying` | writes the settings and the list to disk; interception keeps working with the previous ones |
+| `Discard edits` | puts the saved values back into the form |
+
+### Trial with an automatic rollback
+
+1. Change the settings or a list and press `Apply with confirmation`. Everything is checked before any change: the format of the lists, ports, marks, interfaces, tables of other programs and `nft --check`. On an error nothing changes and your edits stay in the form.
+2. Look through the changes and press `Apply for a trial`. The new rules replace the old ones in a single `nft` operation; interception is not switched off meanwhile.
+3. Check the internet on your devices and press `Keep the new settings`. You have 90 seconds.
+
+Without an answer the router restores the previous files and rules itself. A separate process on the router watches the time, so the rollback happens with the page closed too, and even if the new settings cut you off from LuCI. `Roll back now` undoes the trial at once. After a restart during a trial the previous settings are restored before the network and interception start.
+
+A rollback returns the rules that worked before the trial, and the files to what they were on disk. If interception was off, it is switched off again.
+
+Other operations on the same settings are postponed or refused during a trial: starting and stopping interception, changing the engine or its version, restoring a backup, Watchdog rotation. The panel of the trial is shown on every tab.
+
+The trial checks that the rules exist and that a running engine takes everything they send to it: TCP and UDP, IPv4 and IPv6, on each of the ports. If, for example, nothing listens on the UDP port, the trial does not start and the page names the protocol, the port and the reason. If the engine stops listening during the trial, the previous settings come back at once and the new ones cannot be confirmed. An engine that was off before the trial is not started: the page only says that passing of the traffic was not checked. Whether your sites open is for you to decide.
+
+The rollback needs no writing to the flash: if it is full or has become read-only, the network still returns to the previous rules in time. A confirmation, on the contrary, counts only once it is written.
+
+If the previous settings could not be restored completely, the page says so and keeps the copies. Remove the cause, for example free some space, and press `Try again`. The same from a console:
+
+```sh
+/usr/libexec/tproxy-manager/safe-apply status
+/usr/libexec/tproxy-manager/safe-apply rollback
+```
+
+`safe-apply discard` deletes the copies and leaves the files as they are now.
+
+The `Restart` button applies the saved settings at once, without a trial. So does the command:
+
+```sh
+/etc/init.d/tproxy-manager restart
+```
 
 When the IPv6 prefix changes or a new LAN interface appears, the rules are re-applied automatically (`/etc/hotplug.d/iface/95-tproxy-manager`). This never turns on interception that is off.
 
@@ -430,7 +470,22 @@ Supported subscription behavior:
 - Base64 responses are decoded and scanned.
 - Xray-like JSON responses are parsed and VLESS, Hysteria, VMess, Trojan, and Shadowsocks outbounds are converted to normal shareable links.
 
-Each subscription has its own refresh timer, set in hours; fractions such as `1.5` work. When a subscription changes, Watchdog updates the subscription database and synchronizes the final `watchdog.links` file. Local links are not removed.
+Each subscription has its own refresh timer, set in hours; fractions such as `1.5` work. When a subscription changes, Watchdog updates the subscription database and synchronizes the final `watchdog.links` file. Only the lines that the subscription has added itself are changed:
+
+- local links, their order, repeats, comments, empty lines and line endings stay byte for byte;
+- new links of subscriptions are added at the end of the file, each of them once, even if several subscriptions have it;
+- a link that the file already has is not added again;
+- a line of a subscription is removed when the link is gone from all subscriptions, is excluded, or the subscription is deleted. Your copy of the same link stays;
+- if nothing has changed, the file is not written.
+
+Changes made on the Watchdog page are taken into account at once: a link that you delete and add again by hand becomes yours, and a line of a subscription stays one after it is moved. When it is not clear whose a line is, it counts as yours and an update does not remove it. Delete a line too many by hand. This happens when:
+
+- one of equal blocks is deleted in the editor, for example `A, Y` is left of `A, Y, A, Y`: the text does not show which `A` is gone. Empty lines are not taken into account;
+- `watchdog.links` is changed past the page, over SSH for example: there are fewer equal links than before, or the line above a link of a subscription has changed.
+
+The editor saves a list of up to 100 KB, which is the LuCI limit for one field. LuCI refuses a longer one with error 500 and the file stays as it is. The limit does not apply to the buttons of the table.
+
+A line with your comment after ` # ` is always yours. In a list made by an earlier version the first line without a comment that has an address from a subscription belongs to the subscription, the others are yours. If the subscription database cannot be read, the update ends with an error and changes nothing.
 
 Source labels in the link table:
 
@@ -585,7 +640,15 @@ For `fastest`, enable background link checks or run `Check all links` periodical
 
 ### Link List
 
-The list scrolls in its own pane and the table header stays in place. The scroll position is kept after a button in the list is pressed.
+The list is shown in pages of 50 links; the size can be changed to 25 or 100. The order, the filter by state and the search work on the whole list, not on the open page. If the working link is on another page, there is a link to it above the list. After a button in the list is pressed, the same page opens at the same place.
+
+Links to share can be ticked on different pages: all the ticks are kept together.
+
+Equal links are separate lines: `Edit`, `Delete`, `Up` and `Down` change only the one whose button was pressed. Everything else in the file, including headers, empty lines, comments after ` # ` and line endings, stays as it was, and a comment moves together with its link. If the list has changed since the page was opened, the action is refused and the typed text stays on the screen.
+
+The text of the links file is loaded when you open the editor. If the file has changed since then, for example after a subscription update, the save is refused and your text stays on the page.
+
+The list scrolls in its own pane and the table header stays in place.
 
 The subscription list shows how many links of each subscription are `OK` and how many are `Error` after the last check. Links with a partial answer, unchecked links, links the engine does not support and excluded links are shown separately, only when there are any.
 
@@ -788,6 +851,9 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | Main init.d | `/etc/init.d/tproxy-manager` |
 | Main runtime | `/usr/bin/tproxy-manager.sh` |
 | LuCI model | `/usr/lib/lua/luci/model/cbi/tproxy_manager/manage.lua` |
+| Trial of the TPROXY settings | `/usr/libexec/tproxy-manager/safe-apply` |
+| Copies of the previous settings during a trial | `/etc/tproxy-manager/.safe-apply` |
+| Return of the settings after a restart during a trial | `/etc/init.d/tproxy-manager-recover` |
 | Watchdog init.d | `/etc/init.d/tproxy-manager-watchdog` |
 | Watchdog runtime | `/usr/bin/tproxy-manager-watchdog.sh` |
 | Watchdog subscriptions | `/usr/bin/tproxy-manager-subscriptions.lua` |
@@ -875,6 +941,8 @@ ENGINES_DIR=.test-engines scripts/test-in-container.sh openwrt/rootfs:x86_64-25.
 
 The first script downloads pinned Xray, Mihomo and sing-box versions. GitHub Actions does the same for every pull request and for `main` (`.github/workflows/tests.yml`).
 
+Reboots, power cuts, client traffic and the browser are checked on a disposable router in QEMU, started by hand: [tools/stand/README.md](tools/stand/README.md). The latest results: [docs/testing/release-blockers.md](docs/testing/release-blockers.md), measurements of speed: [docs/testing/performance-safe-apply.md](docs/testing/performance-safe-apply.md). All of them are in Russian.
+
 On a real router, the runner stages the working tree into a separate directory and executes the suites against it, so the installed package is never overwritten:
 
 ```sh
@@ -902,13 +970,18 @@ Suites in `tests/`:
 | `rollback-faults.lua` | the rollback subsystem: read, write and `chmod` faults, byte and mode restoration, abandoned copies, UCI staging |
 | `stabilization.sh` | the sing-box migration, Watchdog state and rotation pause, engine restart verification, GEO downloads, the `refresh` command |
 | `subscription-fetch.sh` | subscription downloads, including compressed and corrupt ones |
-| `tproxy-state.sh` | the TPROXY delta model: fwmark normalisation, route-table aliases, desired vs recorded rule sets |
+| `subscription-links-preserve.sh` | an update of subscriptions does not change local lines: the file is compared byte by byte for repeats, comments, LF and CRLF, exclusions, the timer, write errors, simultaneous work, lists of 500 and 1000 links and the database of an earlier version |
+| `tproxy-state.sh` | the TPROXY delta model: fwmark normalisation, route-table numbers, desired vs recorded rule sets, telling our objects from foreign ones, what the rules need from the engine |
 | `watchdog-subscriptions-only.sh` | the subscriptions-only mode: the active connection is neither probed nor switched |
 | `proxy-protocols.sh` | VMess, Trojan, Shadowsocks, TUIC and AnyTLS links: parsing, generation and the full check through real engines and servers |
 | `vless-transports.sh` | VLESS links over WebSocket, HTTPUpgrade, gRPC, XHTTP, TLS and with encryption: generation, traffic and the link written to `03_outbounds.json` |
 | `xray-outbound-shape.sh` | the VLESS outbound form for Xray 25.1.30, 26.11.9 and 26.12.22, config conversion on update and rollback, the binary and the file coming back after an error or a failed Xray start |
 | `config-loading.sh` | reading Watchdog and TPROXY settings in one request: values match `uci get`, including quotes, lists and line breaks |
 | `hot-switch.sh` | changing the server without a restart, with the real engines, also between protocols and with the old `03_outbounds.json`: what happens to open connections, the fallback to a restart, the API not being reachable from the LAN |
+| `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart, the ports and addresses the engine listens on |
+| `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
+| `subscription-links-owner.lua` | which of equal lines belongs to a subscription after changes in the editor and with the buttons, after equal blocks are deleted, after a change of the file past the page and in databases of earlier versions; 6000 random actions and 4000 random deletions are compared with a model |
+| `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page |
 | `translations.lua` | the package finds its texts in a catalog of its own, the journal gets its first data with the page |
 | `watchdog-check-urls.sh` | several check addresses: link status, rotation order, behaviour when a check site is down, exit country and its priority |
 | `scan-progress.sh` | progress of a full check: the checker's counters and what LuCI shows, an interrupted check included |

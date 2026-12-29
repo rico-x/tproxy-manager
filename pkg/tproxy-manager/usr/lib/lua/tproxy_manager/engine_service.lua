@@ -301,6 +301,10 @@ end
 function M.change(engine, fn)
   local lock = require("luci.model.cbi.tproxy_manager.utils").lock_acquire("engine-change.lock")
   if not lock then return false, "another version change is still running" end
+  if require("tproxy_manager.safe_apply").active() then
+    lock.release()
+    return false, "a trial of TPROXY settings is not finished; confirm it or roll it back first"
+  end
   local result = { pcall(fn) }
   lock.release()
   if not result[1] then error(result[2], 0) end

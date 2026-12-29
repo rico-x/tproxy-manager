@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+# Settings of a trial that the router was restarted in the middle of are put back before
+# anything reads them: the network, the interception rules and the engines start later.
+# See /usr/libexec/tproxy-manager/safe-apply.
+
+START=12
+
+boot() { start; }
+
+start() {
+    [ -d /etc/tproxy-manager/.safe-apply/txn ] || return 0
+    /usr/libexec/tproxy-manager/safe-apply recover
+}

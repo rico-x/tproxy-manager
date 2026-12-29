@@ -65,9 +65,16 @@ function M.hash(raw_link)
   return hash
 end
 
+-- A hash known from elsewhere: the subscription database keeps links under it.
+function M.learn_hash(raw_link, hash)
+  raw_link = tostring(raw_link or "")
+  if not hashes[raw_link] and #tostring(hash) == 32 and tostring(hash):match("^%x+$") then hashes[raw_link] = hash:lower() end
+end
+
 -- prime_hashes: hash every link of a list file with one md5sum run. Purely an
--- optimisation: whatever it does not cover, hash() computes one by one.
-function M.prime_hashes(text)
+-- optimisation: whatever it does not cover, hash() computes one by one. With `whole` the
+-- text itself is hashed in the same run and its hash is returned, or nil.
+function M.prime_hashes(text, whole)
   local pending, seen = {}, {}
   for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
     local value = trim(line)
@@ -79,7 +86,8 @@ function M.prime_hashes(text)
       end
     end
   end
-  if #pending < 2 then return end
+  if #pending < 2 and not whole then return end
+  if whole then pending[#pending + 1] = tostring(text or "") end
 
   local fs = require "nixio.fs"
   local utils = require "luci.model.cbi.tproxy_manager.utils"
@@ -89,10 +97,13 @@ function M.prime_hashes(text)
     if not fs.writefile(dir .. "/" .. i, link) then pending[i] = false end
   end
   local out = sys.exec("cd " .. shellescape(dir) .. " && md5sum * 2>/dev/null; rm -rf " .. shellescape(dir)) or ""
+  local sum
   for hash, index in out:gmatch("(%x+)%s+%*?(%d+)\n") do
     local link = pending[tonumber(index)]
-    if link and #hash == 32 then hashes[link] = hash:lower() end
+    if whole and tonumber(index) == #pending then sum = link and #hash == 32 and hash:lower() or nil
+    elseif link and #hash == 32 then hashes[link] = hash:lower() end
   end
+  return sum
 end
 
 function M.split_link_comment(line)
@@ -125,7 +136,9 @@ function M.parse_link_line(line)
   if value == "" or value:match("^#") then return nil end
 
   local raw_link, external_comment = M.split_link_comment(value)
-  if not M.is_supported(raw_link) then return nil end
+  -- Once for the line: a list of hundreds of links is parsed for every page.
+  local protocol = PROTOCOLS[M.scheme(raw_link)]
+  if not protocol then return nil end
 
   local hash = M.hash(raw_link)
   if hash == "" then return nil end
@@ -136,8 +149,8 @@ function M.parse_link_line(line)
     display_link = M.display_link(raw_link),
     comment = M.display_comment(raw_link, external_comment),
     external_comment = external_comment,
-    protocol = M.protocol(raw_link),
-    protocol_label = M.protocol_label(raw_link),
+    protocol = protocol,
+    protocol_label = LABELS[protocol] or "-",
   }
 end
 

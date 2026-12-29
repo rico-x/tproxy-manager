@@ -87,8 +87,8 @@ local function render(ctx)
   local m = ctx.m
   local fval, fval_last = ctx.fval, ctx.fval_last
   local self_url, redirect_here = ctx.self_url, ctx.redirect_here
-  local combined_log, set_err, get_err, set_info, get_info =
-    ctx.combined_log, ctx.set_err, ctx.get_err, ctx.set_info, ctx.get_info
+  local set_err, get_err, set_info, get_info =
+    ctx.set_err, ctx.get_err, ctx.set_info, ctx.get_info
   local service_block = ctx.service_block
 
   -- Toolbar handlers
@@ -234,12 +234,7 @@ local function render(ctx)
     local sl  = m:section(SimpleSection)
     local log = sl:option(DummyValue, "_log"); log.rawhtml = true
     function log.cfgvalue()
-      return "<details><summary><strong>" .. _("System log (logread)") .. "</strong></summary>" ..
-             "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
-             pcdata(combined_log()) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_refreshlog' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove' name='_clearlog' value='1'>" .. _("Clear") .. "</button></div>" ..
-             "</div></details>"
+      return ctx.log_block("xray", "_refreshlog", "_clearlog")
     end
   end
 

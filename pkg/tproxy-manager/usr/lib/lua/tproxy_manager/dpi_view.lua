@@ -592,7 +592,7 @@ function M.window(_, pcdata)
     if (document.hidden) { timer = setTimeout(poll, 2000); return; }
     send('');
   }
-  document.getElementById('wd-links-pane').addEventListener('click', function(e){
+  document.getElementById('wd-links-view').addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('button[data-dpi]');
     if (!b) return;
     row = b; hash = b.dataset.dpi; state = {}; wanted = trouble = ''; opened++;

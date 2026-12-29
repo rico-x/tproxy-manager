@@ -65,7 +65,7 @@ mkdir -p $S
 cp -r $P/usr/lib/lua $S/lua
 cp -r $P/usr/bin $S/bin
 cp -r $P/usr/libexec/tproxy-manager/watchdog $S/libexec
-for helper in assemble-config geo-fetch hot-switch; do
+for helper in assemble-config geo-fetch hot-switch safe-apply; do
   cp $P/usr/libexec/tproxy-manager/$helper $S/libexec/
 done
 cp $P/etc/uci-defaults/90_tproxy_manager $S/uci-defaults
@@ -75,7 +75,7 @@ mkdir -p $S/share/i18n/ru
 python3 /src/scripts/compile-luci-i18n.py /src/po/tproxy-manager/ru.po $S/share/i18n/ru/tproxy-manager.tpm.lmo
 export TPM_I18N_DIR=$S/share/i18n
 cp -r /src/tests $S/tests
-chmod +x $S/bin/* $S/libexec/assemble-config $S/libexec/geo-fetch $S/libexec/hot-switch
+chmod +x $S/bin/* $S/libexec/assemble-config $S/libexec/geo-fetch $S/libexec/hot-switch $S/libexec/safe-apply
 
 # TPM_DISPOSABLE unlocks cases that replace binaries and restart services.
 export TPM_ENGINES=/engines TPM_DISPOSABLE=1

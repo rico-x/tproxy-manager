@@ -202,6 +202,37 @@ function M.status(uci, pkg, id)
   }
 end
 
+-- Processes of a running engine and their children: from procd, or by the program for an
+-- init script that starts it in another way.
+function M.pids(uci, pkg, id)
+  id = M.normalize(id)
+  local found, parent = {}, {}
+  local path = trim(M.profile_value(uci, pkg, id, "service_path"))
+  local name = (fs.readlink(path) or path):match("[^/]+$") or ""
+  local ok, ubus = pcall(require, "ubus")
+  local conn = ok and ubus.connect()
+  local list = conn and conn:call("service", "list", { name = name })
+  if conn then conn:close() end
+  for __, instance in pairs(type(list) == "table" and list[name] and list[name].instances or {}) do
+    if instance.running and instance.pid then found[tostring(instance.pid)] = true end
+  end
+  local binary = not next(found) and M.binary_path(id) or ""
+  if binary ~= "" then binary = fs.realpath(binary) or binary end
+  for pid in fs.dir("/proc") or function() end do
+    if pid:match("^%d+$") then
+      if binary ~= "" and (fs.readlink("/proc/" .. pid .. "/exe") or ""):gsub(" %(deleted%)$", "") == binary then found[pid] = true end
+      parent[pid] = (fs.readfile("/proc/" .. pid .. "/stat") or ""):match("^%d+ %(.*%) %S (%d+)")
+    end
+  end
+  local out = {}
+  for pid in pairs(parent) do
+    local at, steps = pid, 0
+    while at and not found[at] and steps < 16 do at, steps = parent[at], steps + 1 end
+    if at and found[at] then out[#out + 1] = pid end
+  end
+  return out
+end
+
 -- The init script of an engine as the settings name it now, and whether it may be run.
 -- After a restore the path comes from an archive: only an init script passes, or the one
 -- this router used before (`known`).

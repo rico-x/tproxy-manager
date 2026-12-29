@@ -4,6 +4,7 @@ local jsonc = require "luci.jsonc"
 local ok_nixio, nixio = pcall(require, "nixio")
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local proxy_links = require "tproxy_manager.proxy_links"
+local subscription_links = require "tproxy_manager.subscription_links"
 local xray_outbound = require "tproxy_manager.xray_outbound"
 -- The shared rollback store. Soft-required: this script also runs from cron and
 -- from the init scripts, and a broken luci tree must not stop it from loading.
@@ -60,6 +61,16 @@ local function read_file(path)
   local fh = io.open(path, "rb")
   if not fh then return "" end
   local data = fh:read("*a") or ""
+  fh:close()
+  return data
+end
+
+-- The whole file, "" when there is none, nil when it is there and cannot be read: what is
+-- written back afterwards must not take a file that could not be read for an empty one.
+local function read_whole(path)
+  local fh, __, code = io.open(path, "rb")
+  if not fh then return code == 2 and "" or nil end
+  local data = fh:read("*a")
   fh:close()
   return data
 end
@@ -215,26 +226,6 @@ end
 
 local function now_human(ts)
   return os.date("%Y-%m-%d %H:%M:%S", ts or now())
-end
-
-local function parse_link_line(line)
-  local parsed = proxy_links.parse_link_line(line)
-  return parsed and parsed.raw_link or nil
-end
-
-local function parse_links_text(text)
-  local links, seen = {}, {}
-  for line in ((text or "") .. "\n"):gmatch("([^\n]*)\n") do
-    local link = parse_link_line(line)
-    if link then
-      local hash = md5(link)
-      if hash ~= "" and not seen[hash] then
-        links[#links + 1] = { hash = hash, raw_link = link }
-        seen[hash] = true
-      end
-    end
-  end
-  return links
 end
 
 local b64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -562,11 +553,14 @@ local function links_path()
   return os.getenv("TPROXY_MANAGER_LINKS_FILE") or uci_get("watchdog_links_file", DEFAULT_LINKS)
 end
 
+-- A database that cannot be read is an error: an empty one in its place would be written
+-- over it.
 local function load_db()
-  local raw = read_file(db_path())
+  local raw = read_whole(db_path())
+  if not raw then error("не удалось прочитать базу подписок", 0) end
   if raw == "" then return normalize_db(nil) end
   local ok, parsed = pcall(jsonc.parse, raw)
-  if not ok or type(parsed) ~= "table" then return normalize_db(nil) end
+  if not ok or type(parsed) ~= "table" then error("база подписок повреждена, ничего не изменено", 0) end
   return normalize_db(parsed)
 end
 
@@ -826,17 +820,8 @@ end
 
 local function clear_source(db, sub, new_hashes)
   local skey = source_key(sub)
-  for hash, item in pairs(db.links) do
-    if type(item) == "table" and type(item.sources) == "table" and item.sources[skey] and not new_hashes[hash] then
-      item.sources[skey] = nil
-      db.excluded[skey .. "|" .. hash] = nil
-      local has_source = false
-      for _ in pairs(item.sources) do has_source = true; break end
-      if not has_source then
-        db.links[hash] = nil
-        db.removed[hash] = now()
-      end
-    end
+  for hash in pairs(db.links) do
+    if not new_hashes[hash] then subscription_links.detach(db, skey, hash) end
   end
 end
 
@@ -849,9 +834,10 @@ local function apply_subscription_links(db, sub, links)
   for _, link in ipairs(links) do
     local item = db.links[link.hash]
     if type(item) ~= "table" then
-      item = { hash = link.hash, raw_link = link.raw_link, sources = {}, first_seen = ts }
+      item = { hash = link.hash, raw_link = link.raw_link, sources = {}, first_seen = ts, managed = false }
       db.links[link.hash] = item
     end
+    subscription_links.settle(db, link.hash)
     item.raw_link = link.raw_link or item.raw_link
     item.last_seen = ts
     item.sources = type(item.sources) == "table" and item.sources or {}
@@ -865,68 +851,29 @@ local function apply_subscription_links(db, sub, links)
   end
 end
 
-local function active_subscription_links(db)
-  local active = {}
-  for hash, item in pairs(db.links or {}) do
-    if type(item) == "table" and type(item.sources) == "table" then
-      local has_active_source = false
-      for skey in pairs(item.sources) do
-        if not db.excluded[skey .. "|" .. hash] then
-          has_active_source = true
-          break
-        end
-      end
-      if has_active_source and item.raw_link and item.raw_link ~= "" then
-        active[hash] = item.raw_link
-      end
-    end
-  end
-  return active
-end
-
-local function sync_links_file(db)
-  local active = active_subscription_links(db)
-  local managed = {}
-  for hash, item in pairs(db.links or {}) do
-    if type(item) == "table" and type(item.sources) == "table" then
-      for _ in pairs(item.sources) do
-        managed[hash] = true
-        break
-      end
-    end
-  end
-  local used, out = {}, {}
-  for _, entry in ipairs(parse_links_text(read_file(links_path()))) do
-    if active[entry.hash] then
-      if not used[entry.hash] then
-        out[#out + 1] = active[entry.hash]
-        used[entry.hash] = true
-      end
-    elseif managed[entry.hash] then
-      -- Subscription links disabled through exclusions remain in the DB, but not in rotation.
-    elseif not db.removed[entry.hash] then
-      out[#out + 1] = entry.raw_link
-    end
-  end
-  local hashes = {}
-  for hash in pairs(active) do hashes[#hashes + 1] = hash end
-  table.sort(hashes)
-  for _, hash in ipairs(hashes) do
-    if not used[hash] then out[#out + 1] = active[hash] end
-  end
-  write_file(links_path(), table.concat(out, "\n") .. (#out > 0 and "\n" or ""))
-end
-
 -- save_db_and_links: the database and the links file are ONE unit. The links
 -- file is generated from the database, so a saved database with a stale links
 -- file leaves the watchdog probing links the database no longer knows about --
 -- which is exactly what two independent writes with no way back produced.
 --
 -- `sync` false means only the database is written; that is a single atomic write
--- and needs no rollback.
-local function save_db_and_links(db, sync)
-  if not sync then
-    save_db(db)
+-- and needs no rollback. The same goes when one of the two has nothing new to say.
+-- `same` tells that the database is as it was read.
+local function save_db_and_links(db, sync, same)
+  local text, new
+  if sync then
+    text = read_whole(links_path())
+    if not text then error("не удалось прочитать список ссылок, ничего не изменено", 0) end
+    local touched
+    new, touched = subscription_links.sync(db, text, now())
+    same = same and not touched
+  end
+  if new == text then
+    if not same then save_db(db) end
+    return
+  end
+  if same then
+    write_file(links_path(), new)
     return
   end
   if not ok_utils or not utils or not utils.snapshot_begin then
@@ -952,7 +899,7 @@ local function save_db_and_links(db, sync)
 
   local ok, err = pcall(function()
     save_db(db)
-    sync_links_file(db)
+    write_file(links_path(), new)
   end)
   if ok then
     utils.snapshot_discard(store)
@@ -1164,7 +1111,8 @@ local function with_lock(fn)
 end
 
 local function command_status()
-  local db = load_db()
+  local ok, db = pcall(load_db)
+  if not ok then io.stderr:write(db .. "\n"); os.exit(1) end
   local enabled = 0
   for _, sub in ipairs(db.subscriptions) do
     if subscription_enabled(sub) then enabled = enabled + 1 end
@@ -1228,8 +1176,7 @@ end
 
 local function command_sync_links()
   return with_lock(function()
-    local db = load_db()
-    sync_links_file(db)
+    save_db_and_links(load_db(), true, true)
     return true, "список ссылок обновлён"
   end)
 end
@@ -1241,6 +1188,7 @@ local function command_exclude_link(hash)
     if type(item) ~= "table" or type(item.sources) ~= "table" then
       return false, "ссылка подписки не найдена"
     end
+    subscription_links.settle(db, hash)
     for skey in pairs(item.sources) do
       db.excluded[skey .. "|" .. hash] = now()
     end
@@ -1257,6 +1205,7 @@ local function command_include_link(hash)
     if type(item) ~= "table" or type(item.sources) ~= "table" then
       return false, "ссылка подписки не найдена"
     end
+    subscription_links.settle(db, hash)
     local changed = false
     for skey in pairs(item.sources) do
       local key = skey .. "|" .. hash

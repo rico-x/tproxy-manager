@@ -188,7 +188,7 @@ local function render(ctx)
   local m = ctx.m
   local fval, fval_last = ctx.fval, ctx.fval_last
   local self_url, redirect_here = ctx.self_url, ctx.redirect_here
-  local combined_log, set_err, set_info = ctx.combined_log, ctx.set_err, ctx.set_info
+  local set_err, set_info = ctx.set_err, ctx.set_info
   local service_block = ctx.service_block
   local profile_dir = ctx.uci:get(ctx.PKG, "main", "mihomo_profile_config_dir")
     or "/etc/mihomo/tproxy-manager.d"
@@ -344,12 +344,7 @@ local function render(ctx)
     local sl = m:section(SimpleSection)
     local log = sl:option(DummyValue, "_log_mihomo"); log.rawhtml = true
     function log.cfgvalue()
-      return "<details><summary><strong>" .. _("System log (logread)") .. "</strong></summary>" ..
-             "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
-             pcdata(combined_log()) .. "</pre>" ..
-             "<div style='margin-top:.5rem'><button class='cbi-button cbi-button-action' name='_refreshlog_mihomo' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove' name='_clearlog_mihomo' value='1'>" .. _("Clear") .. "</button></div>" ..
-             "</div></details>"
+      return ctx.log_block("mihomo", "_refreshlog_mihomo", "_clearlog_mihomo")
     end
   end
 

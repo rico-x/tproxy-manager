@@ -165,6 +165,16 @@ else
   no "  the first link landed verbatim" "no links file"
   no "  the second link landed verbatim" "no links file"
 fi
+# What the user has written in the list is not touched by any kind of answer.
+printf '# mine\r\n%s # one\r\n\r\n%s # two' "$LINK1" "$LINK1" > "$BASE/mine"
+for body in gzipped.bin plain.txt; do
+  write_db "$body"; cp "$BASE/mine" "$LINKS"; fetch
+  { cat "$BASE/mine"; printf '\r\n%s' "$LINK2"; } > "$BASE/want"
+  check "  $body: the lines of the user stay, the link they do not have is added" "$FETCH_RC $(cmp "$BASE/want" "$LINKS" 2>&1)" "0 "
+done
+write_db corrupt.bin; cp "$BASE/mine" "$LINKS"; fetch
+check "  corrupt.bin: the list stays" "$(cmp "$BASE/mine" "$LINKS" 2>&1)" ""
+write_db gzipped.bin; fetch
 # The failure was a Lua error, not a clean "false" — assert the traceback shape
 # can never come back, whatever the message wording becomes.
 case "$FETCH_OUT" in

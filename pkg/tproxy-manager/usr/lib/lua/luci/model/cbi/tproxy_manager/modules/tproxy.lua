@@ -21,9 +21,10 @@ local function render(ctx)
   local write_file, read_file, is_port, append_line_unique = ctx.write_file, ctx.read_file, ctx.is_port, ctx.append_line_unique
   local trim, is_ipv4, is_uint, is_abs_path = ctx.trim, ctx.is_ipv4, ctx.is_uint, ctx.is_abs_path
   local is_iface_name, is_nft_table_name, is_fwmark = ctx.is_iface_name, ctx.is_nft_table_name, ctx.is_fwmark
-  local combined_log = ctx.combined_log
   local netm_init = ctx.netm_init
   local utils = ctx.utils
+  local safe_apply = require "tproxy_manager.safe_apply"
+  local safe_view = require "tproxy_manager.safe_apply_view"
   local engines = ctx.engines
   local proxy_engine = ctx.proxy_engine or "xray"
   local _ = ctx._ or function(s) return s end
@@ -48,11 +49,25 @@ local function render(ctx)
     src_bypass_v4_file = ctx.BASE_DIR .. "/tproxy-manager.src4.bypass",
     src_bypass_v6_file = ctx.BASE_DIR .. "/tproxy-manager.src6.bypass",
   }
+  local read_option = utils.main_reader(uci, PKG)
   local function getu(k)
-    local v = uci:get(PKG, "main", k)
+    local v = read_option(k)
     if v == nil or v == "" then return defaults[k] or "" end
     if type(v) ~= "string" and type(v) ~= "number" then return defaults[k] or "" end
     return tostring(v)
+  end
+
+  -- After a refused save or before a trial the page is drawn from the request, so that
+  -- nothing typed is lost. Otherwise it shows what is saved.
+  local posted = http.getenv("REQUEST_METHOD") == "POST" and http.formvalue("tpx_rev") ~= nil
+  local function getf(k)
+    local v = posted and http.formvalue("tpx_" .. k) or nil
+    if type(v) == "string" then return v end
+    return getu(k)
+  end
+  local function flag(k)
+    if posted then return http.formvalue("tpx_" .. k) ~= nil end
+    return getu(k) == "1"
   end
 
   -- Toolbar handlers for log
@@ -406,33 +421,23 @@ local function render(ctx)
     end
   end
 
-  -- Restart button saves UCI/list file and restarts the service.
+  -- Builds the running rules once more from the settings they were built from.
   do
     local top = m:section(SimpleSection, ""); top.anonymous = true
     local dv = top:option(DummyValue, "_pretitle_restart"); dv.rawhtml = true
     function dv.cfgvalue()
-      return string.format([[
+      local note = ""
+      local un = safe_apply.unapplied(getu)
+      if un and #un > 0 then
+        note = "<div class='msg trial' style='border-color:var(--tpm-warn)'><strong>" .. pcdata(_("Saved, not applied")) .. "</strong>: " ..
+          pcdata(safe_view.unapplied_text(un, _)) .. "\n" ..
+          pcdata(_("The running rules still use the previous values. Press \"Apply with confirmation\" to try the saved ones.")) .. "</div>"
+      end
+      return string.format([[%s
 <div class="inline-row" style="margin:.25rem 0 .25rem 0">
-  <button class="cbi-button cbi-button-reload"
-          name="_tproxy_restart" value="1"
-          title="%s">%s</button>
-</div>
-<script>
-(function(){
-  var rb = document.querySelector('button[name="_tproxy_restart"]');
-  if (rb) rb.addEventListener('click', function(){
-    var form = this.form || document.querySelector('form'); if(!form) return;
-    var s1 = form.querySelector('input[name="_save_tproxy_main"]');
-    if(!s1){ s1 = document.createElement('input'); s1.type='hidden'; s1.name='_save_tproxy_main'; form.appendChild(s1); }
-    s1.value = '1';
-    var s2 = form.querySelector('input[name="_uniedit_save"]');
-    if(!s2){ s2 = document.createElement('input'); s2.type='hidden'; s2.name='_uniedit_save'; form.appendChild(s2); }
-    s2.value = '1';
-  }, {passive:true});
-})();
-</script>]]
-        ,
-        pcdata(_("Save and restart TPROXY")),
+  <button class="cbi-button cbi-button-reload" name="_tproxy_restart" value="1" title="%s">%s</button>
+</div>]], note,
+        pcdata(_("Build the running rules again. Settings that are not applied stay not applied.")),
         pcdata(_("Restart"))
       )
     end
@@ -443,13 +448,7 @@ local function render(ctx)
     local sl  = m:section(SimpleSection)
     local log = sl:option(DummyValue, "_log_tproxy"); log.rawhtml = true
     function log.cfgvalue()
-      return "<details><summary><strong>" .. _("System log (logread)") .. "</strong></summary>" ..
-             "<div class='box editor-wrap'><pre style='white-space:pre-wrap;max-height:30rem;overflow:auto'>" ..
-             pcdata(combined_log()) .. "</pre>" ..
-             "<div style='margin-top:.5rem'>" ..
-             "<button class='cbi-button cbi-button-action' name='_refreshlog_tproxy' value='1'>" .. _("Refresh") .. "</button> " ..
-             "<button class='cbi-button cbi-button-remove' name='_clearlog_tproxy' value='1'>" .. _("Clear") .. "</button>" ..
-             "</div></div></details>"
+      return ctx.log_block("tproxy", "_refreshlog_tproxy", "_clearlog_tproxy")
     end
     -- Hidden POST buttons.
     local rfr = sl:option(Button, "_refreshlog_tproxy"); rfr.title = ""; rfr.inputtitle = "Refresh"
@@ -475,7 +474,15 @@ local function render(ctx)
     local dv = main_s:option(DummyValue, "_ifaces"); dv.rawhtml = true
     function dv.cfgvalue()
       local current = getu("ifaces"):gsub(","," "):gsub("%s+"," ")
-      local set = {}; for w in current:gmatch("(%S+)") do set[w]=true end
+      local set, missing = {}, {}
+      for w in current:gmatch("(%S+)") do
+        if utils.is_iface_name(w) and not fs.stat("/sys/class/net/" .. w) then missing[#missing + 1] = w end
+        set[w] = true
+      end
+      if posted then
+        setmetatable(set, { __index = function(__, d) return http.formvalue("tpx_if_" .. d) ~= nil end })
+        for w in current:gmatch("(%S+)") do set[w] = http.formvalue("tpx_if_" .. w) ~= nil end
+      end
 
       local exclude = {}
       uci:foreach("firewall", "zone", function(s)
@@ -511,7 +518,6 @@ local function render(ctx)
         end
       end)
 
-      local ipv6 = getu("ipv6_enabled")
       local buf = {}
       buf[#buf+1] = string.format(
         "<style>#cbi-tproxy_manager [id$='_ifaces']{display:flex;flex-wrap:wrap;gap:var(--tpm-2);margin-bottom:var(--tpm-2)}</style>"
@@ -528,9 +534,15 @@ local function render(ctx)
           )
         end
       end
+      -- Configured but not there now: a VPN that is down. A save must not drop it.
+      for __, d in ipairs(missing) do
+        buf[#buf+1] = string.format(
+          '<label style="display:inline-block;margin-right:.5rem"><input type="checkbox" name="tpx_if_%s" value="1" %s/> %s <span class="svc-badge warn">(%s)</span></label>',
+          pcdata(d), set[d] and "checked" or "", pcdata(d), pcdata(_("no such interface now")))
+      end
       buf[#buf+1] = string.format(
         "<div style='margin-top:.4rem'><label><input type='checkbox' name='tpx_ipv6_enabled' value='1' %s/> IPv6</label></div>",
-        (ipv6=="1") and "checked" or "")
+        flag("ipv6_enabled") and "checked" or "")
       buf[#buf+1] = "</div>"
       local out = {}
       out[#out+1] = "<div class='tpx-two'><div class='col'>"
@@ -551,6 +563,7 @@ local function render(ctx)
       local f_p_tcp = http.formvalue("tpx_port_tcp") or ""
       local f_p_udp = http.formvalue("tpx_port_udp") or ""
       local f_split = http.formvalue("tpx_split") ~= nil
+      if posted and not f_split then u_p_tcp, u_p_udp = "", "" end
 
       local p_all = (f_p_all ~= "" and f_p_all) or u_p_all
       local p_tcp = (f_p_tcp ~= "" and f_p_tcp) or u_p_tcp
@@ -715,6 +728,9 @@ local function render(ctx)
       end
 
       local content = read_file(chosen)
+      if posted and fval("list_file") == chosen then
+        content = tostring(http.formvalue("uniedit_text") or content):gsub("\r\n", "\n")
+      end
 
       local desc = ""
       if chosen == ports then
@@ -742,6 +758,7 @@ local function render(ctx)
       sel[#sel+1] = "</select><button class=\"cbi-button cbi-button-apply small-btn\" name=\"_uniedit_save\" value=\"1\">" .. _("Save file") .. "</button></div>"
       sel[#sel+1] = "<div style='margin:.2rem 0 .5rem 0; color:var(--tpm-muted)'>" .. pcdata(desc) .. "</div>"
 
+      sel[#sel+1] = string.format("<input type='hidden' name='tpx_rev' value='%s'>", pcdata(posted and fval("tpx_rev") or safe_apply.rev(getu, chosen)))
       sel[#sel+1] = string.format("<textarea name='uniedit_text' rows='16' spellcheck='false' class='tpm-editor'>%s</textarea>", pcdata(content))
 
       sel[#sel+1] = string.format([[
@@ -842,19 +859,6 @@ local function render(ctx)
   });
   sel.setAttribute('data-prev', sel.value);
 
-  (function(){
-    var saveBtn = document.querySelector('button[name="_save_tproxy_main"]');
-    if(!saveBtn) return;
-    saveBtn.addEventListener('click', function(){
-      var form = this.form || document.querySelector('form'); if(!form) return;
-      var a = form.querySelector('input[name="_save_tproxy_main"]');
-      if(!a){ a = document.createElement('input'); a.type='hidden'; a.name='_save_tproxy_main'; form.appendChild(a); }
-      a.value = '1';
-      var b = form.querySelector('input[name="_uniedit_save"]');
-      if(!b){ b = document.createElement('input'); b.type='hidden'; b.name='_uniedit_save'; form.appendChild(b); }
-      b.value = '1';
-    }, {passive:true});
-  })();
 
 })();
 </script>]], ports)
@@ -897,20 +901,20 @@ local function render(ctx)
     local dv = m:section(SimpleSection, _("Additional settings (collapsed panel)")):option(DummyValue, "_advanced")
     dv.rawhtml = true
     function dv.cfgvalue()
-      local nft = getu("nft_table")
-      local fwt = getu("fwmark_tcp")
-      local fwu = getu("fwmark_udp")
-      local rtt = getu("rttab_tcp")
-      local rtu = getu("rttab_udp")
+      local nft = getf("nft_table")
+      local fwt = getf("fwmark_tcp")
+      local fwu = getf("fwmark_udp")
+      local rtt = getf("rttab_tcp")
+      local rtu = getf("rttab_udp")
 
-      local ports_file   = getu("ports_file")
-      local bypass_v4    = getu("bypass_v4_file")
-      local bypass_v6    = getu("bypass_v6_file")
-      local src_o4       = getu("src_only_v4_file")
-      local src_o6       = getu("src_only_v6_file")
-      local src_b4       = getu("src_bypass_v4_file")
-      local src_b6       = getu("src_bypass_v6_file")
-      local loge         = getu("log_enabled")
+      local ports_file   = getf("ports_file")
+      local bypass_v4    = getf("bypass_v4_file")
+      local bypass_v6    = getf("bypass_v6_file")
+      local src_o4       = getf("src_only_v4_file")
+      local src_o6       = getf("src_only_v6_file")
+      local src_b4       = getf("src_bypass_v4_file")
+      local src_b6       = getf("src_bypass_v6_file")
+      local loge         = flag("log_enabled")
 
       return ([[<div id="adv-wrap"><details>
         <summary><strong>%s</strong></summary>
@@ -935,7 +939,7 @@ local function render(ctx)
       </details></div]]):format(
         pcdata(_("Expand/collapse advanced parameters")),
         pcdata(_("Logging")),
-        (loge=="1") and "checked" or "",
+        loge and "checked" or "",
         pcdata(nft), pcdata(fwt), pcdata(fwu), pcdata(rtt), pcdata(rtu),
         pcdata(ports_file), pcdata(ports_file), pcdata(bypass_v4), pcdata(bypass_v4), pcdata(bypass_v6), pcdata(bypass_v6),
         pcdata(src_o4), pcdata(src_o4), pcdata(src_o6), pcdata(src_o6), pcdata(src_b4), pcdata(src_b4), pcdata(src_b6), pcdata(src_b6)
@@ -1267,283 +1271,180 @@ local function render(ctx)
     end
   end
 
-  -- report_quick_add: turns append_line_unique's outcome into a banner. The
-  -- four cases are genuinely different to the user — a duplicate is not an
-  -- error, but it is also not "added", and a failed write must never read as
-  -- either.
-  local function report_quick_add(state, ip, path, added_msg)
-    if state == "added" then
-      set_err(nil); set_info(added_msg)
-    elseif state == "exists" then
-      set_err(nil)
-      set_info(string.format(_("%s is already listed in %s"), ip, path))
-    elseif state == "permissions" then
-      set_info(nil)
-      set_err(added_msg .. "\n" ..
-        _("Settings saved, but the configuration file permissions could not be secured."))
-    else
-      set_info(nil)
-      set_err(string.format(_("Failed to add %s to %s"), ip, path))
+  -- Save, apply and restart. One request does one thing: which one is decided here, not by
+  -- hidden fields of a script.
+  local function refuse(text) set_info(nil); set_err(text) end
+  local function saved(r, code, why, text)
+    if not r then
+      -- The page is drawn again with what was typed.
+      refuse(safe_view.error_text(code, why, _))
+      return
     end
+    local fresh = require("luci.model.uci").cursor()
+    local un = safe_apply.unapplied(function(k) return fresh:get(PKG, "main", k) end)
+    set_err(nil)
+    set_info(text .. (un and #un > 0 and "\n" .. _("Saved, not applied: the running rules still use the previous settings.") or ""))
+    redirect_here("tproxy")
   end
 
-  -- Save handlers (TPROXY) + DHCP quick add + restart
-  local function save_tproxy_main()
-    -- "Cancel changes" must be handled here, next to the other buttons that are
-    -- emitted as raw markup. Routing it through the CBI Button option below
-    -- never worked: that option's render() is disabled, so no `cbid.*` field is
-    -- submitted, CBI's parse never calls its write(), and the POST fell through
-    -- to a plain re-render — which repopulates every input from the request
-    -- body, leaving the edits the user just asked to drop still on screen.
-    -- Redirecting turns the POST into a clean GET that reads UCI again.
-    if http.formvalue("_cancel_tproxy_main") == "1" then
+  -- The list open in the editor: which setting names it, and the text of the request.
+  local LIST_KEYS = { "ports_file", "bypass_v4_file", "bypass_v6_file", "src_only_v4_file", "src_only_v6_file", "src_bypass_v4_file", "src_bypass_v6_file" }
+  local function posted_list()
+    local path = fval("list_file")
+    if path == "" or type(http.formvalue("uniedit_text")) ~= "string" then return nil end
+    -- Only the configured paths, or a forged request could write to any file.
+    for __, key in ipairs(LIST_KEYS) do
+      if getu(key) == path then
+        return { key = key, path = path, text = (http.formvalue("uniedit_text"):gsub("\r\n", "\n")) }
+      end
+    end
+    return nil, _("Invalid list_file: not one of the configured list paths.")
+  end
+
+  -- All settings of the form as a spec for safe_apply, or nil and what is wrong.
+  local function posted_settings()
+    local set = {}
+    for __, k in ipairs({ "nft_table", "fwmark_tcp", "fwmark_udp", "rttab_tcp", "rttab_udp" }) do set[k] = trim(fval("tpx_" .. k)) end
+    for __, k in ipairs(LIST_KEYS) do set[k] = trim(fval("tpx_" .. k)) end
+    if http.formvalue("tpx_split") ~= nil then
+      set.tproxy_port_tcp, set.tproxy_port_udp = fval("tpx_port_tcp"), fval("tpx_port_udp")
+      if not (is_port(set.tproxy_port_tcp) and is_port(set.tproxy_port_udp)) then
+        return nil, _("TCP/UDP split is enabled: both ports must be set in range 1..65535.")
+      end
+      if is_port(http.formvalue("tpx_port") or "") then set.tproxy_port = http.formvalue("tpx_port") end
+    else
+      set.tproxy_port, set.tproxy_port_tcp, set.tproxy_port_udp = http.formvalue("tpx_port") or "", false, false
+      if not is_port(set.tproxy_port) then return nil, _("Common port is required (1..65535).") end
+    end
+    if not is_nft_table_name(set.nft_table) then return nil, _("Invalid nft_table name. Use a safe name, for example tp_mgr.") end
+    if not is_fwmark(set.fwmark_tcp) or not is_fwmark(set.fwmark_udp) then
+      return nil, _("fwmark_tcp/fwmark_udp must be decimal numbers or hex values like 0x1.")
+    end
+    if not is_uint(set.rttab_tcp, 1) or not is_uint(set.rttab_udp, 1) then return nil, _("rttab_tcp/rttab_udp must be positive integers.") end
+    for __, k in ipairs(LIST_KEYS) do
+      if not is_abs_path(set[k]) then
+        return nil, _("Invalid path for") .. " " .. k .. _(". Expected an absolute path without extra whitespace.")
+      end
+    end
+
+    -- Devices of the system and those configured before: a VPN may be down right now.
+    local selected, seen = {}, {}
+    local function take(d)
+      if seen[d] or d == "lo" or http.formvalue("tpx_if_" .. d) == nil then return true end
+      seen[d] = true; selected[#selected + 1] = d
+      return is_iface_name(d)
+    end
+    for __, d in ipairs((sys.net and sys.net.devices and sys.net.devices()) or {}) do
+      if not d:match("^wwan") and not take(d) then return nil, _("Invalid interface name:") .. " " .. d end
+    end
+    for d in getu("ifaces"):gmatch("[^%s,]+") do
+      if not take(d) then return nil, _("Invalid interface name:") .. " " .. d end
+    end
+    set.ifaces = #selected > 0 and table.concat(selected, " ") or false
+    set.ipv6_enabled = http.formvalue("tpx_ipv6_enabled") and "1" or "0"
+    set.log_enabled = http.formvalue("tpx_log_enabled") and "1" or "0"
+    local pm, sm = fval("tpx_port_mode"), fval("tpx_src_mode")
+    set.port_mode = (pm == "bypass" or pm == "only") and pm or false
+    set.src_mode = (sm == "off" or sm == "only" or sm == "bypass") and sm or false
+
+    local list, why = posted_list()
+    if why then return nil, why end
+    if list and set[list.key] ~= list.path then
+      -- The setting now names another file. A new one gets the text of the editor; one
+      -- that exists keeps its own, which nobody has seen here.
+      local target = set[list.key]
+      if fs.stat(target) then
+        if list.text ~= read_file(list.path) then
+          return nil, string.format(_("%s already exists. Save the new path first, then open and edit that file."), target)
+        end
+        list = nil
+      else
+        list.path = target
+      end
+    end
+    return { set = set, engine = proxy_engine, list = list, rev = fval("tpx_rev"), rev_list = fval("list_file") }
+  end
+
+  local function handle_post()
+    if http.getenv("REQUEST_METHOD") ~= "POST" then return end
+    local ACTIONS = { "_cancel_tproxy_main", "_dhcp_add_only", "_dhcp_add_bypass", "_save_tproxy_main", "_uniedit_save", "_trial_prepare", "_tproxy_restart" }
+    local action, value
+    for __, name in ipairs(ACTIONS) do
+      local v = http.formvalue(name)
+      if v ~= nil and v ~= "" then
+        if action or type(v) == "table" then
+          refuse(_("The request asks for several actions at once. Nothing was changed."))
+          return
+        end
+        action, value = name, v
+      end
+    end
+    if not action then return end
+    -- A redirect turns the request into a page that reads the settings again.
+    if action == "_cancel_tproxy_main" then
       set_err(nil); set_info(nil)
       redirect_here("tproxy"); return
     end
+    if not backup_csrf_ok() then
+      refuse(_("Request was rejected: invalid or missing CSRF token."))
+      return
+    end
 
-    -- DHCP quick add
-    local ip_only  = http.formvalue("_dhcp_add_only")
-    local ip_bypass= http.formvalue("_dhcp_add_bypass")
-    if ip_only and ip_only ~= "" then
-      if not is_ipv4(ip_only) then
-        set_err(_("DHCP quick-add: invalid IPv4 address."))
+    if action == "_dhcp_add_only" or action == "_dhcp_add_bypass" then
+      if not is_ipv4(value) then
+        refuse(_("DHCP quick-add: invalid IPv4 address."))
         redirect_here("tproxy"); return
       end
-      local path = getu("src_only_v4_file")
-      if path ~= "" then
-        report_quick_add(append_line_unique(path, ip_only), ip_only, path,
-          string.format(_("Added %s to src_only_v4_file: %s"), ip_only, path))
+      local key = action == "_dhcp_add_only" and "src_only_v4_file" or "src_bypass_v4_file"
+      local path = getu(key)
+      local rev, body = safe_apply.rev(getu, path), read_file(path)
+      for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+        if trim(line) == value then
+          set_err(nil); set_info(string.format(_("%s is already listed in %s"), value, path))
+          redirect_here("tproxy"); return
+        end
       end
-      redirect_here("tproxy"); return
-    end
-    if ip_bypass and ip_bypass ~= "" then
-      if not is_ipv4(ip_bypass) then
-        set_err(_("DHCP quick-add: invalid IPv4 address."))
-        redirect_here("tproxy"); return
-      end
-      local path = getu("src_bypass_v4_file")
-      if path ~= "" then
-        report_quick_add(append_line_unique(path, ip_bypass), ip_bypass, path,
-          string.format(_("Added %s to src_bypass_v4_file: %s"), ip_bypass, path))
-      end
-      redirect_here("tproxy"); return
+      if body ~= "" and not body:match("\n$") then body = body .. "\n" end
+      local r, code, why = safe_apply.save({ list = { key = key, path = path, text = body .. value .. "\n" }, rev = rev, rev_list = path })
+      if not r then redirect_here("tproxy") end
+      saved(r, code, why, string.format(key == "src_only_v4_file" and _("Added %s to src_only_v4_file: %s") or _("Added %s to src_bypass_v4_file: %s"), value, path))
+      return
     end
 
-    local want_save    = http.formvalue("_save_tproxy_main") == "1"
-    local want_file    = (http.formvalue("_uniedit_save") == "1") or (http.formvalue("_save_tproxy_main") == "1")
-    local want_restart = http.formvalue("_tproxy_restart") == "1"
-
-    if want_save then
-      local nft_table = trim(http.formvalue("tpx_nft_table"))
-      local fwmark_tcp = trim(http.formvalue("tpx_fwmark_tcp"))
-      local fwmark_udp = trim(http.formvalue("tpx_fwmark_udp"))
-      local rttab_tcp = trim(http.formvalue("tpx_rttab_tcp"))
-      local rttab_udp = trim(http.formvalue("tpx_rttab_udp"))
-      local path_fields = {
-        ports_file = trim(http.formvalue("tpx_ports_file")),
-        bypass_v4_file = trim(http.formvalue("tpx_bypass_v4_file")),
-        bypass_v6_file = trim(http.formvalue("tpx_bypass_v6_file")),
-        src_only_v4_file = trim(http.formvalue("tpx_src_only_v4_file")),
-        src_only_v6_file = trim(http.formvalue("tpx_src_only_v6_file")),
-        src_bypass_v4_file = trim(http.formvalue("tpx_src_bypass_v4_file")),
-        src_bypass_v6_file = trim(http.formvalue("tpx_src_bypass_v6_file")),
-      }
-      local split = http.formvalue("tpx_split") ~= nil
-      if split then
-        local pt = http.formvalue("tpx_port_tcp") or ""
-        local pu = http.formvalue("tpx_port_udp") or ""
-        if not (is_port(pt) and is_port(pu)) then
-          set_err(_("TCP/UDP split is enabled: both ports must be set in range 1..65535."))
-          return
-        end
-      else
-        local p = http.formvalue("tpx_port") or ""
-        if not is_port(p) then
-          set_err(_("Common port is required (1..65535)."))
-          return
-        end
-      end
-
-      if not is_nft_table_name(nft_table) then
-        set_err(_("Invalid nft_table name. Use a safe name, for example tp_mgr."))
-        return
-      end
-      if not is_fwmark(fwmark_tcp) or not is_fwmark(fwmark_udp) then
-        set_err(_("fwmark_tcp/fwmark_udp must be decimal numbers or hex values like 0x1."))
-        return
-      end
-      if not is_uint(rttab_tcp, 1) or not is_uint(rttab_udp, 1) then
-        set_err(_("rttab_tcp/rttab_udp must be positive integers."))
-        return
-      end
-      for key, path in pairs(path_fields) do
-        if not is_abs_path(path) then
-          set_err(_("Invalid path for").." " .. key .. _(". Expected an absolute path without extra whitespace."))
-          return
-        end
-      end
-
-      set_err(nil)
-
-      -- Every staged change is recorded from the FIRST one on. Previously the
-      -- accounting started only at the block below, so a failure in the
-      -- interface, port or mode fields was committed as a half-formed
-      -- configuration and still reported as saved.
-      local stage_ok = true
-      local function S(k,v)
-        if not utils.uci_stage(uci, PKG, "main", k, v) then stage_ok = false end
-      end
-      local function D(k)
-        if not utils.uci_unset(uci, PKG, "main", k) then stage_ok = false end
-      end
-
-      if not uci:section(PKG,"main","main",{}) then stage_ok = false end
-      S("log_enabled", http.formvalue("tpx_log_enabled") and "1" or "0")
-
-      local selected = {}
-      for __,d in ipairs((sys.net and sys.net.devices and sys.net.devices()) or {}) do
-        if d ~= "lo" and not d:match("^wwan") and http.formvalue("tpx_if_"..d) then selected[#selected+1]=d end
-      end
-      for __, iface in ipairs(selected) do
-        if not is_iface_name(iface) then
-          set_err(_("Invalid interface name:").." " .. tostring(iface))
-          return
-        end
-      end
-      S("ifaces", #selected > 0 and table.concat(selected," ") or nil)
-      S("ipv6_enabled", http.formvalue("tpx_ipv6_enabled") and "1" or "0")
-
-      if split then
-        S("tproxy_port_tcp", http.formvalue("tpx_port_tcp"))
-        S("tproxy_port_udp", http.formvalue("tpx_port_udp"))
-        local p = http.formvalue("tpx_port")
-        if p and p~="" then S("tproxy_port", p) end
-      else
-        S("tproxy_port", http.formvalue("tpx_port"))
-        D("tproxy_port_tcp")
-        D("tproxy_port_udp")
-      end
-
-      local pm = fval("tpx_port_mode")
-      S("port_mode", (pm == "bypass" or pm == "only") and pm or nil)
-
-      local sm = fval("tpx_src_mode")
-      S("src_mode", (sm == "off" or sm == "only" or sm == "bypass") and sm or nil)
-
-      S("nft_table", nft_table)
-      S("fwmark_tcp", fwmark_tcp)
-      S("fwmark_udp", fwmark_udp)
-      S("rttab_tcp",  rttab_tcp)
-      S("rttab_udp",  rttab_udp)
-      S("ports_file", path_fields.ports_file)
-      S("bypass_v4_file", path_fields.bypass_v4_file)
-      S("bypass_v6_file", path_fields.bypass_v6_file)
-      S("src_only_v4_file", path_fields.src_only_v4_file)
-      S("src_only_v6_file", path_fields.src_only_v6_file)
-      S("src_bypass_v4_file", path_fields.src_bypass_v4_file)
-      S("src_bypass_v6_file", path_fields.src_bypass_v6_file)
-      if engines then
-        -- The engine profile is part of the same save: staging it silently
-        -- meant a failure here was committed together with everything else.
-        if not engines.save_legacy_to_profile(uci, PKG, proxy_engine) then
-          stage_ok = false
-        end
-      end
-
-      if not stage_ok then
-        uci:revert(PKG)
-        set_info(nil)
-        set_err(_("Failed to save settings."))
-        redirect_here("tproxy")
-        return
-      end
-      local ok_commit, why = utils.commit_uci(uci, PKG)
-      if ok_commit then
-        set_info(_("TPROXY settings saved"))
-      elseif why == "permissions" then
-        set_info(nil)
-        set_err(_("Settings saved, but the configuration file permissions could not be secured."))
-      else
-        -- Not committed: do not claim success and do not let the caller go
-        -- on to restart services with a config that was never written.
-        set_info(nil)
-        set_err(_("Failed to save settings."))
-        redirect_here("tproxy")
-        return
-      end
+    if action == "_uniedit_save" then
+      local list, bad = posted_list()
+      if not list then refuse(bad or _("Failed to save settings.")); return end
+      local r, code, why = safe_apply.save({ list = list, rev = fval("tpx_rev"), rev_list = list.path })
+      saved(r, code, why, _("List file saved:") .. " " .. list.path)
+      return
     end
 
-    if want_file then
-      local path = http.formvalue("list_file") or fval_last("list_file")
-      -- Only allow saving to one of the paths that are actually configured
-      -- in UCI for this module (the same set shown in the editor's dropdown)
-      -- — otherwise a direct POST request with an arbitrary list_file could
-      -- write to any file on the router.
-      local allowed_list_files = {
-        getu("ports_file"),
-        getu("bypass_v4_file"),
-        getu("bypass_v6_file"),
-        getu("src_only_v4_file"),
-        getu("src_only_v6_file"),
-        getu("src_bypass_v4_file"),
-        getu("src_bypass_v6_file"),
-      }
-      local is_allowed = false
-      if path and path ~= "" then
-        for __, p in ipairs(allowed_list_files) do
-          if p ~= "" and p == path then is_allowed = true; break end
-        end
-      end
-      if is_allowed then
-        local text = http.formvalue("uniedit_text") or ""
-        -- Result is checked instead of assumed: "permissions" means the
-        -- file IS saved and only its mode could not be set, so it must not
-        -- be reported as a failed save.
-        local wrote, wwhy = write_file(path, text)
-        if wrote then
-          set_err(nil)
-          set_info(_("List file saved:").." " .. path)
-        elseif wwhy == "permissions" then
-          set_info(nil)
-          set_err(_("Settings saved, but the configuration file permissions could not be secured."))
-        else
-          set_info(nil)
-          set_err(_("Failed to save settings."))
-        end
-        -- No unconditional set_err(nil) here: it used to run right after
-        -- the branch above and wiped the write/permission error that had
-        -- just been set, so a failed save still looked clean to the user.
-      elseif path and path ~= "" then
-        set_err(_("Invalid list_file: not one of the configured list paths."))
-      end
-    end
-
-    if want_restart then
-      -- Both results were discarded, so a configuration that fails validation
-      -- or a start that cannot bind still reported "service restarted" while
-      -- nothing had been applied. `start` is the one that matters: it validates
-      -- the lists, builds the nft ruleset and installs the policy rules, and its
-      -- output carries the reason it refused.
-      sys.call("/etc/init.d/tproxy-manager stop >/dev/null 2>&1")
+    if action == "_tproxy_restart" then
       local marker = "__TPM_RC__:"
-      local out = sys.exec(string.format(
-        "(/etc/init.d/tproxy-manager start) 2>&1; printf '\\n%s%%s' \"$?\"", marker)) or ""
+      local out = sys.exec(string.format("/usr/bin/tproxy-manager.sh reapply 2>&1; printf '\\n%s%%s' \"$?\"", marker)) or ""
       local rc = tonumber(out:match(marker .. "([%-%d]+)%s*$")) or 1
-      out = trim((out:gsub("\n?" .. marker .. "[%-%d]+%s*$", "")))
       if rc == 0 then
-        set_err(nil)
-        set_info(_("TPROXY: service restarted"))
+        set_err(nil); set_info(_("TPROXY: service restarted"))
       else
-        -- The service's own diagnostics are shown verbatim: they name the file
-        -- and line of an invalid list entry, which no generic message could.
-        set_info(nil)
-        set_err(_("TPROXY: the service did not start; the saved configuration is not applied.") ..
-          (out ~= "" and ("\n" .. out) or ""))
+        -- The service's own words: they name the file and line of a wrong entry.
+        out = trim((out:gsub("\n?" .. marker .. "[%-%d]+%s*$", "")))
+        refuse(_("TPROXY: the rules were not built again; the previous ones stay.") .. (out ~= "" and "\n" .. out or ""))
       end
       redirect_here("tproxy"); return
+    end
+
+    local spec, bad = posted_settings()
+    if not spec then refuse(bad); return end
+    if action == "_save_tproxy_main" then
+      local r, code, why = safe_apply.save(spec)
+      saved(r, code, why, _("TPROXY settings saved"))
+    else
+      -- Drawn without a redirect: the banner shows what will change, the form keeps it.
+      local t, code, why = safe_apply.prepare(spec)
+      if t then set_err(nil); set_info(nil) else refuse(safe_view.error_text(code, why, _)) end
     end
   end
-  save_tproxy_main()
+  handle_post()
 
   -- Save/Cancel row
   do
@@ -1552,14 +1453,13 @@ local function render(ctx)
     function dv.cfgvalue()
       return [[
 <div class="inline-row">
-  <button class="cbi-button cbi-button-apply" name="_save_tproxy_main" value="1">]] .. pcdata(_("Save TPROXY settings")) .. [[</button>
-  <button class="cbi-button cbi-button-reset" name="_cancel_tproxy_main" value="1">]] .. pcdata(_("Cancel changes")) .. [[</button>
+  <button class="cbi-button cbi-button-apply" name="_trial_prepare" value="1">]] .. pcdata(_("Apply with confirmation")) .. [[</button>
+  <button class="cbi-button cbi-button-action" name="_save_tproxy_main" value="1">]] .. pcdata(_("Save without applying")) .. [[</button>
+  <button class="cbi-button cbi-button-reset" name="_cancel_tproxy_main" value="1">]] .. pcdata(_("Discard edits")) .. [[</button>
 </div>]]
     end
-    -- Both buttons are the raw markup above and are handled by
-    -- save_tproxy_main(). There used to be CBI Button options here whose write()
-    -- was supposed to do the redirect, but with render() disabled no `cbid.*`
-    -- field reaches the request, so CBI never called them.
+    -- Raw markup, handled by handle_post(): with render() of a CBI button disabled its
+    -- `cbid.*` field never reaches the request.
   end
 
   -- The shared err/info banner is already rendered by manage.lua at the

@@ -55,7 +55,7 @@ compare() {
 
 printf '== CONFIG LOADING ==\n'
 for file in "$LIB/common.sh" "$BIN/tproxy-manager.sh"; do
-    sed -n '/^cfg_load() {/,/^}/p; /^cfg_get() {/,/^}/p' "$file" > "$BASE/functions"
+    sed -n '/^cfg_uci() {/,/^}/p; /^cfg_load() {/,/^}/p; /^cfg_get() {/,/^}/p' "$file" > "$BASE/functions"
     unset -f cfg_load cfg_get 2>/dev/null
     # shellcheck source=/dev/null
     . "$BASE/functions"

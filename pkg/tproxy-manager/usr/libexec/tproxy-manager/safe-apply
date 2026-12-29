@@ -1,0 +1,47 @@
+#!/usr/bin/lua
+-- Trial apply of the TPROXY settings: the executor, and the same actions as in LuCI for a
+-- console. See tproxy_manager/safe_apply.lua.
+local M = require "tproxy_manager.safe_apply"
+local command, id = arg[1], arg[2]
+
+local function say(ok, code, why)
+  if ok then print("ok"); return 0 end
+  io.stderr:write("error: " .. tostring(code) .. (why and why ~= "" and ": " .. M.readable(why) or "") .. "\n")
+  return 1
+end
+
+if command == "run" then os.exit(M.run())
+elseif command == "step-apply" then os.exit(M.step_apply())
+elseif command == "step-rollback" then os.exit(M.step_rollback())
+elseif command == "recover" then os.exit(M.recover_locked() and 0 or 1)
+elseif command == "status" then
+  local s = M.status()
+  print("stage=" .. s.stage)
+  for __, k in ipairs({ "id", "left", "reason", "errors" }) do
+    if s[k] and s[k] ~= "" then print(k .. "=" .. M.readable(tostring(s[k]))) end
+  end
+  if s.last then print("last=" .. s.last.outcome .. " " .. (s.last.reason or "")) end
+  if s.last and s.last.notes ~= "" then print("notes=" .. M.readable(s.last.notes)) end
+elseif command == "confirm" and id then os.exit(say(M.confirm(id)))
+elseif command == "rollback" then
+  local ok, code, why
+  for __ = 1, M.APPLY_LIMIT + 5 do
+    ok, code, why = M.rollback(id)
+    if code ~= "applying" then break end
+    os.execute("sleep 1")
+  end
+  if not ok then os.exit(say(ok, code, why)) end
+  -- Here the result is waited for: the caller may be the removal of the package.
+  local till = M.uptime() + 3 * (M.ROLLBACK_LIMIT + 5)
+  while M.active() and M.active() ~= "rollback_incomplete" and M.uptime() < till do os.execute("sleep 1") end
+  os.exit(say(not M.active(), M.active(), M.status().errors))
+elseif command == "discard" then os.exit(say(M.discard(id)))
+else
+  io.stderr:write([[
+Usage: safe-apply status              the state of the trial of TPROXY settings
+       safe-apply confirm <id>        keep the new settings
+       safe-apply rollback            undo the trial now, or repeat an incomplete rollback
+       safe-apply discard             keep the files as they are now and drop the saved copies
+]])
+  os.exit(1)
+end

@@ -2783,3 +2783,297 @@ msgstr "Рабочее соединение не совпадает ни с од
 
 msgid "The Watchdog is busy. Apply the link again."
 msgstr "Watchdog занят. Примените ссылку ещё раз."
+
+msgid "Failed to read the log. Try again."
+msgstr "Не удалось прочитать журнал. Повторите попытку."
+
+msgid "Loading…"
+msgstr "Загрузка…"
+
+msgid "Show the log"
+msgstr "Показать журнал"
+
+msgid "Failed to load LINKS_FILE. Close and open the editor to try again."
+msgstr "Не удалось загрузить LINKS_FILE. Закройте и откройте редактор, чтобы повторить."
+
+msgid "Failed to load the list. Try again."
+msgstr "Не удалось загрузить список. Повторите попытку."
+
+msgid "LINKS_FILE has changed since the editor was opened. Nothing was saved: your text is kept below, compare it with the list. Saving again replaces the current file."
+msgstr "LINKS_FILE изменился после открытия редактора. Ничего не сохранено: ваш текст оставлен ниже, сверьте его со списком. Повторное сохранение заменит текущий файл."
+
+msgid "Load the file"
+msgstr "Загрузить файл"
+
+msgid "The LINKS_FILE editor was not loaded, nothing was saved. Open it and try again."
+msgstr "Редактор LINKS_FILE не был загружен, ничего не сохранено. Откройте его и повторите."
+
+msgid "The link list has changed since this page was opened. Nothing was changed: check the list and repeat."
+msgstr "Список ссылок изменился с тех пор, как открыта эта страница. Ничего не изменено: проверьте список и повторите."
+
+msgid "The text that was not saved"
+msgstr "Текст, который не сохранён"
+
+msgid "%d–%d of %d"
+msgstr "%d–%d из %d"
+
+msgid "Name, address, country"
+msgstr "Имя, адрес, страна"
+
+msgid "Next page"
+msgstr "Следующая страница"
+
+msgid "No links match the filter"
+msgstr "Под фильтр не подходит ни одна ссылка"
+
+msgid "On a page"
+msgstr "На странице"
+
+msgid "Page %d"
+msgstr "Страница %d"
+
+msgid "Previous page"
+msgstr "Предыдущая страница"
+
+msgid "Search in the list"
+msgstr "Поиск по списку"
+
+msgid "Show"
+msgstr "Показать"
+
+msgid "Show the active link"
+msgstr "Показать рабочую ссылку"
+
+msgid "all"
+msgstr "все"
+
+msgid "Saved, not applied"
+msgstr "Сохранено, не применено"
+
+msgid "The running rules still use the previous values. Press \"Apply with confirmation\" to try the saved ones."
+msgstr "Работающие правила пока используют прежние значения. Чтобы попробовать сохранённые, нажмите «Применить с подтверждением»."
+
+msgid "Build the running rules again. Settings that are not applied stay not applied."
+msgstr "Построить работающие правила заново. Неприменённые настройки останутся неприменёнными."
+
+msgid "no such interface now"
+msgstr "сейчас нет в системе"
+
+msgid "Saved, not applied: the running rules still use the previous settings."
+msgstr "Сохранено, не применено: работающие правила используют прежние настройки."
+
+msgid "%s already exists. Save the new path first, then open and edit that file."
+msgstr "Файл %s уже существует. Сначала сохраните новый путь, затем откройте этот файл и измените его."
+
+msgid "The request asks for several actions at once. Nothing was changed."
+msgstr "В запросе сразу несколько действий. Ничего не изменено."
+
+msgid "TPROXY: the rules were not built again; the previous ones stay."
+msgstr "TPROXY: правила не перестроены, действуют прежние."
+
+msgid "Apply with confirmation"
+msgstr "Применить с подтверждением"
+
+msgid "Save without applying"
+msgstr "Сохранить без применения"
+
+msgid "Discard edits"
+msgstr "Отменить правки"
+
+msgid "A trial of TPROXY settings is not finished yet. Confirm it or roll it back first."
+msgstr "Проба настроек TPROXY ещё не завершена. Сначала подтвердите её или отмените."
+
+msgid "A version change or a backup restore is running. Nothing was changed; try again when it is over."
+msgstr "Идёт смена версии или восстановление резервной копии. Ничего не изменено, повторите после завершения."
+
+msgid "Another change of TPROXY settings is running. Nothing was changed; try again."
+msgstr "Настройки TPROXY сейчас меняет другой запрос. Ничего не изменено, повторите."
+
+msgid "There are uncommitted changes of tproxy-manager in UCI. Commit or revert them first: uci changes tproxy-manager"
+msgstr "В UCI есть незафиксированные изменения tproxy-manager. Сначала зафиксируйте или отмените их: uci changes tproxy-manager"
+
+msgid "The settings were changed elsewhere since this page was opened. Nothing was written: reload the page and repeat your changes."
+msgstr "После открытия страницы настройки изменили в другом месте. Ничего не записано: обновите страницу и повторите правки."
+
+msgid "The settings did not pass the check. Nothing was changed."
+msgstr "Настройки не прошли проверку. Ничего не изменено."
+
+msgid "It is not known which settings the running rules were built from, so there would be nothing to go back to. Press Restart once, then try again."
+msgstr "Неизвестно, из каких настроек построены работающие правила, поэтому возвращаться было бы не к чему. Нажмите «Перезапустить» и повторите."
+
+msgid "The running rules are incomplete, so there would be nothing to go back to. Press Restart once, then try again."
+msgstr "Работающие правила неполные, поэтому возвращаться было бы не к чему. Нажмите «Перезапустить» и повторите."
+
+msgid "There is nothing to apply: these settings are already working."
+msgstr "Применять нечего: эти настройки уже работают."
+
+msgid "The proxy engine is running but does not take all the traffic these rules send to it. Change its configuration first, or this traffic would be lost."
+msgstr "Ядро прокси запущено, но принимает не весь трафик, который направят ему эти правила. Сначала измените его конфигурацию, иначе этот трафик пропадёт."
+
+msgid "The proxy engine worked when the trial began and is not running now. Such settings cannot be kept."
+msgstr "Когда проба началась, ядро прокси работало, а сейчас не запущено. Оставить такие настройки нельзя."
+
+msgid "The confirmation could not be written to the flash, so the new settings are not kept yet. Try again before the time is over, otherwise the previous ones come back."
+msgstr "Подтверждение не удалось записать во флеш-память, поэтому новые настройки пока не сохранены. Повторите, пока не вышло время, иначе вернутся прежние."
+
+msgid "%s port %s over IPv%s: the engine does not listen on it"
+msgstr "%s, порт %s, IPv%s: ядро его не слушает"
+
+msgid "%s port %s over IPv%s: another program has taken it, not the engine"
+msgstr "%s, порт %s, IPv%s: его занимает не ядро, а другая программа"
+
+msgid "%s port %s over IPv%s: the engine listens on it, but not on an address that receives intercepted traffic"
+msgstr "%s, порт %s, IPv%s: ядро слушает его, но не на том адресе, куда приходит перехваченный трафик"
+
+msgid "Not enough space, or a file cannot be written. Nothing was changed."
+msgstr "Не хватает места или файл нельзя записать. Ничего не изменено."
+
+msgid "The files could not be written. The previous content is restored."
+msgstr "Не удалось записать файлы. Прежнее содержимое возвращено."
+
+msgid "The current settings cannot be read. Nothing was changed."
+msgstr "Не удалось прочитать текущие настройки. Ничего не изменено."
+
+msgid "The files could not be written, and the previous content could not be restored completely."
+msgstr "Не удалось записать файлы и полностью вернуть прежнее содержимое."
+
+msgid "The process that applies the settings and can undo them did not start. Nothing was changed."
+msgstr "Не запустился процесс, который применяет и отменяет настройки. Ничего не изменено."
+
+msgid "This trial is already over."
+msgstr "Эта проба уже завершена."
+
+msgid "The time to confirm is over: the previous settings are being restored."
+msgstr "Время подтверждения истекло: возвращаются прежние настройки."
+
+msgid "The settings are still being applied. Wait a few seconds."
+msgstr "Настройки ещё применяются. Подождите несколько секунд."
+
+msgid "The record of the trial is damaged."
+msgstr "Запись о пробе повреждена."
+
+msgid "nobody confirmed them in time"
+msgstr "новые не подтвердили вовремя"
+
+msgid "at your request"
+msgstr "по вашему запросу"
+
+msgid "the new rules could not be applied"
+msgstr "новые правила не удалось применить"
+
+msgid "the new rules could not be recorded"
+msgstr "новые правила не удалось записать в состояние"
+
+msgid "the check of the new rules failed"
+msgstr "новые правила не прошли проверку"
+
+msgid "the proxy engine does not take all the traffic of the new rules"
+msgstr "ядро прокси принимает не весь трафик новых правил"
+
+msgid "the proxy engine stopped"
+msgstr "ядро прокси остановилось"
+
+msgid "applying took too long"
+msgstr "применение заняло слишком много времени"
+
+msgid "the files could not be written"
+msgstr "не удалось записать файлы"
+
+msgid "applying was interrupted"
+msgstr "применение прервалось"
+
+msgid "the router was restarted before they were confirmed"
+msgstr "роутер перезагрузился до подтверждения новых"
+
+msgid "the trial could not be recorded"
+msgstr "не удалось записать состояние пробы"
+
+msgid "another operation was running"
+msgstr "шла другая операция"
+
+msgid "the record of the trial is damaged"
+msgstr "запись о пробе повреждена"
+
+msgid "List file"
+msgstr "Файл списка"
+
+msgid "Saved earlier and not applied yet: %s"
+msgstr "Сохранено раньше и ещё не применено: %s"
+
+msgid "Ready to apply. Nothing is changed yet."
+msgstr "Готово к применению. Пока ничего не изменено."
+
+msgid "The new settings will work for %d seconds. If you do not confirm them, the previous ones come back by themselves, even if this page is closed or the router is not reachable."
+msgstr "Новые настройки проработают %d секунд. Без подтверждения роутер сам вернёт прежние, даже если страница закрыта или связь с ним пропала."
+
+msgid "Apply for a trial"
+msgstr "Применить на пробу"
+
+msgid "Do not apply"
+msgstr "Не применять"
+
+msgid "Applying the new TPROXY settings…"
+msgstr "Применяются новые настройки TPROXY…"
+
+msgid "The proxy engine is not running, so passing of the traffic was not checked."
+msgstr "Ядро прокси не запущено, поэтому прохождение трафика не проверено."
+
+msgid "The new TPROXY settings are on trial."
+msgstr "Новые настройки TPROXY на пробе."
+
+msgid "Time left to confirm:"
+msgstr "Осталось времени на подтверждение:"
+
+msgid "Check that the internet works on your devices, then keep the settings. Without an answer the previous ones come back."
+msgstr "Проверьте интернет на своих устройствах и оставьте настройки. Без ответа вернутся прежние."
+
+msgid "Keep the new settings"
+msgstr "Оставить новые настройки"
+
+msgid "Roll back now"
+msgstr "Вернуть прежние сейчас"
+
+msgid "Restoring the previous TPROXY settings…"
+msgstr "Возвращаются прежние настройки TPROXY…"
+
+msgid "The previous TPROXY settings could not be restored completely."
+msgstr "Прежние настройки TPROXY вернулись не полностью."
+
+msgid "The saved copies are kept. From a console: /usr/libexec/tproxy-manager/safe-apply rollback"
+msgstr "Сохранённые копии оставлены. Из консоли: /usr/libexec/tproxy-manager/safe-apply rollback"
+
+msgid "Try again"
+msgstr "Повторить"
+
+msgid "Drop the saved copies and keep the files as they are now?"
+msgstr "Удалить сохранённые копии и оставить файлы как сейчас?"
+
+msgid "Keep the files as they are"
+msgstr "Оставить файлы как есть"
+
+msgid "The new TPROXY settings are confirmed and stay."
+msgstr "Новые настройки TPROXY подтверждены и остаются."
+
+msgid "The previous TPROXY settings are restored: %s."
+msgstr "Прежние настройки TPROXY возвращены: %s."
+
+msgid "The router does not answer. The time goes on there: without a confirmation it restores the previous settings by itself."
+msgstr "Роутер не отвечает. Отсчёт на нём продолжается: без подтверждения он сам вернёт прежние настройки."
+
+msgid "Routing table %s is used by someone else and is left as it is. The restored rules use table %s until the next start."
+msgstr "Таблицу маршрутизации %s использует кто-то другой, она оставлена как есть. Восстановленные правила до следующего запуска работают через таблицу %s."
+
+msgid "The nft table %s is used by someone else and is left as it is. The restored rules are in the table %s."
+msgstr "Таблицу nft %s использует кто-то другой, она оставлена как есть. Восстановленные правила находятся в таблице %s."
+
+msgid "Could not write %s, the record of the rules and routes that TPROXY creates."
+msgstr "Не удалось записать %s — перечень правил и маршрутов, которые создаёт TPROXY."
+
+msgid "the subscription database could not be read"
+msgstr "не удалось прочитать базу подписок"
+
+msgid "the subscription database is damaged, nothing was changed"
+msgstr "база подписок повреждена, ничего не изменено"
+
+msgid "the link list could not be read, nothing was changed"
+msgstr "не удалось прочитать список ссылок, ничего не изменено"

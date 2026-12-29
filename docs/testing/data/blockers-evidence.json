@@ -1,0 +1,1236 @@
+{
+ "P0-1": {
+  "24.10.8": {
+   "26.12.27": {
+    "net_restored_s": null,
+    "proxy_again_s": null,
+    "seen_at_s": 99.2,
+    "seen": "stage=pending left=0",
+    "fault_lifted_s": 99.6,
+    "by_hand_s": 15.1,
+    "unrecorded_pending_s": 25.2
+   },
+   "26.12.28": {
+    "net_restored_s": 90.2,
+    "proxy_again_s": 90.2,
+    "seen_at_s": 92.0,
+    "seen": "stage=idle last=rolled_back timeout",
+    "fault_lifted_s": 93.7,
+    "by_hand_s": 0.5,
+    "unrecorded_pending_s": 3.9
+   }
+  },
+  "25.12.7": {
+   "26.12.27": {
+    "net_restored_s": null,
+    "proxy_again_s": null,
+    "seen_at_s": 99.3,
+    "seen": "stage=pending left=0",
+    "fault_lifted_s": 99.7,
+    "by_hand_s": 15.1,
+    "unrecorded_pending_s": 25.0
+   },
+   "26.12.28": {
+    "net_restored_s": 90.2,
+    "proxy_again_s": 90.2,
+    "seen_at_s": 92.2,
+    "seen": "stage=idle last=rolled_back timeout",
+    "fault_lifted_s": 93.8,
+    "by_hand_s": 0.5,
+    "unrecorded_pending_s": 3.8
+   }
+  }
+ },
+ "P0-2": {
+  "24.10.8": {
+   "26.12.27": {
+    "saved, then stopped": {
+     "before": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     },
+     "after": {
+      "table": "Error: No such file or directory\nlist table inet strangers\n                ^^^^^^^^^",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     }
+    },
+    "a table between the preview and the start": {
+     "before": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the start": "table inet tp_c {\n\tset lan_saddr4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 192.168.1.0/24 }\n\t}\n\n\tset lan_saddr6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t\telements = { 2001:db8:1::/64,\n\t\t\t     fd54:9ddc:9293::/60 }\n\t}\n\n\tset bypass_cidrs {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 10.0.0.0/8, 100.64.0.0/10,\n\t\t\t     127.0.0.0/8, 169.254.0.0/16,\n\t\t\t     172.16.0.0/12, 192.168.0.0/16,\n\t\t\t     224.0.0.0/4, 240.0.0.0/4 }\n\t}\n\n\tset bypass_hosts {\n\t\ttype ipv4_addr\n\t}\n\n\tset bypass_cidrs6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t\telements = { ::1,\n\t\t\t     fc00::/7,\n\t\t\t     fe80::/10,\n\t\t\t     ff00::/8 }\n\t}\n\n\tset bypass_hosts6 {\n\t\ttype ipv6_addr\n\t}\n\n\tset direct_cidrs {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 192.168.1.0/24 }\n\t}\n\n\tset direct_cidrs6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tset ports_tcp {\n\t\ttype inet_service\n\t\telements = { 20002, 20004, 20006 }\n\t}\n\n\tset ports_udp {\n\t\ttype inet_service\n\t\telements = { 20001, 20003, 20005 }\n\t}\n\n\tset src_only4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset src_only6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tset src_bypass4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset src_bypass6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tchain prerouting {\n\t\ttype filter hook prerouting priority filter; policy accept;\n\t\tiifname != \"br-lan\" return\n\t\tmeta l4proto != { tcp, udp } return\n\t\tmeta l4proto tcp meta mark & 0x00000001 == 0x00000001 return\n\t\tmeta l4proto udp meta mark & 0x00000002 == 0x00000002 return\n\t\tfib daddr type { local, broadcast, multicast } return\n\t\tip saddr != @lan_saddr4 return\n\t\tip6 saddr != @lan_saddr6 return\n\t\tip daddr @direct_cidrs return\n\t\tip6 daddr @direct_cidrs6 return\n\t\tip daddr @bypass_cidrs return\n\t\tip daddr @bypass_hosts return\n\t\tip6 daddr @bypass_cidrs6 return\n\t\tip6 daddr @bypass_hosts6 return\n\t\ttcp dport @ports_tcp return\n\t\tudp dport @ports_udp return\n\t\tmeta l4proto tcp meta mark set 0x00000001 tproxy ip to 127.0.0.1:61219 accept\n\t\tmeta l4proto udp meta mark set 0x00000002 tproxy ip to 127.0.0.1:61219 accept\n\t\tip6 nexthdr tcp meta mark set 0x00000001 tproxy ip6 to :61219 accept\n\t\tip6 nexthdr udp meta mark set 0x00000002 tproxy ip6 to :61219 accept\n\t}\n}",
+     "after the rollback": "Error: No such file or directory\nlist table inet tp_c\n                ^^^^"
+    },
+    "a route in the table (-4) between the preview and the start": {
+     "before": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \n198.18.77.0/24 dev lo scope link \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-4) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "a route in the table (-6) between the preview and the start": {
+     "before": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \n2001:db8:77::/64 dev lo metric 1024 pref medium\nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-6) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    }
+   },
+   "26.12.28": {
+    "saved, then stopped": {
+     "before": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     },
+     "after": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     }
+    },
+    "a table between the preview and the start": {
+     "before": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the start": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the rollback": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}"
+    },
+    "a route in the table (-4) between the preview and the start": {
+     "before": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-4) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "a route in the table (-6) between the preview and the start": {
+     "before": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-6) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    }
+   }
+  },
+  "25.12.7": {
+   "26.12.27": {
+    "saved, then stopped": {
+     "before": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     },
+     "after": {
+      "table": "Error: No such file or directory\nlist table inet strangers\n                ^^^^^^^^^",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     }
+    },
+    "a table between the preview and the start": {
+     "before": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the start": "table inet tp_c {\n\tset lan_saddr4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 192.168.1.0/24 }\n\t}\n\n\tset lan_saddr6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t\telements = { 2001:db8:1::/64,\n\t\t\t     fd65:4db9:a232::/60 }\n\t}\n\n\tset bypass_cidrs {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 10.0.0.0/8, 100.64.0.0/10,\n\t\t\t     127.0.0.0/8, 169.254.0.0/16,\n\t\t\t     172.16.0.0/12, 192.168.0.0/16,\n\t\t\t     224.0.0.0/4, 240.0.0.0/4 }\n\t}\n\n\tset bypass_hosts {\n\t\ttype ipv4_addr\n\t}\n\n\tset bypass_cidrs6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t\telements = { ::1,\n\t\t\t     fc00::/7,\n\t\t\t     fe80::/10,\n\t\t\t     ff00::/8 }\n\t}\n\n\tset bypass_hosts6 {\n\t\ttype ipv6_addr\n\t}\n\n\tset direct_cidrs {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\telements = { 192.168.1.0/24 }\n\t}\n\n\tset direct_cidrs6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tset ports_tcp {\n\t\ttype inet_service\n\t\telements = { 20002, 20004, 20006 }\n\t}\n\n\tset ports_udp {\n\t\ttype inet_service\n\t\telements = { 20001, 20003, 20005 }\n\t}\n\n\tset src_only4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset src_only6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tset src_bypass4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n\n\tset src_bypass6 {\n\t\ttype ipv6_addr\n\t\tflags interval\n\t}\n\n\tchain prerouting {\n\t\ttype filter hook prerouting priority filter; policy accept;\n\t\tiifname != \"br-lan\" return\n\t\tmeta l4proto != { tcp, udp } return\n\t\tmeta l4proto tcp meta mark & 0x00000001 == 0x00000001 return\n\t\tmeta l4proto udp meta mark & 0x00000002 == 0x00000002 return\n\t\tfib daddr type { local, broadcast, multicast } return\n\t\tip saddr != @lan_saddr4 return\n\t\tip6 saddr != @lan_saddr6 return\n\t\tip daddr @direct_cidrs return\n\t\tip6 daddr @direct_cidrs6 return\n\t\tip daddr @bypass_cidrs return\n\t\tip daddr @bypass_hosts return\n\t\tip6 daddr @bypass_cidrs6 return\n\t\tip6 daddr @bypass_hosts6 return\n\t\ttcp dport @ports_tcp return\n\t\tudp dport @ports_udp return\n\t\tmeta l4proto tcp meta mark set 0x00000001 tproxy ip to 127.0.0.1:61219 accept\n\t\tmeta l4proto udp meta mark set 0x00000002 tproxy ip to 127.0.0.1:61219 accept\n\t\tip6 nexthdr tcp meta mark set 0x00000001 tproxy ip6 to :61219 accept\n\t\tip6 nexthdr udp meta mark set 0x00000002 tproxy ip6 to :61219 accept\n\t}\n}",
+     "after the rollback": "Error: No such file or directory\nlist table inet tp_c\n                ^^^^"
+    },
+    "a route in the table (-4) between the preview and the start": {
+     "before": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \n198.18.77.0/24 dev lo scope link \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-4) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "a route in the table (-6) between the preview and the start": {
+     "before": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \n2001:db8:77::/64 dev lo metric 1024 pref medium\nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-6) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main",
+     "after the start": "local default dev lo scope host \nlocal default dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x20/0x20 lookup 211\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100\n10001:\tfrom all fwmark 0x2/0x2 lookup 101\n32766:\tfrom all lookup main"
+    }
+   },
+   "26.12.28": {
+    "saved, then stopped": {
+     "before": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     },
+     "after": {
+      "table": "table inet strangers {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+      "rules and routes": "500:\tfrom all fwmark 0x99/0xff lookup 300\n500:\tfrom all fwmark 0x99/0xff lookup 300\n192.0.2.0/24 dev lo scope link \n2001:db8:99::/64 dev lo metric 1024 pref medium"
+     }
+    },
+    "a table between the preview and the start": {
+     "before": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the start": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}",
+     "after the rollback": "table inet tp_c {\n\tset keep {\n\t\ttype ipv4_addr\n\t\telements = { 192.0.2.1, 192.0.2.2 }\n\t}\n\n\tchain control {\n\t\ttype filter hook input priority filter + 5; policy accept;\n\t\tip saddr @keep counter accept\n\t}\n}"
+    },
+    "a route in the table (-4) between the preview and the start": {
+     "before": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "198.18.77.0/24 dev lo scope link \n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-4) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "a route in the table (-6) between the preview and the start": {
+     "before": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "2001:db8:77::/64 dev lo metric 1024 pref medium\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    },
+    "the same policy rule (-6) between the preview and the start": {
+     "before": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the start": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main",
+     "after the rollback": "0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n0:\tfrom all lookup local\n500:\tfrom all fwmark 0x99/0xff lookup 300\n10000:\tfrom all fwmark 0x1/0x1 lookup 100 proto 221\n10000:\tfrom all fwmark 0x10/0x10 lookup 210\n10001:\tfrom all fwmark 0x2/0x2 lookup 101 proto 221\n32766:\tfrom all lookup main"
+    }
+   }
+  }
+ },
+ "P1-1": {
+  "24.10.8": {
+   "26.12.27 xray": {
+    "before": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "only UDP is broken": {
+     "stage": "pending",
+     "probe": {
+      "udp4-7001": "blocked",
+      "udp4-443": "blocked",
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after only UDP is broken": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after only TCP is broken": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after a common port nobody listens on": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "another program has the UDP port": {
+     "stage": "pending",
+     "probe": {
+      "udp4-7001": "blocked",
+      "udp4-443": "blocked",
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after another program has the UDP port": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "only TCP 80 and 443 listed": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "direct",
+     "tcp6-80": "proxy",
+     "udp4-7001": "direct",
+     "udp4-443": "direct",
+     "udp6-7001": "direct"
+    },
+    "only UDP 7001 listed": {},
+    "two ports": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after the loss": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "UDP listens for IPv4 only": {
+     "stage": "pending",
+     "probe": {
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after UDP listens for IPv4 only": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "IPv4 only": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "direct",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "direct"
+    },
+    "at the end": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    }
+   },
+   "26.12.28 xray": {
+    "engine": "xray",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.8
+   },
+   "26.12.28 mihomo": {
+    "engine": "mihomo",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.6
+   },
+   "26.12.28 sing-box": {
+    "engine": "singbox",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.6
+   }
+  },
+  "25.12.7": {
+   "26.12.27 xray": {
+    "before": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "only UDP is broken": {
+     "stage": "pending",
+     "probe": {
+      "udp4-7001": "blocked",
+      "udp4-443": "blocked",
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after only UDP is broken": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after only TCP is broken": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after a common port nobody listens on": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "another program has the UDP port": {
+     "stage": "pending",
+     "probe": {
+      "udp4-7001": "blocked",
+      "udp4-443": "blocked",
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after another program has the UDP port": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "only TCP 80 and 443 listed": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "direct",
+     "tcp6-80": "proxy",
+     "udp4-7001": "direct",
+     "udp4-443": "direct",
+     "udp6-7001": "direct"
+    },
+    "only UDP 7001 listed": {},
+    "two ports": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "after the loss": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "UDP listens for IPv4 only": {
+     "stage": "pending",
+     "probe": {
+      "udp6-7001": "blocked"
+     },
+     "confirm": "last=confirmed"
+    },
+    "after UDP listens for IPv4 only": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    },
+    "IPv4 only": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "direct",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "direct"
+    },
+    "at the end": {
+     "dns": "ok",
+     "tcp4-80": "proxy",
+     "tcp4-443": "proxy",
+     "tcp4-7000": "proxy",
+     "tcp6-80": "proxy",
+     "udp4-7001": "proxy",
+     "udp4-443": "proxy",
+     "udp6-7001": "proxy"
+    }
+   },
+   "26.12.28 xray": {
+    "engine": "xray",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.6
+   },
+   "26.12.28 mihomo": {
+    "engine": "mihomo",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.6
+   },
+   "26.12.28 sing-box": {
+    "engine": "singbox",
+    "probe": {
+     "before": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only UDP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after only TCP is broken": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after a common port nobody listens on": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after another program has the UDP port": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "only TCP 80 and 443 listed": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "direct",
+      "tcp6-80": "proxy",
+      "udp4-7001": "direct",
+      "udp4-443": "direct",
+      "udp6-7001": "direct"
+     },
+     "only UDP 7001 listed": {
+      "dns": "ok",
+      "tcp4-80": "direct",
+      "tcp4-443": "direct",
+      "tcp4-7000": "direct",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "direct",
+      "udp6-7001": "proxy"
+     },
+     "two ports": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after the loss": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "after UDP listens for IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     },
+     "IPv4 only": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "direct",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "direct"
+     },
+     "at the end": {
+      "dns": "ok",
+      "tcp4-80": "proxy",
+      "tcp4-443": "proxy",
+      "tcp4-7000": "proxy",
+      "tcp6-80": "proxy",
+      "udp4-7001": "proxy",
+      "udp4-443": "proxy",
+      "udp6-7001": "proxy"
+     }
+    },
+    "lost_listener_back_s": 4.6
+   }
+  }
+ }
+}

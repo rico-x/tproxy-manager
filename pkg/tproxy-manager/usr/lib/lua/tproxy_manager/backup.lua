@@ -1187,6 +1187,11 @@ function M.apply(token)
       return false, "could not record the import lock owner"
     end
   end
+  -- Asked with the lock held: a trial that starts now sees the lock.
+  if require("tproxy_manager.safe_apply").active() then
+    unlock()
+    return false, "a trial of TPROXY settings is not finished; confirm it or roll it back first"
+  end
 
   local diff, err = M.diff(token)
   if not diff then unlock(); return false, err end

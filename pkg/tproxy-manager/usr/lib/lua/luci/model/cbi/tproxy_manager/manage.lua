@@ -8,6 +8,7 @@ local xml   = require "luci.xml"
 local utils = require "luci.model.cbi.tproxy_manager.utils"
 local _     = require "luci.model.cbi.tproxy_manager.i18n"
 local engines = require "tproxy_manager.engines"
+local syslog = require "tproxy_manager.syslog"
 local ucim  = require "luci.model.uci"
 local uci   = ucim.cursor()
 local cbi   = require "luci.cbi"
@@ -33,13 +34,59 @@ local messages = utils.make_temp_message_store(ERR_F, INF_F, ERR_TTL)
 local set_err, get_err = messages.set_err, messages.get_err
 local set_info, get_info = messages.set_info, messages.get_info
 
--- Common system log for modules.
-local function combined_log()
-  -- logread -l asks logd for the last lines only; piping the whole ring buffer
-  -- through tail costs twice as much.
-  local out = sys.exec("logread -l 200 2>/dev/null")
-  if not out or out == "" then out = sys.exec("logread 2>/dev/null | tail -n 200") end
-  return (out and out ~= "") and out or _("(no log lines)")
+-- System log block, one for all tabs. The log is read when the block is opened,
+-- not with every page. Without scripts the link inside opens the page with it.
+-- `refresh` and `clear` name the buttons of the tab for a browser without scripts.
+local function log_block(tab, refresh, clear)
+  local shown = formvalue("syslog") == "1"
+  local text, state = "", ""
+  if shown then
+    local r = syslog.read()
+    text, state = r.text, r.message
+  end
+  local url = disp.build_url("admin", "network", "tproxy_manager_syslog")
+  return string.format([[
+<details id="tpm-syslog"%s data-url="%s" data-token="%s" data-loading="%s" data-failed="%s">
+<summary><strong>%s</strong></summary>
+<div class="box editor-wrap">
+  <div class="tpm-svc-hint" role="status">%s</div>
+  <pre style="white-space:pre-wrap;max-height:30rem;overflow:auto">%s</pre>
+  <noscript><a href="%s">%s</a></noscript>
+  <div style="margin-top:.5rem"><button class="cbi-button cbi-button-action" name="%s" value="1">%s</button>
+  <button class="cbi-button cbi-button-remove" name="%s" value="1">%s</button></div>
+</div></details>
+<script>
+(function(){
+  var box = document.getElementById('tpm-syslog'), pre = box.querySelector('pre'),
+      note = box.querySelector('[role=status]'), buttons = box.querySelectorAll('button'), run = null;
+  function ask(clear){
+    if (run) { run.onloadend = null; run.abort(); }
+    var x = run = new XMLHttpRequest();
+    note.textContent = box.dataset.loading;
+    x.open(clear ? 'POST' : 'GET', box.dataset.url + (clear ? '' : '?_=' + Date.now()), true);
+    x.timeout = 15000;
+    if (clear) x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.onloadend = function(){
+      run = null;
+      var r = null;
+      try { if (x.status === 200) r = JSON.parse(x.responseText); } catch (e) {}
+      if (!r) { note.textContent = box.dataset.failed; return; }
+      note.textContent = r.message;
+      pre.textContent = r.text;
+    };
+    x.send(clear ? 'clear=1&token=' + encodeURIComponent(box.dataset.token) : null);
+  }
+  box.addEventListener('toggle', function(){ if (box.open && !run) ask(false); });
+  // The rest of the form stays as it is: nothing typed there is lost.
+  buttons[0].addEventListener('click', function(e){ e.preventDefault(); ask(false); });
+  buttons[1].addEventListener('click', function(e){ e.preventDefault(); ask(true); });
+})();
+</script>]],
+    shown and " open" or "", pcdata(url), pcdata(disp.context.authtoken or ""),
+    pcdata(_("Loading…")), pcdata(_("Failed to read the log. Try again.")),
+    pcdata(_("System log (logread)")), pcdata(state), pcdata(text),
+    pcdata(disp.build_url("admin", "network", "tproxy_manager") .. "?tab=" .. tab .. "&syslog=1#tpm-syslog"), pcdata(_("Show the log")),
+    refresh, pcdata(_("Refresh")), clear, pcdata(_("Clear")))
 end
 
 -- Shared service helpers.
@@ -50,7 +97,16 @@ local status_memo = {}
 local function svc_status_txt(name)
   if status_memo[name] then return status_memo[name] end
   local path = "/etc/init.d/" .. name
-  local txt = fs.access(path, "x") and engines.status_text(path) or "N/A"
+  local txt
+  if not fs.access(path, "x") then
+    txt = "N/A"
+  elseif name == "tproxy-manager" and fs.access("/usr/bin/tproxy-manager.sh", "x") then
+    -- Its init script runs the same command and turns the code into one of these words;
+    -- asked directly, there is one shell less on every open of the page.
+    txt = sys.call("/usr/bin/tproxy-manager.sh status >/dev/null 2>&1") == 0 and "running" or "inactive"
+  else
+    txt = engines.status_text(path)
+  end
   status_memo[name] = txt
   return txt
 end
@@ -527,7 +583,7 @@ local ctx = {
   m = m, uci = uci, http = http, sys = sys, fs = fs, disp = disp, jsonc = jsonc, xml = xml,
   pcdata = pcdata, fval = fval, fval_last = fval_last,
   self_url = self_url, redirect_here = redirect_here,
-  combined_log = combined_log, service_block = service_block,
+  log_block = log_block, service_block = service_block,
   set_err = set_err, get_err = get_err, set_info = set_info, get_info = get_info,
 
   -- Utilities
@@ -550,6 +606,32 @@ local ctx = {
   parse_kv_text = utils.parse_kv_text,
   netm_init = netm_init,
 }
+
+-- A trial apply of TPROXY settings shows on every tab. Usually there is none, and then
+-- nothing is loaded for it: two stat() calls.
+local function trial_shown()
+  return fs.stat(BASE_DIR .. "/.safe-apply/txn") ~= nil or fs.stat("/var/run/tproxy-manager.safe-apply/last") ~= nil
+end
+-- While it runs, only its own buttons may change what it would have to restore: the
+-- settings, the engine and the rules. The Watchdog and the journal do not touch them;
+-- switching of links is held back by the Watchdog script itself.
+if http.getenv("REQUEST_METHOD") == "POST" and cur_tab ~= "watchdog" and cur_tab ~= "journal" and trial_shown()
+  and formvalue("_save_tproxy_main") == nil and formvalue("_uniedit_save") == nil and formvalue("_trial_prepare") == nil
+  and formvalue("_noop") == nil and require("tproxy_manager.safe_apply").active() then
+  set_info(nil)
+  set_err(require("tproxy_manager.safe_apply_view").error_text("active", nil, _))
+  redirect_here(cur_tab)
+  return m
+end
+do
+  local s = m:section(SimpleSection)
+  local dv = s:option(DummyValue, "_trial"); dv.rawhtml = true
+  function dv.cfgvalue()
+    if not trial_shown() then return "" end
+    return require("tproxy_manager.safe_apply_view").banner(cur_tab, disp.build_url("admin", "network", "tproxy_manager_trial"),
+      tostring(disp.context.authtoken or ""), _, pcdata)
+  end
+end
 
 -- The result of a button goes right under the tabs: the page opens at the top, and
 -- its bottom can be several screens away. The journal shows its own.

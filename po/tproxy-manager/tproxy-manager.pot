@@ -2762,3 +2762,297 @@ msgstr ""
 
 msgid "The Watchdog is busy. Apply the link again."
 msgstr ""
+
+msgid "Failed to read the log. Try again."
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Show the log"
+msgstr ""
+
+msgid "Failed to load LINKS_FILE. Close and open the editor to try again."
+msgstr ""
+
+msgid "Failed to load the list. Try again."
+msgstr ""
+
+msgid "LINKS_FILE has changed since the editor was opened. Nothing was saved: your text is kept below, compare it with the list. Saving again replaces the current file."
+msgstr ""
+
+msgid "Load the file"
+msgstr ""
+
+msgid "The LINKS_FILE editor was not loaded, nothing was saved. Open it and try again."
+msgstr ""
+
+msgid "The link list has changed since this page was opened. Nothing was changed: check the list and repeat."
+msgstr ""
+
+msgid "The text that was not saved"
+msgstr ""
+
+msgid "%d–%d of %d"
+msgstr ""
+
+msgid "Name, address, country"
+msgstr ""
+
+msgid "Next page"
+msgstr ""
+
+msgid "No links match the filter"
+msgstr ""
+
+msgid "On a page"
+msgstr ""
+
+msgid "Page %d"
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "Search in the list"
+msgstr ""
+
+msgid "Show"
+msgstr ""
+
+msgid "Show the active link"
+msgstr ""
+
+msgid "all"
+msgstr ""
+
+msgid "Saved, not applied"
+msgstr ""
+
+msgid "The running rules still use the previous values. Press \"Apply with confirmation\" to try the saved ones."
+msgstr ""
+
+msgid "Build the running rules again. Settings that are not applied stay not applied."
+msgstr ""
+
+msgid "no such interface now"
+msgstr ""
+
+msgid "Saved, not applied: the running rules still use the previous settings."
+msgstr ""
+
+msgid "%s already exists. Save the new path first, then open and edit that file."
+msgstr ""
+
+msgid "The request asks for several actions at once. Nothing was changed."
+msgstr ""
+
+msgid "TPROXY: the rules were not built again; the previous ones stay."
+msgstr ""
+
+msgid "Apply with confirmation"
+msgstr ""
+
+msgid "Save without applying"
+msgstr ""
+
+msgid "Discard edits"
+msgstr ""
+
+msgid "A trial of TPROXY settings is not finished yet. Confirm it or roll it back first."
+msgstr ""
+
+msgid "A version change or a backup restore is running. Nothing was changed; try again when it is over."
+msgstr ""
+
+msgid "Another change of TPROXY settings is running. Nothing was changed; try again."
+msgstr ""
+
+msgid "There are uncommitted changes of tproxy-manager in UCI. Commit or revert them first: uci changes tproxy-manager"
+msgstr ""
+
+msgid "The settings were changed elsewhere since this page was opened. Nothing was written: reload the page and repeat your changes."
+msgstr ""
+
+msgid "The settings did not pass the check. Nothing was changed."
+msgstr ""
+
+msgid "It is not known which settings the running rules were built from, so there would be nothing to go back to. Press Restart once, then try again."
+msgstr ""
+
+msgid "The running rules are incomplete, so there would be nothing to go back to. Press Restart once, then try again."
+msgstr ""
+
+msgid "There is nothing to apply: these settings are already working."
+msgstr ""
+
+msgid "The proxy engine is running but does not take all the traffic these rules send to it. Change its configuration first, or this traffic would be lost."
+msgstr ""
+
+msgid "The proxy engine worked when the trial began and is not running now. Such settings cannot be kept."
+msgstr ""
+
+msgid "The confirmation could not be written to the flash, so the new settings are not kept yet. Try again before the time is over, otherwise the previous ones come back."
+msgstr ""
+
+msgid "%s port %s over IPv%s: the engine does not listen on it"
+msgstr ""
+
+msgid "%s port %s over IPv%s: another program has taken it, not the engine"
+msgstr ""
+
+msgid "%s port %s over IPv%s: the engine listens on it, but not on an address that receives intercepted traffic"
+msgstr ""
+
+msgid "Not enough space, or a file cannot be written. Nothing was changed."
+msgstr ""
+
+msgid "The files could not be written. The previous content is restored."
+msgstr ""
+
+msgid "The current settings cannot be read. Nothing was changed."
+msgstr ""
+
+msgid "The files could not be written, and the previous content could not be restored completely."
+msgstr ""
+
+msgid "The process that applies the settings and can undo them did not start. Nothing was changed."
+msgstr ""
+
+msgid "This trial is already over."
+msgstr ""
+
+msgid "The time to confirm is over: the previous settings are being restored."
+msgstr ""
+
+msgid "The settings are still being applied. Wait a few seconds."
+msgstr ""
+
+msgid "The record of the trial is damaged."
+msgstr ""
+
+msgid "nobody confirmed them in time"
+msgstr ""
+
+msgid "at your request"
+msgstr ""
+
+msgid "the new rules could not be applied"
+msgstr ""
+
+msgid "the new rules could not be recorded"
+msgstr ""
+
+msgid "the check of the new rules failed"
+msgstr ""
+
+msgid "the proxy engine does not take all the traffic of the new rules"
+msgstr ""
+
+msgid "the proxy engine stopped"
+msgstr ""
+
+msgid "applying took too long"
+msgstr ""
+
+msgid "the files could not be written"
+msgstr ""
+
+msgid "applying was interrupted"
+msgstr ""
+
+msgid "the router was restarted before they were confirmed"
+msgstr ""
+
+msgid "the trial could not be recorded"
+msgstr ""
+
+msgid "another operation was running"
+msgstr ""
+
+msgid "the record of the trial is damaged"
+msgstr ""
+
+msgid "List file"
+msgstr ""
+
+msgid "Saved earlier and not applied yet: %s"
+msgstr ""
+
+msgid "Ready to apply. Nothing is changed yet."
+msgstr ""
+
+msgid "The new settings will work for %d seconds. If you do not confirm them, the previous ones come back by themselves, even if this page is closed or the router is not reachable."
+msgstr ""
+
+msgid "Apply for a trial"
+msgstr ""
+
+msgid "Do not apply"
+msgstr ""
+
+msgid "Applying the new TPROXY settings…"
+msgstr ""
+
+msgid "The proxy engine is not running, so passing of the traffic was not checked."
+msgstr ""
+
+msgid "The new TPROXY settings are on trial."
+msgstr ""
+
+msgid "Time left to confirm:"
+msgstr ""
+
+msgid "Check that the internet works on your devices, then keep the settings. Without an answer the previous ones come back."
+msgstr ""
+
+msgid "Keep the new settings"
+msgstr ""
+
+msgid "Roll back now"
+msgstr ""
+
+msgid "Restoring the previous TPROXY settings…"
+msgstr ""
+
+msgid "The previous TPROXY settings could not be restored completely."
+msgstr ""
+
+msgid "The saved copies are kept. From a console: /usr/libexec/tproxy-manager/safe-apply rollback"
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Drop the saved copies and keep the files as they are now?"
+msgstr ""
+
+msgid "Keep the files as they are"
+msgstr ""
+
+msgid "The new TPROXY settings are confirmed and stay."
+msgstr ""
+
+msgid "The previous TPROXY settings are restored: %s."
+msgstr ""
+
+msgid "The router does not answer. The time goes on there: without a confirmation it restores the previous settings by itself."
+msgstr ""
+
+msgid "Routing table %s is used by someone else and is left as it is. The restored rules use table %s until the next start."
+msgstr ""
+
+msgid "The nft table %s is used by someone else and is left as it is. The restored rules are in the table %s."
+msgstr ""
+
+msgid "Could not write %s, the record of the rules and routes that TPROXY creates."
+msgstr ""
+
+msgid "the subscription database could not be read"
+msgstr ""
+
+msgid "the subscription database is damaged, nothing was changed"
+msgstr ""
+
+msgid "the link list could not be read, nothing was changed"
+msgstr ""

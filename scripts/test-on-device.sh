@@ -73,6 +73,7 @@ copy "$LIBEXEC_DIR"/* "$TARGET:$STAGE/libexec/"
 copy "$ROOT/pkg/tproxy-manager/usr/libexec/tproxy-manager/assemble-config" "$TARGET:$STAGE/libexec/"
 copy "$ROOT/pkg/tproxy-manager/usr/libexec/tproxy-manager/geo-fetch" "$TARGET:$STAGE/libexec/"
 copy "$ROOT/pkg/tproxy-manager/usr/libexec/tproxy-manager/hot-switch" "$TARGET:$STAGE/libexec/"
+copy "$ROOT/pkg/tproxy-manager/usr/libexec/tproxy-manager/safe-apply" "$TARGET:$STAGE/libexec/"
 # Staged, never run: the suite lifts one function out of it. Executing this file
 # would rewrite the router's own configuration.
 copy "$DEFAULTS_FILE" "$TARGET:$STAGE/uci-defaults"
@@ -94,7 +95,7 @@ copy "$EXAMPLES_DIR"/sing-box/* "$TARGET:$STAGE/examples/sing-box/"
 copy "$TESTS_DIR"/*.lua "$TESTS_DIR"/*.sh "$TARGET:$STAGE/tests/"
 # scp does not carry the executable bit unless asked; the suites run these
 # directly.
-run "chmod +x $STAGE/bin/* $STAGE/libexec/assemble-config $STAGE/libexec/geo-fetch $STAGE/libexec/hot-switch"
+run "chmod +x $STAGE/bin/* $STAGE/libexec/assemble-config $STAGE/libexec/geo-fetch $STAGE/libexec/hot-switch $STAGE/libexec/safe-apply"
 echo "ok"
 
 # Staged modules first, system default (";;") after, so luci.sys/nixio still come

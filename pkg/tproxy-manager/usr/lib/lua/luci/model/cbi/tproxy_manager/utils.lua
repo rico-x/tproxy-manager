@@ -89,11 +89,13 @@ end
 
 -- secure_write: the single atomic-write path for sensitive files. The
 -- temp file is created exclusively and is already 0600 BEFORE any content
--- is written, so the destination never briefly exists world-readable.
-function M.secure_write(path, data)
+-- is written, so the destination never briefly exists world-readable. A text from a form
+-- comes with CRLF; `exact` keeps the bytes of a file that already has them.
+function M.secure_write(path, data, exact)
   path = tostring(path or "")
   if path == "" then return false end
-  data = tostring(data or ""):gsub("\r\n", "\n")
+  data = tostring(data or "")
+  if not exact then data = data:gsub("\r\n", "\n") end
   local dir = path:match("^(.*)/[^/]+$")
   if dir and dir ~= "" then
     if not M.ensure_dir(dir) then return false end
@@ -351,7 +353,7 @@ local function restore_one(snap)
 
   if snap.type and snap.type ~= "reg" then return "failed" end
 
-  local ok, why = M.secure_write(path, snap.data)
+  local ok, why = M.secure_write(path, snap.data, true)
   if not ok and why ~= "permissions" then return "failed" end
 
   -- Content is verified by reading it back: `mv file dir` and a truncated
@@ -599,7 +601,7 @@ function M.snapshot_add(store, path)
     local data, rerr = M.read_file_checked(path)
     if not data then return nil, rerr end
     local copy = string.format("%s/%03d.dat", store.dir, idx)
-    local ok, why = M.secure_write(copy, data)
+    local ok, why = M.secure_write(copy, data, true)
     if not ok and why ~= "permissions" then
       return nil, "could not snapshot " .. path
     end
@@ -768,6 +770,37 @@ end
 function M.read_file(path)
   if type(path) ~= "string" or path == "" then return "" end
   return fs.readfile(path) or ""
+end
+
+-- main_reader: get(option) for the package settings. Every uci:get() opens and parses
+-- the file again, and a page asks for dozens of options; a request that only shows the
+-- page (GET) reads the file once. Any other request may change it on the way.
+function M.main_reader(uci, pkg)
+  if require("luci.http").getenv("REQUEST_METHOD") ~= "GET" then
+    return function(key) return uci:get(pkg, "main", key) end
+  end
+  local all
+  return function(key)
+    all = all or uci:get_all(pkg, "main") or {}
+    return all[key]
+  end
+end
+
+-- main_options: the same with a default, get(option, default). An empty option is
+-- looked up once more in a cursor of its own, which has nothing staged or half-loaded:
+-- one more read of the file per request, whatever the number of empty options.
+function M.main_options(uci, pkg)
+  local fresh
+  local read = M.main_reader(uci, pkg)
+  return function(key, default)
+    local v = read(key)
+    if v ~= nil and v ~= false and v ~= "" then return v end
+    if not fresh then fresh = require("luci.model.uci").cursor():get_all(pkg, "main") or {} end
+    v = fresh[key]
+    if type(v) == "table" then v = table.concat(v, " ") end
+    v = M.trim(v or "")
+    return v ~= "" and v or default or ""
+  end
 end
 
 -- read_file_checked: read_file() collapses every failure into "" — a missing

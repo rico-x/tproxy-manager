@@ -80,12 +80,28 @@ STATE_FILE="${STATE_FILE:-/var/run/tproxy-manager.state}"
 # висеть навсегда. Имеет приоритет над основным при чтении.
 RECOVERY_FILE="${STATE_FILE}.recovery"
 
+# Правила и маршруты, которые создал этот скрипт: строка пишется до каждого создания и
+# после каждого удаления, поэтому прерванный запуск не оставляет ничего неучтённого. В
+# state лежит копия на случай, если этот файл пропадёт.
+OWNED_FILE="${STATE_FILE%.state}.owned"
+
 # Отпечаток LAN на момент последнего применения и отметка "start не состоялся,
 # потому что интерфейса ещё нет". По ним команда refresh решает, нужно ли
 # что-то делать; без них она ничего не трогает.
 LAN_SIG_FILE="${STATE_FILE}.lan"
 PENDING_FILE="${STATE_FILE}.pending"
 PROC_NET="${PROC_NET:-/proc/net}"
+
+# Модель последнего успешного применения: параметры и копии списков, из которых
+# построены работающие правила. Настройки на диске могли измениться позже, поэтому
+# по ним нельзя узнать, что работает сейчас. Только в памяти, как и сами правила.
+APPLIED_DIR="${STATE_FILE%.state}.applied"
+
+# Пробное применение (tproxy_manager/safe_apply.lua): его запись на диске и номер,
+# который исполнитель передаёт в TPM_TXN.
+TXN_DIR="${TPM_TXN_DIR:-/etc/tproxy-manager/.safe-apply/txn}"
+TXN_RAM="${TPM_TXN_RAM:-/var/run/tproxy-manager.safe-apply}"
+SAFE_APPLY="${TPM_SAFE_APPLY:-/usr/libexec/tproxy-manager/safe-apply}"
 
 # Временные файлы одного запуска лежат в ПРИВАТНОМ каталоге 0700, а не прямо
 # в /tmp по путям с $$. Прежняя схема была уязвима: PID предсказуем, /tmp имеет
@@ -136,14 +152,13 @@ rundir_create(){
 
 # Пути внутри RUNDIR присваиваются после его создания (rundir_init).
 RULESET_NEW=""        # желаемый набор ip rule
-RULESET_OLD=""        # набор из предыдущего состояния
+RULESET_OLD=""        # наши правила, которые были до этого запуска
 CREATED_RULES=""      # созданное ИМЕННО этим запуском
 CREATED_ROUTES=""
 NFT_CONFIG=""         # собранный batch до nft --check
-STALE_LEFT=""         # не удалённые чужие/старые объекты
+STALE_LEFT=""         # объекты прежних версий, которые не удалось убрать
 STALE_ROUTES_LEFT=""
 STALE_NFT_LEFT=""
-RETRY_LEFT=""         # пережившие повторную попытку
 
 rundir_init(){
   rundir_create || { echo "error: could not create a private temp directory under $TMP_ROOT" >&2; exit 1; }
@@ -155,7 +170,7 @@ rundir_init(){
   STALE_LEFT="$RUNDIR/stale-rules"
   STALE_ROUTES_LEFT="$RUNDIR/stale-routes"
   STALE_NFT_LEFT="$RUNDIR/stale-nft"
-  RETRY_LEFT="$RUNDIR/retry-left"
+  : > "$STALE_LEFT"; : > "$STALE_ROUTES_LEFT"; : > "$STALE_NFT_LEFT"
 }
 
 # ===== ГЛОБАЛЬНАЯ БЛОКИРОВКА ЖИЗНЕННОГО ЦИКЛА =====
@@ -201,6 +216,7 @@ lock_release(){
 # параллельного выполнения: вызывающий увидит ненулевой код и сообщение, а не
 # наполовину переписанную конфигурацию.
 lock_acquire(){
+  [ "$LOCK_HELD" -eq 0 ] || return 0
   lock_root_ok || { say "error: refusing to run: unsafe lock directory $LOCK_ROOT"; return 1; }
   _waited=0
   while :; do
@@ -337,7 +353,9 @@ preflight(){
 # usage: краткая справка по CLI
 usage(){
   cat <<EOF
-Usage: $0 [-q] {start|stop|restart|refresh|status|diag} [bypass|only]
+Usage: $0 [-q] {start|stop|restart|refresh|reapply|status|diag} [bypass|only]
+  refresh  rebuild the running rules after a change of LAN addresses
+  reapply  the same rules once more, from the settings they were built from
 Flags:
   -q, --quiet      Quiet mode.
 
@@ -356,12 +374,13 @@ EOF
 
 # parse_args: разбор аргументов команды и режима портов
 parse_args(){
-  QUIET=0; CMD=""; MODE_ARG=""
+  QUIET=0; CMD=""; MODE_ARG=""; CMD_ARG=""
   while [ $# -gt 0 ]; do
     case "$1" in
       -q|--quiet) QUIET=1; shift ;;
-      start|stop|restart|status|diag|refresh) CMD="$1"; shift; case "${1:-}" in bypass|only) MODE_ARG="$1"; shift ;; esac ;;
+      start|stop|restart|status|diag|refresh|reapply|check|check-list|check-objects|model|verify) CMD="$1"; shift; case "${1:-}" in bypass|only) MODE_ARG="$1"; shift ;; esac ;;
       bypass|only) MODE_ARG="$1"; shift ;;
+      /*|v4|v6|port) CMD_ARG="$1"; shift ;;
       *) usage; exit 1 ;;
     esac
   done
@@ -373,9 +392,13 @@ parse_args(){
 # cfg_load / cfg_get VAR key: one `uci show` for the whole section instead of one
 # `uci get` process per option. A value is taken as is only when it is a plain
 # single-line string; a list or a value with a quote or a line break is left to uci.
+cfg_uci() { # a candidate is read from its own directory, without staged changes
+  if [ -n "${TPM_UCI_DIR:-}" ]; then uci -c "$TPM_UCI_DIR" -t "$TPM_UCI_DIR/.staged" "$@"; else uci "$@"; fi
+}
+
 cfg_load() {
   CFG_LOADED=0
-  _cfg_dump="$(uci -q show "tproxy-manager.main" 2>/dev/null || true)"
+  _cfg_dump="$(cfg_uci -q show "tproxy-manager.main" 2>/dev/null || true)"
   # Split by the shell itself: `read` takes one system call per byte here.
   _cfg_ifs="$IFS"; IFS='
 '; set -f
@@ -398,7 +421,7 @@ cfg_load() {
 
 cfg_get() {
   eval "_cfg_v=\"\${CFG_$2-}\""
-  [ "$_cfg_v" != "'" ] || _cfg_v="$(uci -q get "tproxy-manager.main.$2" 2>/dev/null || true)"
+  [ "$_cfg_v" != "'" ] || _cfg_v="$(cfg_uci -q get "tproxy-manager.main.$2" 2>/dev/null || true)"
   eval "$1=\$_cfg_v"
 }
 
@@ -449,6 +472,95 @@ load_uci(){
   [ -n "$u_src_only6" ] && SRC_ONLY_V6_FILE="$u_src_only6"
   [ -n "$u_src_byp4" ]  && SRC_BYPASS_V4_FILE="$u_src_byp4"
   [ -n "$u_src_byp6" ]  && SRC_BYPASS_V6_FILE="$u_src_byp6"
+  return 0  # иначе set -e молча завершит скрипт, если последняя опция не задана
+}
+
+# ===== МОДЕЛЬ ПРИМЕНЕНИЯ =====
+# Каталог с файлом params и копиями списков: всё, от чего зависят правила. start
+# сначала делает копию и строит правила из неё, поэтому сохранённая модель точно
+# соответствует работающим правилам, даже если список в это время меняли.
+MODEL_VARS="NFT_TABLE LAN_IFACES FWMARK_TCP FWMARK_UDP RTTAB_TCP RTTAB_UDP RULE_PRIO_TCP RULE_PRIO_UDP TPORT_TCP TPORT_UDP IPV6_ENABLED SRC_MODE PORT_MODE_DEFAULT LOG_ENABLED"
+MODEL_LISTS="BYPASS_PORTS_FILE BYPASS_V4_FILE BYPASS_V6_FILE SRC_ONLY_V4_FILE SRC_ONLY_V6_FILE SRC_BYPASS_V4_FILE SRC_BYPASS_V6_FILE"
+
+# model_build DIR: модель из текущих значений. TPM_LIST_PATH/TPM_LIST_COPY подставляют
+# ещё не записанное содержимое одного списка.
+model_build(){
+  ( umask 077
+    rm -rf "$1" && mkdir "$1" || exit 1
+    for _v in $MODEL_VARS $MODEL_LISTS; do
+      eval "_x=\$$_v"
+      printf '%s=%s\n' "$_v" "$_x" >> "$1/params" || exit 1
+    done
+    for _v in $MODEL_LISTS; do
+      eval "_x=\$$_v"
+      [ -n "${TPM_LIST_PATH:-}" ] && [ "$_x" = "$TPM_LIST_PATH" ] && _x="$TPM_LIST_COPY"
+      [ -f "$_x" ] || continue
+      cat "$_x" > "$1/$_v" || exit 1
+    done
+    echo "COMPLETE=1" >> "$1/params" || exit 1
+  ) 2>/dev/null
+}
+
+model_ok(){ grep -qx 'COMPLETE=1' "$1/params" 2>/dev/null; }
+
+# model_load DIR: значения и списки берутся из модели, а не из UCI. Файл не
+# выполняется: принимаются только известные имена.
+model_load(){
+  model_ok "$1" || { say "error: no usable model in $1"; return 1; }
+  while IFS= read -r _line; do
+    _v="${_line%%=*}"; _x="${_line#*=}"
+    case " $MODEL_VARS $MODEL_LISTS " in *" $_v "*) eval "$_v=\$_x" ;; esac
+  done < "$1/params"
+}
+
+# model_use DIR / model_unuse: списки читаются из копий; SHOWN_* помнит настоящие
+# пути для сообщений.
+model_use(){
+  for _v in $MODEL_LISTS; do eval "SHOWN_$_v=\$$_v; $_v=\$1/\$_v"; done
+}
+model_unuse(){
+  for _v in $MODEL_LISTS; do eval "$_v=\${SHOWN_$_v:-\$$_v}"; done
+}
+
+# model_take: модель этого запуска во временном каталоге и чтение списков из неё.
+model_take(){
+  if [ -n "${TPM_MODEL:-}" ]; then
+    rm -rf "$RUNDIR/model"; cp -r "$TPM_MODEL" "$RUNDIR/model" 2>/dev/null && model_ok "$RUNDIR/model"
+  else
+    model_build "$RUNDIR/model"
+  fi || { say "error: could not copy the settings to $RUNDIR"; return 1; }
+  model_use "$RUNDIR/model"
+}
+
+# ===== ПРОБНОЕ ПРИМЕНЕНИЕ =====
+# txn_stage: стадия незавершённой пробы или пусто. prepared ничего не меняла.
+txn_stage(){
+  _st=""
+  [ -f "$TXN_DIR/stage" ] && read -r _st _x < "$TXN_DIR/stage" || true
+  # Решённое в эту загрузку важнее: на flash его могло не выйти записать.
+  if [ -f "$TXN_RAM/decided" ]; then
+    read -r _did _dst _x < "$TXN_RAM/decided" || true
+    [ -z "$_did" ] || [ "$_did" != "$(cat "$TXN_DIR/id" 2>/dev/null)" ] || _st="$_dst"
+  fi
+  case "$_st" in ''|prepared|confirmed|rolled_back) return 0 ;; esac
+  printf '%s' "$_st"
+}
+
+# txn_gate: пока проба не завершена, правила меняет только её исполнитель. Проба,
+# прерванная перезагрузкой, сначала отменяется: неподтверждённое не запускается.
+txn_gate(){
+  [ -d "$TXN_DIR" ] || return 0
+  [ -z "$(txn_stage)" ] && return 0
+  [ -n "${TPM_TXN:-}" ] && [ "$TPM_TXN" = "$(cat "$TXN_DIR/id" 2>/dev/null)" ] && return 0
+  # Сохранение на диск длится мгновение; прерванное отменяется так же.
+  if [ -x "$SAFE_APPLY" ]; then
+    for _i in 1 2 3 4 5; do
+      "$SAFE_APPLY" recover >/dev/null 2>&1 || true
+      case "$(txn_stage)" in '') return 0 ;; saving) sleep 1 ;; *) break ;; esac
+    done
+  fi
+  log "refused: a trial of TPROXY settings is not finished ($(txn_stage)). Confirm it or roll it back in LuCI, or run: $SAFE_APPLY rollback"
+  return 1
 }
 
 # ===== IO/ПАРСИНГ =====
@@ -520,7 +632,7 @@ is_port_spec(){
 # validate_list_file FILE KIND(v4|v6|port) — проверяет каждую значимую
 # строку и печатает точное место ошибки.
 validate_list_file(){
-  _f="$1"; _kind="$2"
+  _f="$1"; _kind="$2"; _shown="${3:-$1}"
   [ -f "$_f" ] || return 0
   _n=0; _bad=0
   while IFS= read -r _raw || [ -n "$_raw" ]; do
@@ -528,9 +640,9 @@ validate_list_file(){
     _line="$(printf '%s' "$_raw" | sed -e 's/\r$//' -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     [ -z "$_line" ] && continue
     case "$_kind" in
-      v4)   is_ipv4_cidr "$_line" || { say "error: $_f:$_n: not a valid IPv4 address/CIDR: $_line"; _bad=1; } ;;
-      v6)   is_ipv6_cidr "$_line" || { say "error: $_f:$_n: not a valid IPv6 address/CIDR: $_line"; _bad=1; } ;;
-      port) is_port_spec "$_line" || { say "error: $_f:$_n: not a valid port spec: $_line"; _bad=1; } ;;
+      v4)   is_ipv4_cidr "$_line" || { say "error: $_shown:$_n: not a valid IPv4 address/CIDR: $_line"; _bad=1; } ;;
+      v6)   is_ipv6_cidr "$_line" || { say "error: $_shown:$_n: not a valid IPv6 address/CIDR: $_line"; _bad=1; } ;;
+      port) is_port_spec "$_line" || { say "error: $_shown:$_n: not a valid port spec: $_line"; _bad=1; } ;;
     esac
   done < "$_f"
   [ "$_bad" -eq 0 ] || return 1
@@ -557,14 +669,14 @@ validate_ifaces(){
 # validate_all_lists: единая точка вызова перед любыми изменениями сети.
 validate_all_lists(){
   _rc=0
-  validate_list_file "$BYPASS_PORTS_FILE" port || _rc=1
-  validate_list_file "$BYPASS_V4_FILE" v4 || _rc=1
-  validate_list_file "$SRC_ONLY_V4_FILE" v4 || _rc=1
-  validate_list_file "$SRC_BYPASS_V4_FILE" v4 || _rc=1
+  validate_list_file "$BYPASS_PORTS_FILE" port "${SHOWN_BYPASS_PORTS_FILE:-}" || _rc=1
+  validate_list_file "$BYPASS_V4_FILE" v4 "${SHOWN_BYPASS_V4_FILE:-}" || _rc=1
+  validate_list_file "$SRC_ONLY_V4_FILE" v4 "${SHOWN_SRC_ONLY_V4_FILE:-}" || _rc=1
+  validate_list_file "$SRC_BYPASS_V4_FILE" v4 "${SHOWN_SRC_BYPASS_V4_FILE:-}" || _rc=1
   if [ "$IPV6_ENABLED" -eq 1 ]; then
-    validate_list_file "$BYPASS_V6_FILE" v6 || _rc=1
-    validate_list_file "$SRC_ONLY_V6_FILE" v6 || _rc=1
-    validate_list_file "$SRC_BYPASS_V6_FILE" v6 || _rc=1
+    validate_list_file "$BYPASS_V6_FILE" v6 "${SHOWN_BYPASS_V6_FILE:-}" || _rc=1
+    validate_list_file "$SRC_ONLY_V6_FILE" v6 "${SHOWN_SRC_ONLY_V6_FILE:-}" || _rc=1
+    validate_list_file "$SRC_BYPASS_V6_FILE" v6 "${SHOWN_SRC_BYPASS_V6_FILE:-}" || _rc=1
   fi
   return "$_rc"
 }
@@ -700,48 +812,246 @@ ip_fam(){ if [ "$1" = "6" ]; then echo "-6"; else echo "-4"; fi; }
 # ещё одну копию.
 norm_mark(){ printf "0x%x" "$(( $1 ))"; }
 
-# rt_alias: если номер таблицы описан в /etc/iproute2/rt_tables, ip(8)
-# печатает в `rule show` ИМЯ, а не номер. Сравнение с номером тогда всегда
-# ложно — правило считается отсутствующим и дублируется при каждом старте.
-rt_alias(){
-  _rta="$(sed -n "s/^[[:space:]]*$1[[:space:]]\{1,\}\([A-Za-z0-9_.-]\{1,\}\).*/\1/p" \
-          /etc/iproute2/rt_tables 2>/dev/null | head -n1)"
-  if [ -n "$_rta" ]; then printf "%s" "$_rta"; else printf "%s" "$1"; fi
-}
-
-# rule_present FAM MARK TABLE PRIO — существует ли ИМЕННО это правило.
-rule_present(){
-  _pm="$(norm_mark "$2")"; _pl="$(rt_alias "$3")"
-  ip "$(ip_fam "$1")" rule show 2>/dev/null | \
-    grep -Eq "^$4:[[:space:]].*fwmark ${_pm}/${_pm}[[:space:]].*lookup ${_pl}([[:space:]]|\$)"
-}
-
-rule_add_one(){
-  _am="$(norm_mark "$2")"
-  ip "$(ip_fam "$1")" rule add fwmark "$_am/$_am" lookup "$3" priority "$4" 2>/dev/null || true
-}
-
-rule_del_one(){
-  _dm="$(norm_mark "$2")"
-  ip "$(ip_fam "$1")" rule del fwmark "$_dm/$_dm" lookup "$3" priority "$4" 2>/dev/null || true
-}
-
-# route_present FAM TABLE — лежит ли в таблице наш local-маршрут. Проверяем
-# именно его, а не «таблица непуста»: посторонняя запись не должна выдаваться
-# за наш объект.
-route_present(){
-  ip "$(ip_fam "$1")" route show table "$2" 2>/dev/null | \
-    grep -Eq "^local (default|0\.0\.0\.0/0|::/0)([[:space:]]|\$)"
-}
-
-route_add_one(){
+# rt_number: номер таблицы маршрутов, если в настройках стоит её имя из rt_tables.
+# Все сравнения ниже идут с выводом `ip -N`, где таблицы всегда числом.
+rt_number(){
   case "$1" in
-    6) ip -6 route add local ::/0 dev lo table "$2" 2>/dev/null || true ;;
-    *) ip -4 route add local 0.0.0.0/0 dev lo table "$2" 2>/dev/null || true ;;
+    *[!0-9]*)
+      _rtn="$(awk -v n="$1" '$1 !~ /^#/ && $2 == n { print $1; exit }' /etc/iproute2/rt_tables 2>/dev/null)"
+      printf "%s" "${_rtn:-$1}" ;;
+    *) printf "%s" "$1" ;;
   esac
 }
 
-route_del_table(){ ip "$(ip_fam "$1")" route flush table "$2" 2>/dev/null || true; }
+# ===== ЧЬИ ЭТО ОБЪЕКТЫ =====
+# Имя таблицы в настройках, в state или в модели пробы ещё не значит, что объект наш: под
+# ним мог появиться чужой. Таблица nft узнаётся по комментарию, который ставит только этот
+# скрипт. Правило и маршрут комментария не имеют, а номер протокола 221 может быть и у
+# чужих, поэтому своим считается то, что записано как созданное нами ($OWNED_FILE) и стоит
+# в системе точно в том виде, в каком мы его создаём. Без записи о создании своим считается
+# только то, что подтверждает state версии, которая меток не ставила. Остальное не удаляется
+# и не заменяется никогда; если чужое ведёт туда же, куда вело бы наше, оно используется.
+OWNER_NOTE="TPROXY rules of tproxy-manager"
+OWNER_PROTO=221
+
+# nft_scan: "имя handle вид" каждой таблицы inet. Вид: mark — с меткой, like — без неё, но
+# устроена как таблица прежних версий, other — чужая.
+nft_scan(){
+  nft -a -t list ruleset inet 2>/dev/null | awk -v note="comment \"$OWNER_NOTE\"" '
+    /^table inet / { name = $3; handle = $NF; mark = sets = chain = 0 }
+    /^\tcomment / { line = $0; sub(/^\t/, "", line); if (line == note) mark = 1 }
+    /^\tset (bypass_cidrs|direct_cidrs|ports_tcp|ports_udp|src_only4|src_bypass4) / { sets++ }
+    /^\tchain prerouting / { chain = 1 }
+    /^}/ { print name, handle, (mark ? "mark" : sets == 6 && chain ? "like" : "other") }'
+}
+
+# owned_list FILE: "rule семейство метка таблица приоритет" и "route семейство таблица" —
+# созданное нами и ещё не снятое. Строка, записанная не до конца, не значит ничего.
+owned_list(){
+  awk -F= '
+    /^(OWN|DEL)_RULE=[46],0x[0-9a-f]+,[0-9]+,[0-9]+;$/ || /^(OWN|DEL)_ROUTE=[46],[0-9]+;$/ {
+      k = tolower(substr($1, 5)) " " $2; gsub(/,/, " ", k); sub(/;$/, "", k)
+      if (!(k in s)) n[++c] = k
+      s[k] = substr($1, 1, 3) }
+    END { for (i = 1; i <= c; i++) if (s[n[i]] == "OWN") print n[i] }' "$1" 2>/dev/null
+}
+
+# owned_lines: нынешний список в том виде, в каком он лежит в файлах.
+owned_lines(){
+  { printf '%s\n' "$OWN_RULES"; printf '%s\n' "$OWN_ROUTES"; } | awk '
+    NF == 4 { print "OWN_RULE=" $1 "," $2 "," $3 "," $4 ";" }
+    NF == 2 { print "OWN_ROUTE=" $1 "," $2 ";" }'
+}
+
+# owned_begin: полный список перед первым изменением; дальше к нему дописываются строки.
+owned_begin(){
+  _ob="$(owned_lines)"
+  ( umask 077; printf 'OWNED=1\n%s\n' "$_ob" > "$OWNED_FILE.new" ) 2>/dev/null \
+    && mv -f "$OWNED_FILE.new" "$OWNED_FILE" 2>/dev/null && [ -f "$OWNED_FILE" ] && return 0
+  rm -f "$OWNED_FILE.new" 2>/dev/null
+  say "error: could not write $OWNED_FILE, the record of what TPROXY creates"
+  return 1
+}
+
+# owned_note OWN|DEL rule|route KEY: строка в файле. Откату прежние правила важнее записи о них.
+owned_note(){
+  _on="$1_RULE"; [ "$2" = rule ] || _on="$1_ROUTE"
+  # shellcheck disable=SC2086
+  set -- $3
+  { echo "$_on=$1,$2${3:+,$3,$4};" >> "$OWNED_FILE"; } 2>/dev/null || [ -n "${TPM_RESTORE:-}" ]
+}
+owned_add(){
+  if [ "$1" = rule ]; then OWN_RULES="$OWN_RULES
+$2"; else OWN_ROUTES="$OWN_ROUTES
+$2"; fi
+  owned_note OWN "$1" "$2"
+}
+owned_drop(){
+  if [ "$1" = rule ]; then OWN_RULES="$(printf '%s\n' "$OWN_RULES" | grep -vxF "$2" || true)"
+  else OWN_ROUTES="$(printf '%s\n' "$OWN_ROUTES" | grep -vxF "$2" || true)"; fi
+  owned_note DEL "$1" "$2" || true
+}
+
+# owner_init: что из найденного в системе создано этим скриптом. Вызывается под
+# блокировкой перед любым изменением.
+owner_init(){
+  NFT_SEEN="$(nft_scan)"
+  OLD_TABLES=""; OLD_RULES=""; OLD_ROUTES=""; OWN_KNOWN=""; _oi_own=""
+  _oi_src="$(state_source)"
+  if grep -qsx 'OWNED=1' "$OWNED_FILE"; then OWN_KNOWN=1; _oi_own="$(owned_list "$OWNED_FILE")"; fi
+  if [ -z "$_oi_src" ]; then
+    # До 26.8.12 state не было. Тогда о своём говорит устройство работающей таблицы.
+    if printf '%s\n' "$NFT_SEEN" | grep -qx "$NFT_TABLE [0-9]* like"; then
+      OLD_TABLES="$NFT_TABLE"; OLD_RULES="$(desired_rules)"
+    fi
+  else
+    if ! grep -qx 'MARKED=1' "$_oi_src"; then
+      OLD_TABLES="$(state_get NFT_TABLE)"; OLD_RULES="$(state_rules)"
+    elif grep -qx 'OWNED=1' "$_oi_src"; then
+      [ -n "$OWN_KNOWN" ] || { OWN_KNOWN=1; _oi_own="$(owned_list "$_oi_src")"; }
+    else
+      # 26.12.28 ставила метки, но списка не вела: её объекты названы в state.
+      OWN_KNOWN=1; _oi_own="$_oi_own
+$(state_rules | awk '{ print "rule " $0; print "route " $1 " " $3 }')"
+    fi
+    OLD_TABLES="$OLD_TABLES $(sed -n 's/^STALE_NFT=//p' "$_oi_src" | tr '\n' ' ')"
+    OLD_ROUTES="$(sed -n 's/^STALE_ROUTE=//p' "$_oi_src" | tr ',' ' ')"
+  fi
+  OWN_RULES="$(printf '%s\n' "$_oi_own" | awk '$1 == "rule" && !seen[$0]++ { print $2, $3, $4, $5 }')"
+  OWN_ROUTES="$(printf '%s\n' "$_oi_own" | awk '$1 == "route" && !seen[$0]++ { print $2, $3 }')"
+  # Номер таблицы в старом state о маршруте в ней ничего не говорит, если правила прежней
+  # версии, которое ведёт в эту таблицу, уже нет.
+  [ -z "$OLD_RULES" ] || OLD_ROUTES="$(printf '%s\n' "$OLD_RULES" | while read -r _f _m _t _p; do
+    [ -n "$_p" ] && has_line "$(rule_seen "$_f" "$_m" "$_t" "$_p")" plain && echo "$_f $_t"; done || true)
+$OLD_ROUTES"
+  [ -z "$_oi_src" ] || OLD_RULES="$OLD_RULES
+$(sed -n 's/^STALE_RULE=//p' "$_oi_src" | tr ',' ' ')"
+}
+
+# has_line LIST LINE
+has_line(){ case "
+$1
+" in *"
+$2
+"*) return 0 ;; esac; return 1; }
+
+# own_tables: "имя handle" наших таблиц.
+own_tables(){
+  printf '%s\n' "$NFT_SEEN" | awk -v old=" $OLD_TABLES " '$3 == "mark" || $3 == "like" && index(old, " " $1 " ") { print $1, $2 }'
+}
+table_ours(){ own_tables | grep -q "^$1 "; }
+
+# rule_seen FAM MARK TABLE PRIO: правила с этими меткой, маской, таблицей и приоритетом в
+# порядке ядра: mark — точно такое, какое создаём мы, plain — такое же без протокола, other —
+# с другими условиями, other221 — с другими условиями и нашим номером протокола.
+rule_seen(){
+  ip -N "$(ip_fam "$1")" rule show 2>/dev/null | awk -v p="$4:" -v m="$(norm_mark "$2")" -v t="$3" -v o="$OWNER_PROTO" '
+    $1 == p {
+      $1 = ""; sub(/^ +/, ""); sub(/ +$/, "")
+      same = "from all fwmark " m "/" m " lookup " t
+      if ($0 == same " proto " o) print "mark"
+      else if ($0 == same) print "plain"
+      else if (index($0 " ", " fwmark " m "/" m " ") && index($0 " ", " lookup " t " "))
+        print (index($0 " ", " proto " o " ") ? "other221" : "other")
+    }'
+}
+
+# rule_present FAM MARK TABLE PRIO — работает ли ИМЕННО наше правило.
+rule_present(){
+  _rk="$1 $(norm_mark "$2") $3 $4"; _rp="$(rule_seen "$@")"
+  { has_line "$_rp" mark && has_line "$OWN_RULES" "$_rk"; } || { has_line "$_rp" plain && has_line "$OLD_RULES" "$_rk"; }
+}
+
+# rule_add_one FAM MARK TABLE PRIO: 0 — правило создано нами, 2 — точно такое же успел
+# поставить кто-то ещё, 1 — не вышло. О создании говорит только код ip: ядро не добавляет
+# второе такое же.
+rule_add_one(){
+  _am="$(norm_mark "$2")"
+  owned_add rule "$1 $_am $3 $4" || return 1
+  ! ip "$(ip_fam "$1")" rule add fwmark "$_am/$_am" lookup "$3" priority "$4" protocol "$OWNER_PROTO" 2>/dev/null || return 0
+  owned_drop rule "$1 $_am $3 $4"
+  ! has_line "$(rule_seen "$@")" mark || return 2
+  return 1
+}
+
+# rule_del_one FAM MARK TABLE PRIO [own|old]: снять правило, созданное нами, прежней версией
+# или оба. Чужое такое же остаётся. Ядро удаляет первое подходящее правило, а условия, которых
+# в команде нет, не сравнивает: если раньше нашего стоит чужое, наше остаётся до следующего
+# раза. Код 1 — что-то наше осталось.
+rule_del_one(){
+  _dm="$(norm_mark "$2")"; _df="$(ip_fam "$1")"; _dk="$1 $_dm $3 $4"; _dl=0
+  _seen="$(rule_seen "$1" "$2" "$3" "$4")"
+  if [ "${5:-own}" = own ] && has_line "$OWN_RULES" "$_dk"; then
+    if ! has_line "$_seen" mark || { [ "$(printf '%s\n' "$_seen" | grep -E '^(mark|other221)$' | head -n1)" = mark ] \
+        && ip "$_df" rule del fwmark "$_dm/$_dm" lookup "$3" priority "$4" protocol "$OWNER_PROTO" 2>/dev/null; }; then
+      owned_drop rule "$_dk"; _seen="$(printf '%s\n' "$_seen" | grep -vx mark || true)"
+    else _dl=1; fi
+  fi
+  if [ "${5:-old}" = old ] && has_line "$OLD_RULES" "$_dk" && has_line "$_seen" plain; then
+    { [ "${_seen%%
+*}" = plain ] && ip "$_df" rule del fwmark "$_dm/$_dm" lookup "$3" priority "$4" 2>/dev/null; } || _dl=1
+  fi
+  return "$_dl"
+}
+
+# route_seen FAM TABLE: записи таблицы в порядке ядра. mark — точно такая, какую создаём мы,
+# plain — такая же без протокола, like и like221 — весь трафик на lo с другими параметрами,
+# away — весь трафик в другое место, part — часть адресов.
+route_seen(){
+  ip -N "$(ip_fam "$1")" route show table "$2" 2>/dev/null | awk -v f="$1" -v o="$OWNER_PROTO" '
+    { sub(/ +$/, ""); form = "2 default dev lo"; tail = (f == 6 ? " metric 1024 pref medium" : " scope 254")
+      sub(/^2 (0\.0\.0\.0\/0|::\/0) /, "2 default ") }
+    $0 == form " proto " o tail { print "mark"; next }
+    $0 == form tail { print "plain"; next }
+    index($0 " ", form " ") == 1 { print (index($0 " ", " proto " o " ") ? "like221" : "like"); next }
+    { d = ($1 ~ /^[0-9]+$/ ? $2 : $1); print (d == "default" || d == "0.0.0.0/0" || d == "::/0" ? "away" : "part") }'
+}
+
+# route_use FAM TABLE: own — стоит наш маршрут, old — маршрут прежней версии, free — таблица
+# пуста, same — в ней чужой маршрут, который делает то же самое, и больше ничего, twin — он
+# ещё и неотличим от нашего, но записи о нём нет, busy — занята другим.
+route_use(){
+  _us="$(route_seen "$1" "$2")"
+  if has_line "$_us" mark && has_line "$OWN_ROUTES" "$1 $2"; then echo own
+  elif has_line "$_us" plain && has_line "$OLD_ROUTES" "$1 $2"; then echo old
+  elif [ -z "$_us" ]; then echo free
+  else case "$_us" in *away*|*part*) echo busy ;; *mark*) echo twin ;; *) echo same ;; esac; fi
+}
+
+# route_works FAM TABLE: весь ли трафик этой таблицы идёт на lo, чьим бы маршрутом ни было.
+route_works(){
+  case "$(route_seen "$1" "$2" | grep -vx part | head -n1)" in mark|plain|like*) return 0 ;; esac
+  return 1
+}
+
+route_default(){ if [ "$1" = 6 ]; then echo "::/0"; else echo "0.0.0.0/0"; fi; }
+
+# route_add_one FAM TABLE: 0 — маршрут создан нами, 2 — туда же ведёт чужой, он остаётся
+# чужим, 1 — не вышло. Маршрут прежней версии заменяется нашим без перерыва.
+route_add_one(){
+  _ra=add
+  ! has_line "$OLD_ROUTES" "$1 $2" || ! has_line "$(route_seen "$1" "$2")" plain || _ra=replace
+  owned_add route "$1 $2" || return 1
+  ! ip "$(ip_fam "$1")" route "$_ra" local "$(route_default "$1")" dev lo table "$2" proto "$OWNER_PROTO" 2>/dev/null || return 0
+  owned_drop route "$1 $2"
+  case "$(route_use "$1" "$2")" in same|twin) return 2 ;; esac
+  return 1
+}
+
+# route_del_one FAM TABLE [own]: только наш маршрут, с той же оговоркой, что и для правила.
+# Таблица целиком не очищается: в ней могут быть чужие. Код 1 — наш маршрут остался.
+route_del_one(){
+  _ds="$(route_seen "$1" "$2")"; _df="$(ip_fam "$1")"; _dd="$(route_default "$1")"
+  _dr=""; [ "$1" != 6 ] || _dr=1024
+  if has_line "$OWN_ROUTES" "$1 $2"; then
+    ! has_line "$_ds" mark || { [ "$(printf '%s\n' "$_ds" | grep -E '^(mark|like221)$' | head -n1)" = mark ] \
+      && ip "$_df" route del local "$_dd" dev lo table "$2" proto "$OWNER_PROTO" ${_dr:+metric "$_dr"} 2>/dev/null; } || return 1
+    owned_drop route "$1 $2"
+  fi
+  [ "${3:-old}" = old ] && has_line "$OLD_ROUTES" "$1 $2" && has_line "$_ds" plain || return 0
+  [ "$(printf '%s\n' "$_ds" | grep -vE '^(away|part)$' | head -n1)" = plain ] \
+    && ip "$_df" route del local "$_dd" dev lo table "$2" ${_dr:+metric "$_dr"} 2>/dev/null
+}
 
 # table_still_used FAM TABLE — нужна ли таблица новой конфигурации. Ровно этим
 # защищена общая таблица для TCP и UDP: сняв одно из двух правил, вымывать её
@@ -754,11 +1064,12 @@ table_still_used(){
 # desired_rules: набор правил, который должна создать ТЕКУЩАЯ конфигурация.
 desired_rules(){
   _dmt="$(norm_mark "$FWMARK_TCP")"; _dmu="$(norm_mark "$FWMARK_UDP")"
-  echo "4 $_dmt $RTTAB_TCP $RULE_PRIO_TCP"
-  echo "4 $_dmu $RTTAB_UDP $RULE_PRIO_UDP"
+  _dtt="$(rt_number "$RTTAB_TCP")"; _dtu="$(rt_number "$RTTAB_UDP")"
+  echo "4 $_dmt $_dtt $RULE_PRIO_TCP"
+  echo "4 $_dmu $_dtu $RULE_PRIO_UDP"
   if [ "$IPV6_ENABLED" -eq 1 ]; then
-    echo "6 $_dmt $RTTAB_TCP $RULE_PRIO_TCP"
-    echo "6 $_dmu $RTTAB_UDP $RULE_PRIO_UDP"
+    echo "6 $_dmt $_dtt $RULE_PRIO_TCP"
+    echo "6 $_dmu $_dtu $RULE_PRIO_UDP"
   fi
   return 0
 }
@@ -775,6 +1086,7 @@ state_rules(){
     # shellcheck disable=SC2086
     set -- $_s_set
     [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || continue
+    set -- "$1" "$(rt_number "$2")" "$3"
     # Марку из state пропускаем через тот же фильтр, что и всё остальное
     # оттуда: повреждённое значение не должно превращаться в 0x0 и подставно
     # «совпадать» с несуществующим правилом.
@@ -860,11 +1172,16 @@ state_write(){
     return 0
   }
   _state_body(){
+    # Первыми: обрезанный файл не должен сойти за файл версии, которая меток не ставила.
+    echo "MARKED=1"; echo "OWNED=1"
     echo "NFT_TABLE=$NFT_TABLE"
     echo "FWMARK_TCP=$FWMARK_TCP"; echo "FWMARK_UDP=$FWMARK_UDP"
     echo "RTTAB_TCP=$RTTAB_TCP";   echo "RTTAB_UDP=$RTTAB_UDP"
     echo "RULE_PRIO_TCP=$RULE_PRIO_TCP"; echo "RULE_PRIO_UDP=$RULE_PRIO_UDP"
     echo "IPV6_ENABLED=$IPV6_ENABLED"
+    [ -z "$MOVED_TCP" ] || echo "MOVED_TCP=$MOVED_TCP"
+    [ -z "$MOVED_UDP" ] || echo "MOVED_UDP=$MOVED_UDP"
+    owned_lines
     _stale_lines
   }
 
@@ -883,26 +1200,10 @@ state_write(){
   return 2
 }
 
-# iprules_del_set: снять конкретный набор policy-правил по ЯВНО переданным
-# значениям, а не по текущему UCI. IPv6 чистится всегда, независимо от
-# нынешнего IPV6_ENABLED: иначе выключение IPv6 оставляло бы v6-правила
-# висеть навсегда, ведь при следующем запуске ветка их удаления не
-# выполнится.
-iprules_del_set(){
-  _fwt="$1"; _fwu="$2"; _rtt="$3"; _rtu="$4"; _pt="$5"; _pu="$6"
-  [ -n "$_fwt" ] && [ -n "$_rtt" ] && [ -n "$_pt" ] && {
-    ip    rule del fwmark "$_fwt/$_fwt" lookup "$_rtt" priority "$_pt" 2>/dev/null || true
-    ip -6 rule del fwmark "$_fwt/$_fwt" lookup "$_rtt" priority "$_pt" 2>/dev/null || true
-    ip    route flush table "$_rtt" 2>/dev/null || true
-    ip -6 route flush table "$_rtt" 2>/dev/null || true
-  }
-  [ -n "$_fwu" ] && [ -n "$_rtu" ] && [ -n "$_pu" ] && {
-    ip    rule del fwmark "$_fwu/$_fwu" lookup "$_rtu" priority "$_pu" 2>/dev/null || true
-    ip -6 rule del fwmark "$_fwu/$_fwu" lookup "$_rtu" priority "$_pu" 2>/dev/null || true
-    ip    route flush table "$_rtu" 2>/dev/null || true
-    ip -6 route flush table "$_rtu" 2>/dev/null || true
-  }
-  return 0
+# ours_before: наши правила и маршруты, которые были до этого запуска.
+ours_before(){
+  { printf '%s\n' "$OWN_RULES"; printf '%s\n' "$OLD_RULES"; } | awk 'NF == 4 && !seen[$0]++' > "$RULESET_OLD"
+  { printf '%s\n' "$OWN_ROUTES"; printf '%s\n' "$OLD_ROUTES"; } | awk 'NF == 2 && !seen[$0]++' > "$RULESET_OLD.routes"
 }
 
 # apply_iprules: добавляет ТОЛЬКО отсутствующие правила и фиксирует, что
@@ -910,206 +1211,72 @@ iprules_del_set(){
 # совпадающие старые.
 apply_iprules(){
   desired_rules > "$RULESET_NEW"
-  state_rules   > "$RULESET_OLD" 2>/dev/null || : > "$RULESET_OLD"
+  ours_before
   : > "$CREATED_RULES"; : > "$CREATED_ROUTES"
   while read -r fam mk tb pr; do
     [ -z "$fam" ] && continue
     # Маршрут таблицы — отдельно: он мог существовать до нас (общая таблица
-    # для TCP/UDP), тогда создавать и откатывать его нельзя.
-    if ! route_present "$fam" "$tb"; then
-      route_add_one "$fam" "$tb"
-      if route_present "$fam" "$tb"; then
-        grep -qx "$fam $tb" "$CREATED_ROUTES" 2>/dev/null || echo "$fam $tb" >> "$CREATED_ROUTES"
-      else
-        say "error: could not add local route (family=$fam table=$tb)"
-        return 1
-      fi
-    fi
-    if rule_present "$fam" "$mk" "$tb" "$pr"; then
-      continue
-    fi
-    rule_add_one "$fam" "$mk" "$tb" "$pr"
-    if rule_present "$fam" "$mk" "$tb" "$pr"; then
-      echo "$fam $mk $tb $pr" >> "$CREATED_RULES"
-    else
-      say "error: could not add ip rule (family=$fam mark=$mk table=$tb prio=$pr)"
-      return 1
-    fi
+    # для TCP/UDP), тогда создавать и откатывать его нельзя. Чужой, который ведёт туда же,
+    # работает вместо нашего и остаётся чужим.
+    _use="$(route_use "$fam" "$tb")"; _rc=2
+    case "$_use" in own|same|twin) ;; *) _rc=0; route_add_one "$fam" "$tb" || _rc=$? ;; esac
+    case "$_rc" in
+      0) [ "$_use" = old ] || echo "$fam $tb" >> "$CREATED_ROUTES" ;;
+      1) say "error: could not add local route (family=$fam table=$tb)"; return 1 ;;
+    esac
+    ! has_line "$(rule_seen "$fam" "$mk" "$tb" "$pr")" mark || continue
+    _rc=0; rule_add_one "$fam" "$mk" "$tb" "$pr" || _rc=$?
+    case "$_rc" in
+      0) echo "$fam $mk $tb $pr" >> "$CREATED_RULES" ;;
+      1) say "error: could not add ip rule (family=$fam mark=$mk table=$tb prio=$pr)"; return 1 ;;
+    esac
   done < "$RULESET_NEW"
   return 0
 }
 
-# remove_iprules_delta: снять только те старые правила, которых НЕТ в новой
-# конфигурации; таблицу маршрутов вымывать только если она новой
-# конфигурации больше не нужна.
+# remove_iprules_delta: снять только те наши старые правила, которых НЕТ в новой
+# конфигурации, и маршруты таблиц, которые ей больше не нужны. Правило прежней версии
+# снимается и тогда, когда нужно: рядом уже стоит такое же с меткой.
 remove_iprules_delta(){
-  [ -s "$RULESET_OLD" ] || return 0
   while read -r fam mk tb pr; do
-    [ -z "$fam" ] && continue
-    _keep=0
-    while read -r nfam nmk ntb npr; do
-      [ "$fam $mk $tb $pr" = "$nfam $nmk $ntb $npr" ] && { _keep=1; break; }
-    done < "$RULESET_NEW"
-    [ "$_keep" = "1" ] && continue
+    if grep -qx "$fam $mk $tb $pr" "$RULESET_NEW"; then
+      has_line "$OLD_RULES" "$fam $mk $tb $pr" || continue
+      rule_del_one "$fam" "$mk" "$tb" "$pr" old || rule_left "$fam" "$mk" "$tb" "$pr"
+      continue
+    fi
     say "[state] removing stale ip rule (family=$fam mark=$mk table=$tb prio=$pr)"
-    rule_del_one "$fam" "$mk" "$tb" "$pr"
-    if rule_present "$fam" "$mk" "$tb" "$pr"; then
-      # Не удалилось — запоминаем, чтобы следующий start/stop попробовал
-      # снова, иначе объект остался бы сиротой навсегда.
-      say "warning: stale rule survived deletion, will retry next run"
-      echo "$fam $mk $tb $pr" >> "$STALE_LEFT"
-    elif ! table_still_used "$fam" "$tb"; then
-      route_del_table "$fam" "$tb"
-      if route_present "$fam" "$tb"; then
-        say "warning: stale route table survived flush, will retry next run"
-        echo "$fam $tb" >> "$STALE_ROUTES_LEFT"
-      fi
-    fi
+    rule_del_one "$fam" "$mk" "$tb" "$pr" || rule_left "$fam" "$mk" "$tb" "$pr"
   done < "$RULESET_OLD"
+  while read -r fam tb; do
+    ! table_still_used "$fam" "$tb" || continue
+    route_del_one "$fam" "$tb" || route_left "$fam" "$tb"
+  done < "$RULESET_OLD.routes"
   return 0
 }
 
-# retry_recorded_stale: повторная попытка снять объекты, которые прошлый
-# запуск удалить не смог (они записаны в state как STALE_RULE/STALE_ROUTE,
-# либо в recovery-файле, если основной state не записался).
-retry_recorded_stale(){
-  _still=0
-  for _src in "$STATE_FILE" "$RECOVERY_FILE"; do
-    [ -f "$_src" ] || continue
-    # Пишем результат во временный файл: `while` в конвейере выполняется в
-    # подоболочке, и присваивания внутри неё до нас бы не дошли.
-    _tmp_left="$RETRY_LEFT"
-    : > "$_tmp_left"
-    sed -n 's/^STALE_RULE=\(.*\)$/\1/p' "$_src" 2>/dev/null | while IFS=, read -r _f _m _t _p; do
-      [ -n "$_f" ] || continue
-      say "[state] retrying removal of stale rule (family=$_f mark=$_m table=$_t prio=$_p)"
-      rule_del_one "$_f" "$_m" "$_t" "$_p"
-      # Проверяем ФАКТ удаления: иначе объект молча терялся из учёта и
-      # оставался в системе навсегда.
-      if rule_present "$_f" "$_m" "$_t" "$_p"; then
-        say "warning: stale rule still present after retry"
-        echo "R $_f $_m $_t $_p" >> "$_tmp_left"
-      fi
-    done
-    sed -n 's/^STALE_ROUTE=\(.*\)$/\1/p' "$_src" 2>/dev/null | while IFS=, read -r _f _t; do
-      [ -n "$_f" ] || continue
-      say "[state] retrying flush of stale route table (family=$_f table=$_t)"
-      route_del_table "$_f" "$_t"
-      if route_present "$_f" "$_t"; then
-        say "warning: stale route table still present after retry"
-        echo "T $_f $_t" >> "$_tmp_left"
-      fi
-    done
-    sed -n 's/^STALE_NFT=\(.*\)$/\1/p' "$_src" 2>/dev/null | while read -r _t; do
-      [ -n "$_t" ] || continue
-      say "[state] retrying removal of stale nft table $_t"
-      nft delete table inet "$_t" 2>/dev/null || true
-      if nft list table inet "$_t" >/dev/null 2>&1; then
-        say "warning: stale nft table $_t still present after retry"
-        echo "N $_t" >> "$_tmp_left"
-      fi
-    done
-    if [ -s "$_tmp_left" ]; then
-      _still=1
-      # Переносим невычищенное в текущие списки, чтобы state_write записал
-      # их снова и следующий запуск попробовал ещё раз.
-      while read -r _kind _a _b _c _d; do
-        case "$_kind" in
-          R) echo "$_a $_b $_c $_d" >> "$STALE_LEFT" ;;
-          T) echo "$_a $_b" >> "$STALE_ROUTES_LEFT" ;;
-          N) echo "$_a" >> "$STALE_NFT_LEFT" ;;
-        esac
-      done < "$_tmp_left"
-    fi
-    rm -f "$_tmp_left"
-  done
-  # Recovery здесь НЕ удаляем даже при полной очистке: помимо STALE_*
-  # он хранит фактически применённые table/marks/routes, которые нужны
-  # ниже (apply_nft читает старое имя таблицы именно оттуда, когда
-  # основной state записать не удалось). Его вытесняет успешный
-  # state_write — там он и убирается.
-  [ "$_still" -eq 0 ] || say "warning: recovery state kept - cleanup is still incomplete"
-  return 0
+# rule_left / route_left: наш объект остался после удаления. Созданный нами остаётся в
+# списке созданного; объект прежней версии запоминается в state.
+rule_left(){
+  say "warning: our policy rule survived deletion (family=$1 mark=$2 table=$3 prio=$4)"
+  ! has_line "$OLD_RULES" "$1 $2 $3 $4" || echo "$1 $2 $3 $4" >> "$STALE_LEFT"
 }
-
-# persist_leftovers_to_recovery: единая точка записи невычищенных объектов
-# в recovery, ДО удаления временных файлов. Используется обеими ветками
-# отката (ошибка policy routing и ошибка nft) — раньше это было записано
-# только в nft-ветке, и сбой apply_iprules терял тот же самый учёт.
-persist_leftovers_to_recovery(){
-  [ -s "$STALE_LEFT" ] || [ -s "$STALE_ROUTES_LEFT" ] || [ -s "$STALE_NFT_LEFT" ] || return 0
-  # Сначала СНИМАЕМ значения, потом пишем: прямое перенаправление в
-  # recovery обрезало бы его до того, как state_get прочитает оттуда
-  # единственный актуальный снимок.
-  _p_tbl="$(state_get NFT_TABLE)"
-  _p_fwt="$(state_get FWMARK_TCP)"; _p_fwu="$(state_get FWMARK_UDP)"
-  _p_rtt="$(state_get RTTAB_TCP)";  _p_rtu="$(state_get RTTAB_UDP)"
-  _p_pt="$(state_get RULE_PRIO_TCP)"; _p_pu="$(state_get RULE_PRIO_UDP)"
-  _p_v6="$(state_get IPV6_ENABLED)"
-
-  {
-    echo "NFT_TABLE=$_p_tbl"
-    echo "FWMARK_TCP=$_p_fwt"; echo "FWMARK_UDP=$_p_fwu"
-    echo "RTTAB_TCP=$_p_rtt";  echo "RTTAB_UDP=$_p_rtu"
-    echo "RULE_PRIO_TCP=$_p_pt"; echo "RULE_PRIO_UDP=$_p_pu"
-    echo "IPV6_ENABLED=$_p_v6"
-    [ -s "$STALE_LEFT" ] && while read -r _f _m _t _p; do
-      [ -n "$_f" ] && echo "STALE_RULE=$_f,$_m,$_t,$_p"; done < "$STALE_LEFT"
-    [ -s "$STALE_ROUTES_LEFT" ] && while read -r _f _t; do
-      [ -n "$_f" ] && echo "STALE_ROUTE=$_f,$_t"; done < "$STALE_ROUTES_LEFT"
-    [ -s "$STALE_NFT_LEFT" ] && while read -r _t; do
-      [ -n "$_t" ] && echo "STALE_NFT=$_t"; done < "$STALE_NFT_LEFT"
-  } | write_state_file "$RECOVERY_FILE" "$_p_tbl" || {
-    # Возвращаем ОШИБКУ: молчаливый успех означал бы, что сетевые объекты
-    # остались в системе вообще без учёта.
-    say "ERROR: could not record leftover objects in $RECOVERY_FILE"
-    return 1
-  }
-  say "recorded leftover objects in $RECOVERY_FILE for the next run"
-  return 0
+route_left(){
+  say "warning: our local route survived deletion (family=$1 table=$2)"
+  ! has_line "$OLD_ROUTES" "$1 $2" || echo "$1 $2" >> "$STALE_ROUTES_LEFT"
 }
 
 # rollback_created_rules: откат ровно того, что создал текущий запуск.
 rollback_created_rules(){
-  if [ -s "$CREATED_RULES" ]; then
-    while read -r fam mk tb pr; do
-      [ -z "$fam" ] && continue
-      say "[rollback] removing rule added in this run (family=$fam mark=$mk table=$tb prio=$pr)"
-      rule_del_one "$fam" "$mk" "$tb" "$pr"
-      if rule_present "$fam" "$mk" "$tb" "$pr"; then
-        say "warning: rollback could not remove rule - recorded for retry"
-        echo "$fam $mk $tb $pr" >> "$STALE_LEFT"
-      fi
-    done < "$CREATED_RULES"
-  fi
-  # Маршруты откатываем только те, которых до нас не было: таблица могла
-  # уже обслуживать второй протокол, и её очистка сломала бы рабочую
-  # конфигурацию, которую откат обязан сохранить.
-  if [ -s "$CREATED_ROUTES" ]; then
-    while read -r fam tb; do
-      [ -z "$fam" ] && continue
-      say "[rollback] removing local route added in this run (family=$fam table=$tb)"
-      route_del_table "$fam" "$tb"
-      if route_present "$fam" "$tb"; then
-        say "warning: rollback could not flush route table - recorded for retry"
-        echo "$fam $tb" >> "$STALE_ROUTES_LEFT"
-      fi
-    done < "$CREATED_ROUTES"
-  fi
+  while read -r fam mk tb pr; do
+    say "[rollback] removing rule added in this run (family=$fam mark=$mk table=$tb prio=$pr)"
+    rule_del_one "$fam" "$mk" "$tb" "$pr" own || rule_left "$fam" "$mk" "$tb" "$pr"
+  done < "$CREATED_RULES"
+  # Маршрут, который был до нас, нужен работающей конфигурации и остаётся.
+  while read -r fam tb; do
+    say "[rollback] removing local route added in this run (family=$fam table=$tb)"
+    route_del_one "$fam" "$tb" own || route_left "$fam" "$tb"
+  done < "$CREATED_ROUTES"
   return 0
-}
-
-remove_iprules(){
-  ip    rule del fwmark "$FWMARK_TCP/$FWMARK_TCP" lookup "$RTTAB_TCP" priority "$RULE_PRIO_TCP" 2>/dev/null || true
-  ip    rule del fwmark "$FWMARK_UDP/$FWMARK_UDP" lookup "$RTTAB_UDP" priority "$RULE_PRIO_UDP" 2>/dev/null || true
-  ip    route flush table "$RTTAB_TCP" 2>/dev/null || true
-  ip    route flush table "$RTTAB_UDP" 2>/dev/null || true
-  if [ "$IPV6_ENABLED" -eq 1 ]; then
-    ip -6 rule del fwmark "$FWMARK_TCP/$FWMARK_TCP" lookup "$RTTAB_TCP" priority "$RULE_PRIO_TCP" 2>/dev/null || true
-    ip -6 rule del fwmark "$FWMARK_UDP/$FWMARK_UDP" lookup "$RTTAB_UDP" priority "$RULE_PRIO_UDP" 2>/dev/null || true
-    ip -6 route flush table "$RTTAB_TCP" 2>/dev/null || true
-    ip -6 route flush table "$RTTAB_UDP" 2>/dev/null || true
-  fi
 }
 
 # emit_set_block: утилита для декларации nft-сетов
@@ -1280,36 +1447,19 @@ apply_nft(){
 
   PORT_MODE="${1:-$PORT_MODE_DEFAULT}"  # bypass|only
 
-  # Атомарная подмена одной транзакцией.
+  # Атомарная подмена одной транзакцией: удаление прежних таблиц и создание новой лежат в
+  # одном файле, который сначала проверяет `nft --check`. При любой ошибке работающая
+  # таблица остаётся нетронутой, перехват не прерывается.
   #
-  # Раньше рабочая таблица удалялась ЗДЕСЬ, до сборки и проверки нового
-  # конфига. Если потом `nft --check` падал, скрипт делал exit 1, но
-  # таблицы на роутере уже не было: перехват тихо выключался и весь трафик
-  # шёл мимо прокси (fail-open) без единого сообщения пользователю.
-  #
-  # Теперь удаление входит в тот же batch-файл, что и создание. Идиома
-  # "create-empty / delete / create-new" нужна, чтобы `delete` не падал,
-  # когда таблицы ещё нет (первый запуск). Весь файл сначала проверяется
-  # `nft --check` (проверено: rc=1 на битом конфиге, ничего не создаёт), и
-  # только потом применяется одной транзакцией: при ошибке старая рабочая
-  # таблица остаётся нетронутой.
-  # Пишем в файл, путь которого известен вызывающему коду (NFT_CONFIG),
-  # и НЕ ставим здесь собственный trap: раньше `trap ... EXIT INT TERM` в
-  # этой функции затирал trap, установленный start(), из-за чего по сигналу
-  # или на ветке с ошибкой утекали ruleset-файлы вызывающего.
+  # Свои таблицы удаляются по handle, а новая создаётся через `create`: если между проверкой
+  # и применением под этим именем появилась чужая, не применится ничего. nft 1.1.6 не
+  # забывает при этом прежние наборы и сверяет с ними новые, поэтому далее `destroy` по
+  # имени: в ядре к этому моменту таблицы уже нет, и чужую он не заденет.
+  # Собственный trap здесь не ставим: он затёр бы trap, установленный start().
   tmpfile="$NFT_CONFIG"
   {
-    # Если имя таблицы поменяли в UCI, старая таблица известна только из
-    # state. Удаляем её в ТОЙ ЖЕ транзакции: иначе она остаётся с активным
-    # prerouting-хуком и продолжает заворачивать трафик в TPROXY-порт,
-    # которого уже нет.
-    _old_tbl="$(state_get NFT_TABLE)"
-    if [ -n "$_old_tbl" ] && [ "$_old_tbl" != "$NFT_TABLE" ]; then
-      echo "table inet $_old_tbl {}"
-      echo "delete table inet $_old_tbl"
-    fi
-    echo "table inet $NFT_TABLE {}"
-    echo "delete table inet $NFT_TABLE"
+    own_tables | awk '{ print "delete table inet handle " $2; print "destroy table inet " $1 }'
+    echo "create table inet $NFT_TABLE { comment \"$OWNER_NOTE\"; }"
     echo "table inet $NFT_TABLE {"
     emit_lan_sets
     emit_set_block "bypass_cidrs"  "ipv4_addr" "flags interval;" "$BYPASS_CIDR4_SET"
@@ -1453,8 +1603,42 @@ commit_nft(){
   return 0
 }
 
-# remove_nft: удаление таблицы inet $NFT_TABLE (если есть)
-remove_nft(){ nft delete table inet "$NFT_TABLE" 2>/dev/null || true; }
+# remove_nft: удаление наших таблиц, под каким бы именем они ни работали.
+remove_nft(){
+  own_tables | while read -r _t _h; do nft delete table inet handle "$_h" 2>/dev/null || true; done
+}
+
+# tproxy_rules FILE: "протокол семейство порт" каждого правила перехвата из файла для nft
+# или из `nft list`. С need — только те, до которых может дойти трафик: семейство, целиком
+# выведенное из-под перехвата, и протокол со всеми портами в исключениях слушателя не требуют.
+tproxy_rules(){
+  awk -v need="${2:-}" '
+    function covered(list,   n, a, i, r, from, moved) {
+      n = split(list, a, /, */); from = 1
+      do {
+        moved = 0
+        for (i = 1; i <= n; i++) {
+          split(a[i], r, "-"); if (r[2] == "") r[2] = r[1]
+          if (r[1] + 0 <= from && r[2] + 0 >= from) { from = r[2] + 1; moved = 1 }
+        }
+      } while (moved && from <= 65535)
+      return from > 65535
+    }
+    { gsub(/[ \t]+/, " "); sub(/^ /, "") }
+    /^set / { set = $2 }
+    /^elements = / { sub(/^elements = \{ */, ""); sub(/ *\}.*/, ""); sets[set] = $0; next }
+    /^meta nfproto ipv[46] return/ { off[substr($3, 4)] = 1 }
+    /^ip6? daddr @[a-z0-9_]+ return/ {
+      s = sets[substr($3, 2)]
+      if (s ~ /(^|, )(0\.0\.0\.0|::)\/0(,|$)/) off[$1 == "ip" ? 4 : 6] = 1
+    }
+    /^(tcp|udp) dport @[a-z_]+ return/ { if (covered(sets[substr($3, 2)])) off[$1] = 1 }
+    / tproxy ip6? to / {
+      proto = /(^| )udp / ? "udp" : "tcp"; fam = / tproxy ip6 to / ? 6 : 4
+      port = $0; sub(/.* to [^ ]*:/, "", port); sub(/ .*/, "", port)
+      if (need == "" || !(proto in off) && !(fam in off)) print proto, fam, port
+    }' "$1"
+}
 
 # diag: человекочитаемая диагностика текущей конфигурации/правил
 diag(){
@@ -1517,10 +1701,21 @@ diag(){
   say "========================"
 }
 
-# has_prerouting_chain: проверка наличия цепочки prerouting в нашей таблице
+# has_prerouting_chain: работает ли НАША таблица. Чужая с тем же именем не в счёт.
 # Без 'nft -j' (JSON), т.к. в nft v1.1.1 этой опции ещё не было.
 has_prerouting_chain(){
-  nft list chain inet "$NFT_TABLE" prerouting >/dev/null 2>&1
+  _hp="$(nft -t list table inet "$NFT_TABLE" 2>/dev/null)" || return 1
+  case "$_hp" in *"comment \"$OWNER_NOTE\""*|*"set bypass_cidrs {"*) ;; *) return 1 ;; esac
+  case "$_hp" in *"chain prerouting {"*) return 0 ;; esac
+  return 1
+}
+
+# has_fwmark: есть ли метка в списке правил $_s_rules. Список читается один раз на
+# семейство адресов: status вызывается при каждом открытии страницы.
+has_fwmark(){
+  case "$_s_rules" in *"fwmark $1 "*|*"fwmark $1/"*|*"fwmark $1
+"*) return 0 ;; esac
+  return 1
 }
 
 # status: компактная проверка "жив/не жив" по ключевым артефактам
@@ -1534,11 +1729,15 @@ status(){
   # on a perfectly working setup. Compare the normalized form, the same way
   # rule_present() does.
   _s_mt="$(norm_mark "$FWMARK_TCP")"; _s_mu="$(norm_mark "$FWMARK_UDP")"
-  ip rule   | grep -q "fwmark $_s_mt" || { say "degraded (no IPv4 rule TCP)"; miss=1; }
-  ip rule   | grep -q "fwmark $_s_mu" || { say "degraded (no IPv4 rule UDP)"; miss=1; }
+  _s_rules="$(ip rule 2>/dev/null)
+"
+  has_fwmark "$_s_mt" || { say "degraded (no IPv4 rule TCP)"; miss=1; }
+  has_fwmark "$_s_mu" || { say "degraded (no IPv4 rule UDP)"; miss=1; }
   if [ "$IPV6_ENABLED" -eq 1 ]; then
-    ip -6 rule| grep -q "fwmark $_s_mt" || { say "degraded (no IPv6 rule TCP)"; miss=1; }
-    ip -6 rule| grep -q "fwmark $_s_mu" || { say "degraded (no IPv6 rule UDP)"; miss=1; }
+    _s_rules="$(ip -6 rule 2>/dev/null)
+"
+    has_fwmark "$_s_mt" || { say "degraded (no IPv6 rule TCP)"; miss=1; }
+    has_fwmark "$_s_mu" || { say "degraded (no IPv6 rule UDP)"; miss=1; }
   fi
   if [ "$miss" -eq 0 ]; then
     [ "$IPV6_ENABLED" -eq 1 ] && say "running" || say "running (IPv6 disabled)"
@@ -1560,6 +1759,8 @@ start(){
   # снятие ниже это оптимизация, а не условие корректности.
   lock_acquire || exit 1
   preflight
+  PORT_MODE_DEFAULT="$MODE"
+  model_take || exit 1
   # Жёсткая проверка: LAN_IFACES не должен быть пустым/состоять из одних пробелов/переводов строки.
   if [ -z "$(printf '%s' "$LAN_IFACES" | tr -d '[:space:]')" ]; then
     say "error: LAN_IFACES is empty (set e.g. LAN_IFACES='br-lan' or via UCI option ifaces)"; exit 1
@@ -1568,32 +1769,34 @@ start(){
   validate_tports    # (п.8)
   # Полная проверка входных данных ДО любых изменений сети.
   if ! validate_ifaces; then
+    # Проба не ждёт: отменённое не должно запуститься само.
+    [ -z "${TPM_TXN:-}" ] || exit 1
     # Интерфейс может подняться позже (wg0, tun0): hotplug повторит запуск.
     echo "$MODE" > "$PENDING_FILE" 2>/dev/null || true
     log "start postponed until the LAN interfaces appear: $LAN_IFACES"
     exit 1
   fi
   validate_all_lists || { say "aborting: fix the list files above and retry"; exit 1; }
-  # ВАЖНО: здесь НЕТ remove_nft. Раньше таблица сносилась прямо тут, до
-  # сборки и проверки нового конфига, поэтому любая ошибка валидации в
-  # apply_nft оставляла роутер вообще без таблицы — перехват молча
-  # отключался, трафик шёл мимо прокси. Теперь apply_nft подменяет таблицу
-  # одной транзакцией (create/delete/create в проверенном batch), и при
-  # неудачной валидации прежняя рабочая таблица остаётся на месте.
-  #
-  # Порядок здесь тоже важен: сначала ДОБАВЛЯЕМ новые policy-правила
-  # (операция аддитивная, старые продолжают работать), затем применяем
-  # nft, и только после его успеха снимаем устаревшие правила. Раньше
-  # правила сначала удалялись — и неудачный apply_nft оставлял систему
-  # без policy routing вообще.
+  # Чужое под нашими именами могло появиться и после проверки в LuCI.
+  owner_init
+  if [ -n "${TPM_RESTORE:-}" ] && ! table_ours "$NFT_TABLE" && printf '%s\n' "$NFT_SEEN" | grep -q "^$NFT_TABLE "; then
+    # Прежние правила важнее имени их таблицы.
+    say "warning: nft table inet $NFT_TABLE is taken, restoring the rules as ${NFT_TABLE}_restored"
+    NFT_TABLE="${NFT_TABLE}_restored"
+    sed -i "s/^NFT_TABLE=.*/NFT_TABLE=$NFT_TABLE/" "$RUNDIR/model/params"
+  fi
+  MOVED_TCP=""; MOVED_UDP=""
+  [ -z "${TPM_RESTORE:-}" ] || restore_tables
+  foreign_objects || { say "aborting: nothing was changed"; exit 1; }
+  # Порядок важен: сначала ДОБАВЛЯЕМ новые policy-правила (старые продолжают работать),
+  # затем одной транзакцией подменяем таблицу nft и только после её успеха снимаем
+  # устаревшие правила. Ошибка на любом шаге оставляет прежний перехват работающим.
   # Явная уборка на КАЖДОЙ ветке выхода вместо опоры на trap: apply_nft
   # ставит собственный trap и в конце снимает его через `trap - EXIT`,
   # затирая наш — на ветках с ошибкой файлы иначе утекают в /tmp.
   # Убираем каталог целиком: все временные файлы этого запуска лежат внутри.
   rules_cleanup(){ [ -n "$RUNDIR" ] && rm -rf "$RUNDIR" 2>/dev/null; return 0; }
   trap 'rules_cleanup' INT TERM
-  : > "$STALE_LEFT"; : > "$STALE_ROUTES_LEFT"; : > "$STALE_NFT_LEFT"
-  retry_recorded_stale
   # Сначала собираем и ПРОВЕРЯЕМ nft-конфиг — до единого изменения в сети.
   # Раньше правила уже добавлялись, и невалидный конфиг приходилось
   # откатывать; теперь при ошибке валидации сеть вообще не трогается.
@@ -1605,25 +1808,39 @@ start(){
     rules_cleanup
     exit 1
   fi
-  if ! apply_iprules; then
-    say "policy routing setup failed - rolling back"
-    rollback_created_rules
-    persist_leftovers_to_recovery || \
-      say "WARNING: leftover objects could not be recorded; they are now untracked"
+  # Чего нельзя записать, то потом нельзя и снять. Откату это не препятствие.
+  if ! owned_begin && [ -z "${TPM_RESTORE:-}" ]; then
+    say "aborting: nothing was changed"
     rules_cleanup
     exit 1
   fi
+  if ! apply_iprules; then
+    say "policy routing setup failed - rolling back"
+    rollback_created_rules
+    rules_cleanup
+    exit 1
+  fi
+  # С этого места и до записи новой модели неизвестно, чем построены правила: прерванный
+  # запуск не должен выглядеть так, будто работает прежняя.
+  rm -rf "$APPLIED_DIR.before"
+  [ ! -d "$APPLIED_DIR" ] || mv "$APPLIED_DIR" "$APPLIED_DIR.before" 2>/dev/null || true
   if ! commit_nft; then
+    [ ! -d "$APPLIED_DIR.before" ] || mv "$APPLIED_DIR.before" "$APPLIED_DIR" 2>/dev/null || true
     say "nft apply failed - rolling back only what this run created"
     rollback_created_rules
-    persist_leftovers_to_recovery || \
-      say "WARNING: leftover objects could not be recorded; they are now untracked"
     rules_cleanup
     exit 1
   fi
   remove_iprules_delta
+  # Что действительно нужно от ядра прокси этим правилам.
+  tproxy_rules "$NFT_CONFIG" need > "$RUNDIR/model/needs" || true
   rm -f "$PENDING_FILE" 2>/dev/null || true
   echo "$_lan_sig $MODE" > "$LAN_SIG_FILE" 2>/dev/null || true
+  # Устаревшая модель хуже отсутствующей: по ней восстановили бы не то, что работало.
+  rm -rf "$APPLIED_DIR" "$APPLIED_DIR.before"
+  mv "$RUNDIR/model" "$APPLIED_DIR" 2>/dev/null || {
+    rm -rf "$APPLIED_DIR"; say "warning: the applied settings could not be recorded in $APPLIED_DIR"; }
+  model_unuse
   # Только предупреждение: при загрузке ядро прокси стартует позже этого скрипта.
   port_listening "$TPORT_TCP" || \
     log "warning: nothing listens on TPROXY port $TPORT_TCP yet; intercepted LAN traffic has no way out until the proxy engine starts"
@@ -1641,11 +1858,9 @@ start(){
   if [ "$_sw_rc" -eq 1 ]; then
     say "WARNING: primary runtime state could not be written; recorded in $RECOVERY_FILE instead"
   elif [ "$_sw_rc" -ne 0 ]; then
-    # Ни основной state, ни recovery. Конфигурация применена, но следующий
-    # запуск не будет знать, что именно вычищать — это degraded-состояние,
-    # и молчать о нём нельзя.
+    # Ни основной state, ни recovery. Созданное записано в $OWNED_FILE, следующий запуск
+    # найдёт его и так, но молчать об этом нельзя.
     say "ERROR: configuration applied but NEITHER $STATE_FILE NOR $RECOVERY_FILE could be written"
-    say "       cleanup on the next start/stop will be incomplete"
     rules_cleanup; trap - INT TERM
     lock_release
     diag
@@ -1656,106 +1871,37 @@ start(){
   diag
 }
 
-# stop: полная деинициализация и диагностика остаточного состояния.
-# Чистим и по ТЕКУЩЕМУ UCI, и по сохранённому state: если идентификаторы
-# успели поменять между start и stop, объекты предыдущего запуска известны
-# только из state, и без него они остались бы висеть навсегда.
+# stop: снимает всё, что создали этот скрипт и его прежние версии. Настройки не нужны: они
+# могли измениться после start. Чужое с теми же именами и номерами остаётся, как и то, о чём
+# нет записи.
 stop(){
   lock_acquire || exit 1
   rundir_init
   rm -f "$PENDING_FILE" "$LAN_SIG_FILE" 2>/dev/null || true
-  # Снимаем фактически применённые значения ДО любого удаления: после
-  # teardown state может быть уже переписан, а UCI мог измениться — писать
-  # в state текущий UCI вместо реально применённых объектов означало бы
-  # запомнить не то, что осталось в системе.
-  _a_tbl="$(state_get NFT_TABLE)"
-  _a_fwt="$(state_get FWMARK_TCP)"; _a_fwu="$(state_get FWMARK_UDP)"
-  _a_rtt="$(state_get RTTAB_TCP)";  _a_rtu="$(state_get RTTAB_UDP)"
-  _a_pt="$(state_get RULE_PRIO_TCP)"; _a_pu="$(state_get RULE_PRIO_UDP)"
-  # IPv6-флаг тоже снимаем ДО teardown: при неполном stop в state должен
-  # попасть тот режим, при котором объекты были созданы, а не текущий UCI —
-  # иначе следующий запуск не будет знать, что нужно чистить v6-объекты.
-  _a_v6="$(state_get IPV6_ENABLED)"
-  [ -n "$_a_v6" ] || _a_v6="$IPV6_ENABLED"
-
-  # Все три списка инициализируются ДО retry_recorded_stale: тот дописывает
-  # в них объекты, пережившие повторное удаление, и без предварительной
-  # инициализации его результаты либо терялись, либо смешивались с
-  # содержимым от прошлого запуска.
-  : > "$STALE_LEFT" 2>/dev/null || true
-  : > "$STALE_ROUTES_LEFT" 2>/dev/null || true
-  : > "$STALE_NFT_LEFT" 2>/dev/null || true
-
-  remove_nft
-  [ -n "$_a_tbl" ] && [ "$_a_tbl" != "$NFT_TABLE" ] && \
-    nft delete table inet "$_a_tbl" 2>/dev/null || true
-  remove_iprules
-  iprules_del_set "$_a_fwt" "$_a_fwu" "$_a_rtt" "$_a_rtu" "$_a_pt" "$_a_pu"
-  retry_recorded_stale
-
-  # Подтверждаем фактическое отсутствие ВСЕХ типов объектов: таблиц,
-  # правил и маршрутов обоих семейств. Раньше маршруты не проверялись, и
-  # незачищенная таблица маршрутов молча терялась из учёта.
-  # STALE_NFT_LEFT здесь НЕ обнуляется: в нём уже могут лежать таблицы,
-  # пережившие retry_recorded_stale, и их нужно сохранить.
+  rm -rf "$APPLIED_DIR" "$APPLIED_DIR.before" 2>/dev/null || true
+  owner_init
+  : > "$RULESET_NEW"
+  ours_before
   _left=0
-  for _t in "$NFT_TABLE" "$_a_tbl"; do
-    [ -n "$_t" ] || continue
-    if nft list table inet "$_t" >/dev/null 2>&1; then
-      say "warning: nft table $_t is still present after stop"
-      # Записываем КАЖДУЮ уцелевшую таблицу: раньше сохранялась только
-      # последняя, и если пережили обе (текущая из UCI и записанная в
-      # state), одна из них теряла всякий учёт.
-      grep -qx "$_t" "$STALE_NFT_LEFT" 2>/dev/null || echo "$_t" >> "$STALE_NFT_LEFT"
-      _left=1
-    fi
+  # Записи нет, а таблица работала: правила и маршруты с нашим номером протокола могут быть
+  # и нашими, но это уже не доказать.
+  [ -n "$OWN_KNOWN" ] || [ -z "$(own_tables)" ] || say "warning: there is no record of what TPROXY has created; policy rules and routes with protocol $OWNER_PROTO are left as they are"
+  remove_nft
+  while read -r fam mk tb pr; do
+    rule_del_one "$fam" "$mk" "$tb" "$pr" || { rule_left "$fam" "$mk" "$tb" "$pr"; _left=1; }
+  done < "$RULESET_OLD"
+  while read -r fam tb; do
+    route_del_one "$fam" "$tb" || { route_left "$fam" "$tb"; _left=1; }
+  done < "$RULESET_OLD.routes"
+  NFT_SEEN="$(nft_scan)"
+  for _t in $(own_tables | cut -d' ' -f1); do
+    say "warning: nft table $_t is still present after stop"; _left=1
   done
-  for _fam in 4 6; do
-    for _set in "$_a_fwt $_a_rtt $_a_pt" "$_a_fwu $_a_rtu $_a_pu"; do
-      set -- $_set
-      [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || continue
-      if rule_present "$_fam" "$1" "$2" "$3"; then
-        say "warning: policy rule still present after stop (family=$_fam mark=$1 table=$2)"
-        echo "$_fam $1 $2 $3" >> "$STALE_LEFT"; _left=1
-      fi
-      if route_present "$_fam" "$2"; then
-        say "warning: route table $2 still populated after stop (family=$_fam)"
-        grep -qx "$_fam $2" "$STALE_ROUTES_LEFT" 2>/dev/null || echo "$_fam $2" >> "$STALE_ROUTES_LEFT"
-        _left=1
-      fi
-    done
-  done
-
-  # Учитываем и то, что осталось после retry_recorded_stale: иначе объекты,
-  # пережившие повторное удаление, считались бы вычищенными и state/recovery
-  # удалялись бы вместе с последним знанием о них.
-  [ -s "$STALE_LEFT" ] && _left=1
-  [ -s "$STALE_ROUTES_LEFT" ] && _left=1
-  [ -s "$STALE_NFT_LEFT" ] && _left=1
-
   if [ "$_left" -eq 0 ]; then
-    rm -f "$STATE_FILE" "$RECOVERY_FILE" 2>/dev/null || true
+    rm -f "$STATE_FILE" "$RECOVERY_FILE" "$OWNED_FILE" 2>/dev/null || true
   else
+    # Файлы остаются: по ним следующий запуск узнает то, что не удалось снять.
     say "warning: keeping runtime state - some objects could not be removed"
-    # Пишем ИМЕННО оставшиеся применённые значения, а не текущий UCI.
-    # NFT_TABLE берём первой из уцелевших; остальные всё равно попадут в
-    # state как STALE_NFT, который пишет state_write.
-    _first_left_tbl="$(head -n1 "$STALE_NFT_LEFT" 2>/dev/null)"
-    _sw_rc=0
-    NFT_TABLE="${_first_left_tbl:-$_a_tbl}" \
-    FWMARK_TCP="$_a_fwt" FWMARK_UDP="$_a_fwu" \
-    RTTAB_TCP="$_a_rtt" RTTAB_UDP="$_a_rtu" \
-    RULE_PRIO_TCP="$_a_pt" RULE_PRIO_UDP="$_a_pu" \
-    IPV6_ENABLED="$_a_v6" \
-      state_write || _sw_rc=$?
-    if [ "$_sw_rc" -eq 1 ]; then
-      say "WARNING: leftover objects recorded in $RECOVERY_FILE (primary state unavailable)"
-    elif [ "$_sw_rc" -ne 0 ]; then
-      # Раньше результат глотался через `|| true`, и пользователь получал
-      # сообщение о сохранённом состоянии, которого на диске нет.
-      say "ERROR: objects survived stop and NEITHER state file could be written"
-      say "       these objects are now untracked: inspect nft and ip rule manually"
-    fi
   fi
   [ -n "$RUNDIR" ] && rm -rf "$RUNDIR" 2>/dev/null
   lock_release
@@ -1787,17 +1933,207 @@ refresh(){
   start "$_r_mode"
 }
 
+# reapply: те же правила ещё раз, например после обновления пакета. Сохранённые, но
+# не применённые настройки остаются неприменёнными.
+reapply(){ start "$PORT_MODE_DEFAULT"; }
+
+# restore_tables: таблица маршрутов, которой пользовались прежние правила, занята тем, что
+# ведёт не туда. Чужое остаётся, а прежние правила получают свободную таблицу до следующего
+# start: оставить сеть без них хуже, чем сменить номер.
+restore_tables(){
+  for _x in TCP UDP; do
+    eval "_t=\$RTTAB_$_x"; _t="$(rt_number "$_t")"
+    [ "$(route_use 4 "$_t")" = busy ] || { [ "$IPV6_ENABLED" -eq 1 ] && [ "$(route_use 6 "$_t")" = busy ]; } || continue
+    if [ "$_x" = UDP ] && [ "$MOVED_TCP" = "$_t" ]; then _n="$RTTAB_TCP"
+    else
+      [ "$_t" -lt 100000 ] && _n=$((_t + 1000)) || _n=1000
+      _end=$((_n + 100))
+      until spare_table "$_n"; do _n=$((_n + 1)); [ "$_n" -lt "$_end" ] || break; done
+      [ "$_n" -lt "$_end" ] || continue
+      say "warning: routing table $_t is used by someone else and is left as it is, the restored rules use table $_n until the next start"
+    fi
+    eval "RTTAB_$_x=\$_n; MOVED_$_x=\$_t"
+    sed -i "s/^RTTAB_$_x=.*/RTTAB_$_x=$_n/" "$RUNDIR/model/params"
+  done
+}
+# spare_table TABLE: своя с прошлой попытки или пустая, на которую никто не ссылается.
+spare_table(){
+  case "$(route_use 4 "$1") $(route_use 6 "$1")" in
+    "own own"|"own free"|"free own") return 0 ;;
+    "free free") ! { ip -N -4 rule show; ip -N -6 rule show; } 2>/dev/null | grep -qE " lookup $1( |\$)" ;;
+    *) return 1 ;;
+  esac
+}
+
+# foreign_objects: не занято ли кем-то ещё то, что нужно этим настройкам. Только чтение;
+# owner_init уже выполнен. Уже работающее наше правило или маршрут занятостью не считается:
+# чужая запись рядом с ним не мешает ни нам, ни ей. Чужой маршрут, который ведёт туда же,
+# годится, если эту таблицу уже используют работающие правила или работающих правил нет;
+# переходить на такую таблицу не предлагается.
+foreign_objects(){
+  _bad=0
+  if printf '%s\n' "$NFT_SEEN" | grep -q "^$NFT_TABLE " && ! table_ours "$NFT_TABLE"; then
+    say "error: nft table inet $NFT_TABLE already exists and does not belong to TPROXY"; _bad=1
+  fi
+  _alone="${TPM_RESTORE:-}"; [ -n "$_alone" ] || [ -n "$(own_tables)" ] || _alone=1
+  desired_rules > "$RULESET_NEW"
+  while read -r _f _m _t _p; do
+    case "$_t" in 0|253|254|255) say "error: routing table $_t is a system table"; _bad=1; continue ;; esac
+    _use="$(route_use "$_f" "$_t")"
+    if [ "$_use" = same ] && [ -z "$_alone" ] && ! state_rules | grep -q "^$_f [^ ]* $_t "; then _use=busy; fi
+    # Откат уже выбрал таблицу, см. restore_tables.
+    if [ "$_use" = busy ] && [ -z "${TPM_RESTORE:-}" ]; then
+      say "error: routing table $_t is already in use (IPv$_f)"; _bad=1
+    fi
+    rule_present "$_f" "$_m" "$_t" "$_p" || case "$(rule_taken "$_f" "$_m" "$_t" "$_p")" in
+      same) [ -n "$_alone" ] || { say "error: a policy rule for mark $_m and routing table $_t already exists and does not belong to TPROXY (IPv$_f)"; _bad=1; } ;;
+      # Откат возвращает правила и так, а о том, что они не работают, скажет verify.
+      before) [ -n "${TPM_RESTORE:-}" ] || { say "error: another policy rule takes the packets with mark $_m first (IPv$_f)"; _bad=1; } ;;
+    esac
+  done < "$RULESET_NEW"
+  return "$_bad"
+}
+
+# rule_taken FAM MARK TABLE PRIO: чужое правило, с которым наше не сработает: same — точно
+# такое же, before — без дополнительных условий забирает пакеты с нашей меткой раньше и ведёт
+# их не на lo. Такое же с нашим номером протокола делает то же, что наше.
+rule_taken(){
+  ip -N "$(ip_fam "$1")" rule show 2>/dev/null | while read -r _p _from _all _fw _mm _look _t _rest; do
+    [ "$_from $_all $_fw $_look" = "from all fwmark lookup" ] || continue
+    _p="${_p%:}"
+    case "$_rest" in ''|"proto "*) ;; *) continue ;; esac
+    if [ "$_p $_mm $_t" = "$4 $2/$2 $3" ]; then
+      [ "$_rest" = "proto $OWNER_PROTO" ] || echo same
+      break
+    fi
+    [ "$_rest" != "proto $OWNER_PROTO" ] || ! has_line "$OWN_RULES" "$1 ${_mm%/*} $_t $_p" || [ "${_mm%/*}" != "${_mm#*/}" ] || continue
+    _v="${_mm%/*}"; _k="${_mm#*/}"; [ "$_k" != "$_mm" ] || _k=0xffffffff
+    if [ "$_p" -le "$4" ] && [ "$(( $2 & _k ))" -eq "$(( _v ))" ] && [ "$_t" != "$3" ] && ! route_works "$1" "$_t"; then echo before; break; fi
+  done
+}
+
+# check_objects: только занятость имён и номеров; остальное настройкам, которые пока лишь
+# сохраняют, не помеха.
+check_objects(){
+  preflight
+  trap 'rm -rf "$RUNDIR"' EXIT
+  validate_marks
+  owner_init
+  foreign_objects || exit 1
+  exit 0
+}
+
+# check: годится ли модель TPM_MODEL. Проверки те же, что у start; ни правила, ни
+# state, ни отложенный запуск не меняются. Печатает, какие порты должно слушать ядро:
+# "needs протокол семейство порт".
+check(){
+  preflight
+  model_take || exit 1
+  trap 'rm -rf "$RUNDIR"' EXIT
+  validate_marks
+  validate_tports
+  _failed=0
+  validate_ifaces || _failed=1
+  validate_all_lists || _failed=1
+  owner_init
+  foreign_objects || _failed=1
+  [ "$_failed" -eq 0 ] || exit 1
+  apply_nft "$PORT_MODE_DEFAULT" && check_nft || exit 1
+  tproxy_rules "$NFT_CONFIG" need | sed 's/^/needs /'
+  exit 0
+}
+
+# verify: работает ли именно модель TPM_MODEL и нет ли других наших объектов.
+verify(){
+  _failed=0
+  owner_init
+  # Без модели: перехват должен быть выключен.
+  [ -n "${TPM_MODEL:-}" ] || { verify_only "" "" || _failed=1; exit "$_failed"; }
+  [ -z "${TPM_RESTORE:-}" ] || table_ours "$NFT_TABLE" || ! table_ours "${NFT_TABLE}_restored" || NFT_TABLE="${NFT_TABLE}_restored"
+  # Откат мог сменить занятую таблицу маршрутов: тогда state называет и прежний номер.
+  if [ -n "${TPM_RESTORE:-}" ]; then for _x in TCP UDP; do
+    eval "_t=\$RTTAB_$_x"
+    [ "$(state_get "MOVED_$_x")" != "$(rt_number "$_t")" ] || eval "RTTAB_$_x=\$(state_get RTTAB_$_x)"
+  done; fi
+  _live=""
+  ! table_ours "$NFT_TABLE" || _live="$(nft -t list table inet "$NFT_TABLE" 2>/dev/null)" || _live=""
+  case "$_live" in
+    *"chain prerouting {"*)
+      _want="tcp udp"
+      if [ "$PORT_MODE_DEFAULT" = only ]; then
+        model_use "$TPM_MODEL"; parse_ports_file; model_unuse
+        _want="${PORTS_TCP_SET:+tcp} ${PORTS_UDP_SET:+udp}"
+      fi
+      _have="$(printf '%s\n' "$_live" | tproxy_rules -)"
+      for _proto in $_want; do
+        [ "$_proto" = tcp ] && _port="$TPORT_TCP" || _port="$TPORT_UDP"
+        has_line "$_have" "$_proto 4 $_port" || { say "error: no IPv4 $_proto interception to port $_port"; _failed=1; }
+        [ "$IPV6_ENABLED" -ne 1 ] || has_line "$_have" "$_proto 6 $_port" || { say "error: no IPv6 $_proto interception to port $_port"; _failed=1; }
+      done
+      [ "$IPV6_ENABLED" -eq 1 ] || case "$_live" in *"tproxy ip6 "*) say "error: IPv6 is still intercepted"; _failed=1 ;; esac ;;
+    *) say "error: nft chain inet $NFT_TABLE prerouting is missing"; _failed=1 ;;
+  esac
+  _mine="$(desired_rules)"
+  _ifs="$IFS"; IFS='
+'
+  for _r in $_mine; do
+    IFS="$_ifs"; set -- $_r
+    rule_present "$1" "$2" "$3" "$4" || has_line "$_rp" mark || { say "error: policy rule is missing (family=$1 mark=$2 table=$3)"; _failed=1; }
+    route_works "$1" "$3" || { say "error: local route is missing (family=$1 table=$3)"; _failed=1; }
+    # Правило на месте, но пакеты до него не доходят. Спрашивает только проба: работающим
+    # настройкам, которые она заменит, это не упрёк.
+    [ -z "${TPM_TXN:-}" ] || [ "$(rule_taken "$1" "$2" "$3" "$4")" != before ] || { say "error: another policy rule takes the packets with mark $2 first (IPv$1)"; _failed=1; }
+  done
+  IFS="$_ifs"
+  verify_only "$NFT_TABLE" "$_mine" || _failed=1
+  exit "$_failed"
+}
+
+# verify_only TABLE RULES: других наших объектов, например от другой модели, быть не должно.
+verify_only(){
+  _left=0
+  for _t in $(own_tables | cut -d' ' -f1); do
+    [ "$_t" = "$1" ] || { say "error: nft table $_t is still present"; _left=1; }
+  done
+  _more="$(printf '%s\n' "$OWN_RULES" | while read -r _f _m _t _p; do
+    [ -n "$_p" ] && ! has_line "$2" "$_f $_m $_t $_p" && rule_present "$_f" "$_m" "$_t" "$_p" && echo "$_f $_m $_t $_p"; done || true)"
+  [ -z "$_more" ] || { say "error: policy rules are still present: $(echo "$_more" | tr '\n' ';')"; _left=1; }
+  _keep="$(printf '%s\n' "$2" | awk 'NF == 4 { print $1, $3 }')"
+  _more="$(printf '%s\n' "$OWN_ROUTES" | while read -r _f _t; do
+    [ -n "$_t" ] && ! has_line "$_keep" "$_f $_t" && [ "$(route_use "$_f" "$_t")" = own ] && echo "$_f $_t"; done || true)"
+  [ -z "$_more" ] || { say "error: local routes are still present: $(echo "$_more" | tr '\n' ';')"; _left=1; }
+  return "$_left"
+}
+
 # ===== MAIN =====
-# Загрузка UCI-конфига (если есть точная секция tproxy-manager.main) — без grep по всему uci show
-if command -v uci >/dev/null 2>&1; then
+parse_args "$@"
+
+# Блокировка берётся ДО чтения настроек: процесс, прочитавший их и потом ждавший
+# очереди, применил бы устаревшее поверх свежего.
+case "$SET_CMD" in
+  start|stop|restart|refresh|reapply)
+    lock_acquire || exit 1
+    trap 'lock_release' EXIT
+    # refresh работающих правил перестраивает их же, в том числе и пробу.
+    { [ "$SET_CMD" = refresh ] && [ ! -f "$PENDING_FILE" ]; } || txn_gate || exit 3 ;;
+esac
+
+# Чем правила построены сейчас, известно из модели; настройки на диске могли измениться.
+case "$SET_CMD" in
+  status|diag|reapply) ! model_ok "$APPLIED_DIR" || TPM_MODEL="$APPLIED_DIR" ;;
+  refresh) [ -f "$PENDING_FILE" ] || ! model_ok "$APPLIED_DIR" || TPM_MODEL="$APPLIED_DIR" ;;
+esac
+
+if [ -n "${TPM_MODEL:-}" ]; then
+  model_load "$TPM_MODEL" || exit 1
+elif command -v uci >/dev/null 2>&1; then
+  # Загрузка UCI-конфига (если есть точная секция tproxy-manager.main) — без grep по всему uci show
   cfg_load
   if [ "$CFG_LOADED" = 1 ]; then
     load_uci
   fi
 fi
-
-# Разбор аргументов и выполнение команды
-parse_args "$@"
+SET_MODE="${MODE_ARG:-$PORT_MODE_DEFAULT}"
 
 case "$SET_CMD" in
   start)   start "$SET_MODE" ;;
@@ -1806,4 +2142,11 @@ case "$SET_CMD" in
   status)  status ;;
   diag)    diag ;;
   refresh) refresh ;;
+  reapply) reapply ;;
+  # Для пробного применения; ничего не меняют.
+  check)   check ;;
+  check-objects) check_objects ;;
+  check-list) validate_list_file "$TPM_LIST_COPY" "$CMD_ARG" "$TPM_LIST_PATH" ;;
+  model)   model_build "$CMD_ARG" ;;
+  verify)  verify ;;
 esac

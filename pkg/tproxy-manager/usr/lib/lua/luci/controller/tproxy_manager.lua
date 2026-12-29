@@ -546,6 +546,83 @@ function action_dpi()
     http.write(require("luci.jsonc").stringify(payload))
 end
 
+-- The trial apply of TPROXY settings: GET tells its state, POST with the session token
+-- starts, confirms or undoes it. Without scripts the answer is a redirect to the page.
+function action_trial()
+    local disp = require "luci.dispatcher"
+    local view = require "tproxy_manager.safe_apply_view"
+    if http.header then http.header("Cache-Control", "no-store") end
+    local err
+    if http.getenv("REQUEST_METHOD") == "POST" then
+        local token = csrf_token()
+        local given = http.formvalue("token")
+        if type(given) == "table" then given = given[1] end
+        if token == "" or given ~= token then
+            http.status(403, "Forbidden")
+            http.prepare_content("text/plain")
+            http.write("")
+            return
+        end
+        err = view.act(http.formvalue("_trial"), _)
+        if http.formvalue("ajax") ~= "1" then
+            local tab = http.formvalue("tab")
+            if type(tab) == "table" then tab = tab[1] end
+            if err then
+                utils.make_temp_message_store("/tmp/tproxy_manager_last_error", "/tmp/tproxy_manager_last_info", 60).set_err(err)
+            end
+            http.redirect(disp.build_url("admin", "network", "tproxy_manager") .. "?tab=" ..
+                (tostring(tab or ""):match("^%l+$") or "tproxy"))
+            return
+        end
+    end
+    http.prepare_content("application/json")
+    http.write(require("luci.jsonc").stringify(view.answer(err, _, pcdata)))
+end
+
+-- One page of the link list for the Watchdog tab, or the text of the links file for its
+-- editor. Read-only; under "admin", so it requires a LuCI session.
+function action_links()
+    local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
+    local get = utils.main_options(uci, PKG)
+    if http.header then http.header("Cache-Control", "no-store") end
+    if http.formvalue("editor") == "1" then
+        local e, why = list.editor_text(get("watchdog_links_file", DEFAULT_LINKS_FILE))
+        if not e then
+            http.status(500, "Internal Server Error")
+            e = { error = tostring(why) }
+        end
+        http.prepare_content("application/json")
+        http.write(require("luci.jsonc").stringify(e))
+        return
+    end
+    local base = require("luci.dispatcher").build_url("admin", "network", "tproxy_manager") .. "?tab=watchdog&"
+    local data, p = list.collect(get), list.params(http.formvalue)
+    http.prepare_content("text/html; charset=utf-8")
+    http.write(list.html(data, p, list.view(data, p), function(q) return base .. q .. "#wd-links-bar" end))
+end
+
+-- The system log for the block of the TPROXY and engine tabs, asked for when it is
+-- opened. POST with the session token clears it.
+function action_syslog()
+    local syslog = require "tproxy_manager.syslog"
+    if http.header then http.header("Cache-Control", "no-store") end
+    local failed
+    if http.getenv("REQUEST_METHOD") == "POST" then
+        local token = csrf_token()
+        if token == "" or http.formvalue("token") ~= token or http.formvalue("clear") ~= "1" then
+            http.status(403, "Forbidden")
+            http.prepare_content("text/plain")
+            http.write("")
+            return
+        end
+        if not syslog.clear() then failed = _("Failed to clear the log.") end
+    end
+    local r = syslog.read()
+    if failed then r.message = failed end
+    http.prepare_content("application/json")
+    http.write(require("luci.jsonc").stringify(r))
+end
+
 function index()
     if not fs.access("/etc/config/tproxy-manager") then
         entry({"admin","network","tproxy_manager"}, firstchild(), _("TPROXY Manager"), 90)
@@ -556,6 +633,9 @@ function index()
     entry({"admin","network","tproxy_manager_backup_upload"}, call("action_backup_upload"), nil).leaf = true
     entry({"admin","network","tproxy_manager_journal"}, call("action_journal_data"), nil).leaf = true
     entry({"admin","network","tproxy_manager_scan"}, call("action_scan_progress"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_links"}, call("action_links"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_syslog"}, call("action_syslog"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_trial"}, call("action_trial"), nil).leaf = true
     entry({"admin","network","tproxy_manager_dpi"}, call("action_dpi"), nil).leaf = true
     entry({"tproxy-manager","happ-capture"}, call("action_happ_capture"), nil).leaf = true
     entry({"tproxy-manager","subscription"}, call("action_subscription_share"), nil).leaf = true

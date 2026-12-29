@@ -496,6 +496,7 @@ dpi_main() {
         dpi-forget) dpi_store forget "${2:-}" || dpi_refuse failed no_space ;;
         dpi-forget-link) dpi_valid_hex "${2:-}" 32 && dpi_store use "$2" ;;
         dpi-move) dpi_store move "${2:-}" "${3:-}" ;;
+        dpi-copy) dpi_store move "${2:-}" "${3:-}" copy ;;
         dpi-status) dpi_status "${2:-}" "${3:-}" ;;
         dpi-cancel) dpi_cancel "${2:-}" ;;
         dpi-clear) dpi_clear "${2:-}" ;;

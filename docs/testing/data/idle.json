@@ -1,0 +1,354 @@
+[
+ {
+  "label": "cand25",
+  "check running": true,
+  "clients": 2,
+  "errors": 0,
+  "available_kib": 136556,
+  "oom": 0,
+  "page_n": 53,
+  "page_p50": 53.4,
+  "page_p95": 70.1,
+  "scan_n": 106,
+  "scan_p50": 8.9,
+  "scan_p95": 13.2
+ },
+ {
+  "label": "cand25",
+  "idle_seconds": 300,
+  "alone": {
+   "cpu_ticks": [
+    501,
+    503
+   ],
+   "forks": [
+    3590,
+    3606
+   ],
+   "sectors": [
+    448,
+    26904
+   ],
+   "tmp": [
+    482,
+    482
+   ],
+   "procs": [
+    87,
+    83
+   ],
+   "available_kib": [
+    143748,
+    144144
+   ],
+   "uhttpd_rss_kib": [
+    1664,
+    1664
+   ]
+  },
+  "with_page": {
+   "cpu_ticks": [
+    503,
+    1256
+   ],
+   "forks": [
+    3606,
+    5757
+   ],
+   "sectors": [
+    26904,
+    34128
+   ],
+   "tmp": [
+    482,
+    484
+   ],
+   "procs": [
+    83,
+    84
+   ],
+   "available_kib": [
+    144144,
+    139484
+   ],
+   "uhttpd_rss_kib": [
+    1664,
+    1688
+   ]
+  },
+  "browser": {
+   "label": "cand25",
+   "watchdog visible, requests": 0,
+   "watchdog hidden, requests": 0,
+   "tproxy visible, requests": 0,
+   "tproxy hidden, requests": 0,
+   "cycles": 100,
+   "bad answers": 0,
+   "script errors": 0
+  }
+ },
+ {
+  "label": "cand24",
+  "check running": true,
+  "clients": 2,
+  "errors": 0,
+  "available_kib": 124992,
+  "oom": 0,
+  "page_n": 50,
+  "page_p50": 62.4,
+  "page_p95": 105.5,
+  "scan_n": 100,
+  "scan_p50": 10.1,
+  "scan_p95": 12.7
+ },
+ {
+  "label": "cand24",
+  "idle_seconds": 300,
+  "alone": {
+   "cpu_ticks": [
+    563,
+    570
+   ],
+   "forks": [
+    3538,
+    3554
+   ],
+   "sectors": [
+    448,
+    33448
+   ],
+   "tmp": [
+    481,
+    481
+   ],
+   "procs": [
+    78,
+    75
+   ],
+   "available_kib": [
+    140876,
+    140924
+   ],
+   "uhttpd_rss_kib": [
+    1608,
+    1608
+   ]
+  },
+  "with_page": {
+   "cpu_ticks": [
+    570,
+    1476
+   ],
+   "forks": [
+    3554,
+    5703
+   ],
+   "sectors": [
+    33448,
+    33448
+   ],
+   "tmp": [
+    481,
+    483
+   ],
+   "procs": [
+    75,
+    74
+   ],
+   "available_kib": [
+    140924,
+    136084
+   ],
+   "uhttpd_rss_kib": [
+    1608,
+    1636
+   ]
+  },
+  "browser": {
+   "label": "cand24",
+   "watchdog visible, requests": 0,
+   "watchdog hidden, requests": 0,
+   "tproxy visible, requests": 0,
+   "tproxy hidden, requests": 0,
+   "cycles": 100,
+   "bad answers": 0,
+   "script errors": 0
+  }
+ },
+ {
+  "label": "base25",
+  "check running": true,
+  "clients": 2,
+  "errors": 0,
+  "available_kib": 129444,
+  "oom": 0,
+  "page_n": 49,
+  "page_p50": 129.4,
+  "page_p95": 226.3,
+  "scan_n": 98,
+  "scan_p50": 8.8,
+  "scan_p95": 16.5
+ },
+ {
+  "label": "base25",
+  "idle_seconds": 300,
+  "alone": {
+   "cpu_ticks": [
+    519,
+    520
+   ],
+   "forks": [
+    3764,
+    3779
+   ],
+   "sectors": [
+    456,
+    17368
+   ],
+   "tmp": [
+    466,
+    466
+   ],
+   "procs": [
+    88,
+    83
+   ],
+   "available_kib": [
+    147068,
+    143860
+   ],
+   "uhttpd_rss_kib": [
+    1676,
+    1676
+   ]
+  },
+  "with_page": {
+   "cpu_ticks": [
+    520,
+    1942
+   ],
+   "forks": [
+    3779,
+    15643
+   ],
+   "sectors": [
+    17368,
+    17368
+   ],
+   "tmp": [
+    466,
+    468
+   ],
+   "procs": [
+    83,
+    84
+   ],
+   "available_kib": [
+    143860,
+    134712
+   ],
+   "uhttpd_rss_kib": [
+    1676,
+    1700
+   ]
+  },
+  "browser": {
+   "label": "base25",
+   "watchdog visible, requests": 0,
+   "watchdog hidden, requests": 0,
+   "tproxy visible, requests": 0,
+   "tproxy hidden, requests": 0,
+   "cycles": 100,
+   "bad answers": 0,
+   "script errors": 0
+  }
+ },
+ {
+  "label": "base24",
+  "check running": true,
+  "clients": 2,
+  "errors": 0,
+  "available_kib": 136816,
+  "oom": 0,
+  "page_n": 48,
+  "page_p50": 156.3,
+  "page_p95": 250.3,
+  "scan_n": 96,
+  "scan_p50": 10.2,
+  "scan_p95": 22.0
+ },
+ {
+  "label": "base24",
+  "idle_seconds": 300,
+  "alone": {
+   "cpu_ticks": [
+    554,
+    558
+   ],
+   "forks": [
+    3484,
+    3501
+   ],
+   "sectors": [
+    456,
+    16064
+   ],
+   "tmp": [
+    465,
+    465
+   ],
+   "procs": [
+    77,
+    76
+   ],
+   "available_kib": [
+    141276,
+    140140
+   ],
+   "uhttpd_rss_kib": [
+    1600,
+    1600
+   ]
+  },
+  "with_page": {
+   "cpu_ticks": [
+    558,
+    2247
+   ],
+   "forks": [
+    3501,
+    15363
+   ],
+   "sectors": [
+    16064,
+    16064
+   ],
+   "tmp": [
+    465,
+    467
+   ],
+   "procs": [
+    76,
+    75
+   ],
+   "available_kib": [
+    140140,
+    128728
+   ],
+   "uhttpd_rss_kib": [
+    1600,
+    1644
+   ]
+  },
+  "browser": {
+   "label": "base24",
+   "watchdog visible, requests": 0,
+   "watchdog hidden, requests": 0,
+   "tproxy visible, requests": 0,
+   "tproxy hidden, requests": 0,
+   "cycles": 100,
+   "bad answers": 0,
+   "script errors": 0
+  }
+ }
+]

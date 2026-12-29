@@ -37,6 +37,10 @@ check_current_proxy() {
             log_msg "достигнут порог ошибок, смена outbound отключена режимом «только обновление подписок»"
             return 1
         fi
+        if settings_trial_active; then
+            log_msg "настройки TPROXY на пробе, ротация отложена до её завершения"
+            return 1
+        fi
         # Без интернета на самом роутере ни одна ссылка не пройдёт проверку:
         # перебор только пометил бы весь список мёртвым.
         if ! wan_reachable; then
@@ -77,6 +81,11 @@ run_once() {
 
 test_rotate() {
     with_lock_begin || return 1
+    if settings_trial_active; then
+        log_msg "ошибка: настройки TPROXY на пробе, сначала подтвердите или отмените их"
+        with_lock_end
+        return 1
+    fi
     log_msg "принудительная ротация, режим выбора $SELECTION_MODE"
     rotate_candidates
     rc=$?
@@ -123,6 +132,12 @@ run_apply_link() { # <link hash> [if-active]
         if ! still_active "$hash"; then with_lock_end; return 0; fi
     else
         with_lock_begin || return 1
+    fi
+    if settings_trial_active; then
+        log_msg "ошибка: настройки TPROXY на пробе, сначала подтвердите или отмените их"
+        with_lock_end
+        [ "${APPLY_ONLY_ACTIVE:-0}" = 1 ] && return 75
+        return 1
     fi
     apply_link_runtime "$hash" "$link"
     rc=$?

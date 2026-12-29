@@ -69,6 +69,10 @@ if [ -s /etc/tproxy-manager/dpi-live ]; then
   /etc/init.d/tproxy-manager-dpi start >/dev/null 2>&1 || logger -t "$LOGTAG" "dpi bypass start failed (ignored)"
 fi
 
+# 3.4) Отмена неподтверждённых настроек TPROXY после перезагрузки.
+chmod +x /etc/init.d/tproxy-manager-recover /usr/libexec/tproxy-manager/safe-apply 2>/dev/null || true
+/etc/init.d/tproxy-manager-recover enable >/dev/null 2>&1 || logger -t "$LOGTAG" "enable of the settings recovery failed (ignored)"
+
 # 4) Перехват трафика.
 #    Обновление сохраняет состояние: включённый перехват применяется заново новой
 #    версией, выключенный остаётся выключенным.

@@ -1,0 +1,1965 @@
+build,openwrt,engine,group,scenario,check,result
+26.12.28,24.10.8,xray,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,24.10.8,xray,core,5,refused: wrong list,PASS
+26.12.28,24.10.8,xray,core,5,refused: wrong mark,PASS
+26.12.28,24.10.8,xray,core,5,refused: wrong port,PASS
+26.12.28,24.10.8,xray,core,5,refused: wrong table of someone else,PASS
+26.12.28,24.10.8,xray,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,24.10.8,xray,core,5,refused: an interface that is not there,PASS
+26.12.28,24.10.8,xray,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,24.10.8,xray,core,5,nothing waits to be applied,PASS
+26.12.28,24.10.8,xray,core,1,"saved, the rules stay",PASS
+26.12.28,24.10.8,xray,core,1,"the page says so, no timer runs",PASS
+26.12.28,24.10.8,xray,core,1,an interface event does not apply it either,PASS
+26.12.28,24.10.8,xray,core,3,C is on trial,PASS
+26.12.28,24.10.8,xray,core,3,applied without a gap or a leak,PASS
+26.12.28,24.10.8,xray,core,3,rolled back without a gap or a leak,PASS
+26.12.28,24.10.8,xray,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,24.10.8,xray,core,3,nothing is left,PASS
+26.12.28,24.10.8,xray,core,1,the saved settings can be applied later,PASS
+26.12.28,24.10.8,xray,core,1,and back to A,PASS
+26.12.28,24.10.8,xray,core,6,all new objects are there,PASS
+26.12.28,24.10.8,xray,core,6,none of the old ones,PASS
+26.12.28,24.10.8,xray,core,6,the listed ports go through the proxy,PASS
+26.12.28,24.10.8,xray,core,6,a port that is not listed goes directly,PASS
+26.12.28,24.10.8,xray,core,6,the network and the files are as before,PASS
+26.12.28,24.10.8,xray,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,24.10.8,xray,core,4,the client really loses its route,PASS
+26.12.28,24.10.8,xray,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,24.10.8,xray,core,4,"traffic, files and rules are back",PASS
+26.12.28,24.10.8,xray,core,4,LuCI works and tells why,PASS
+26.12.28,24.10.8,xray,core,7,from off: on trial,PASS
+26.12.28,24.10.8,xray,core,7,"back to off, autostart as before",PASS
+26.12.28,24.10.8,xray,core,7,"the engine is off: said, not started",PASS
+26.12.28,24.10.8,xray,core,7,no WAN: the trial works,PASS
+26.12.28,24.10.8,xray,core,7,and is undone,PASS
+26.12.28,24.10.8,xray,core,2,confirmed,PASS
+26.12.28,24.10.8,xray,core,2,no late rollback,PASS
+26.12.28,24.10.8,xray,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,24.10.8,mihomo,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: wrong list,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: wrong mark,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: wrong port,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: wrong table of someone else,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,24.10.8,mihomo,core,5,refused: an interface that is not there,PASS
+26.12.28,24.10.8,mihomo,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,24.10.8,mihomo,core,5,nothing waits to be applied,PASS
+26.12.28,24.10.8,mihomo,core,1,"saved, the rules stay",PASS
+26.12.28,24.10.8,mihomo,core,1,"the page says so, no timer runs",PASS
+26.12.28,24.10.8,mihomo,core,1,an interface event does not apply it either,PASS
+26.12.28,24.10.8,mihomo,core,3,C is on trial,PASS
+26.12.28,24.10.8,mihomo,core,3,applied without a gap or a leak,PASS
+26.12.28,24.10.8,mihomo,core,3,rolled back without a gap or a leak,PASS
+26.12.28,24.10.8,mihomo,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,24.10.8,mihomo,core,3,nothing is left,PASS
+26.12.28,24.10.8,mihomo,core,1,the saved settings can be applied later,PASS
+26.12.28,24.10.8,mihomo,core,1,and back to A,PASS
+26.12.28,24.10.8,mihomo,core,6,all new objects are there,PASS
+26.12.28,24.10.8,mihomo,core,6,none of the old ones,PASS
+26.12.28,24.10.8,mihomo,core,6,the listed ports go through the proxy,PASS
+26.12.28,24.10.8,mihomo,core,6,a port that is not listed goes directly,PASS
+26.12.28,24.10.8,mihomo,core,6,the network and the files are as before,PASS
+26.12.28,24.10.8,mihomo,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,24.10.8,mihomo,core,4,the client really loses its route,PASS
+26.12.28,24.10.8,mihomo,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,24.10.8,mihomo,core,4,"traffic, files and rules are back",PASS
+26.12.28,24.10.8,mihomo,core,4,LuCI works and tells why,PASS
+26.12.28,24.10.8,mihomo,core,7,from off: on trial,PASS
+26.12.28,24.10.8,mihomo,core,7,"back to off, autostart as before",PASS
+26.12.28,24.10.8,mihomo,core,7,"the engine is off: said, not started",PASS
+26.12.28,24.10.8,mihomo,core,7,no WAN: the trial works,PASS
+26.12.28,24.10.8,mihomo,core,7,and is undone,PASS
+26.12.28,24.10.8,mihomo,core,2,confirmed,PASS
+26.12.28,24.10.8,mihomo,core,2,no late rollback,PASS
+26.12.28,24.10.8,mihomo,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,24.10.8,sing-box,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: wrong list,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: wrong mark,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: wrong port,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: wrong table of someone else,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,24.10.8,sing-box,core,5,refused: an interface that is not there,PASS
+26.12.28,24.10.8,sing-box,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,24.10.8,sing-box,core,5,nothing waits to be applied,PASS
+26.12.28,24.10.8,sing-box,core,1,"saved, the rules stay",PASS
+26.12.28,24.10.8,sing-box,core,1,"the page says so, no timer runs",PASS
+26.12.28,24.10.8,sing-box,core,1,an interface event does not apply it either,PASS
+26.12.28,24.10.8,sing-box,core,3,C is on trial,PASS
+26.12.28,24.10.8,sing-box,core,3,applied without a gap or a leak,PASS
+26.12.28,24.10.8,sing-box,core,3,rolled back without a gap or a leak,PASS
+26.12.28,24.10.8,sing-box,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,24.10.8,sing-box,core,3,nothing is left,PASS
+26.12.28,24.10.8,sing-box,core,1,the saved settings can be applied later,PASS
+26.12.28,24.10.8,sing-box,core,1,and back to A,PASS
+26.12.28,24.10.8,sing-box,core,6,all new objects are there,PASS
+26.12.28,24.10.8,sing-box,core,6,none of the old ones,PASS
+26.12.28,24.10.8,sing-box,core,6,the listed ports go through the proxy,PASS
+26.12.28,24.10.8,sing-box,core,6,a port that is not listed goes directly,PASS
+26.12.28,24.10.8,sing-box,core,6,the network and the files are as before,PASS
+26.12.28,24.10.8,sing-box,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,24.10.8,sing-box,core,4,the client really loses its route,PASS
+26.12.28,24.10.8,sing-box,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,24.10.8,sing-box,core,4,"traffic, files and rules are back",PASS
+26.12.28,24.10.8,sing-box,core,4,LuCI works and tells why,PASS
+26.12.28,24.10.8,sing-box,core,7,from off: on trial,PASS
+26.12.28,24.10.8,sing-box,core,7,"back to off, autostart as before",PASS
+26.12.28,24.10.8,sing-box,core,7,"the engine is off: said, not started",PASS
+26.12.28,24.10.8,sing-box,core,7,no WAN: the trial works,PASS
+26.12.28,24.10.8,sing-box,core,7,and is undone,PASS
+26.12.28,24.10.8,sing-box,core,2,confirmed,PASS
+26.12.28,24.10.8,sing-box,core,2,no late rollback,PASS
+26.12.28,24.10.8,sing-box,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,25.12.7,xray,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,25.12.7,xray,core,5,refused: wrong list,PASS
+26.12.28,25.12.7,xray,core,5,refused: wrong mark,PASS
+26.12.28,25.12.7,xray,core,5,refused: wrong port,PASS
+26.12.28,25.12.7,xray,core,5,refused: wrong table of someone else,PASS
+26.12.28,25.12.7,xray,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,25.12.7,xray,core,5,refused: an interface that is not there,PASS
+26.12.28,25.12.7,xray,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,25.12.7,xray,core,5,nothing waits to be applied,PASS
+26.12.28,25.12.7,xray,core,1,"saved, the rules stay",PASS
+26.12.28,25.12.7,xray,core,1,"the page says so, no timer runs",PASS
+26.12.28,25.12.7,xray,core,1,an interface event does not apply it either,PASS
+26.12.28,25.12.7,xray,core,3,C is on trial,PASS
+26.12.28,25.12.7,xray,core,3,applied without a gap or a leak,PASS
+26.12.28,25.12.7,xray,core,3,rolled back without a gap or a leak,PASS
+26.12.28,25.12.7,xray,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,25.12.7,xray,core,3,nothing is left,PASS
+26.12.28,25.12.7,xray,core,1,the saved settings can be applied later,PASS
+26.12.28,25.12.7,xray,core,1,and back to A,PASS
+26.12.28,25.12.7,xray,core,6,all new objects are there,PASS
+26.12.28,25.12.7,xray,core,6,none of the old ones,PASS
+26.12.28,25.12.7,xray,core,6,the listed ports go through the proxy,PASS
+26.12.28,25.12.7,xray,core,6,a port that is not listed goes directly,PASS
+26.12.28,25.12.7,xray,core,6,the network and the files are as before,PASS
+26.12.28,25.12.7,xray,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,25.12.7,xray,core,4,the client really loses its route,PASS
+26.12.28,25.12.7,xray,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,25.12.7,xray,core,4,"traffic, files and rules are back",PASS
+26.12.28,25.12.7,xray,core,4,LuCI works and tells why,PASS
+26.12.28,25.12.7,xray,core,7,from off: on trial,PASS
+26.12.28,25.12.7,xray,core,7,"back to off, autostart as before",PASS
+26.12.28,25.12.7,xray,core,7,"the engine is off: said, not started",PASS
+26.12.28,25.12.7,xray,core,7,no WAN: the trial works,PASS
+26.12.28,25.12.7,xray,core,7,and is undone,PASS
+26.12.28,25.12.7,xray,core,2,confirmed,PASS
+26.12.28,25.12.7,xray,core,2,no late rollback,PASS
+26.12.28,25.12.7,xray,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,25.12.7,mihomo,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: wrong list,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: wrong mark,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: wrong port,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: wrong table of someone else,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,25.12.7,mihomo,core,5,refused: an interface that is not there,PASS
+26.12.28,25.12.7,mihomo,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,25.12.7,mihomo,core,5,nothing waits to be applied,PASS
+26.12.28,25.12.7,mihomo,core,1,"saved, the rules stay",PASS
+26.12.28,25.12.7,mihomo,core,1,"the page says so, no timer runs",PASS
+26.12.28,25.12.7,mihomo,core,1,an interface event does not apply it either,PASS
+26.12.28,25.12.7,mihomo,core,3,C is on trial,PASS
+26.12.28,25.12.7,mihomo,core,3,applied without a gap or a leak,PASS
+26.12.28,25.12.7,mihomo,core,3,rolled back without a gap or a leak,PASS
+26.12.28,25.12.7,mihomo,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,25.12.7,mihomo,core,3,nothing is left,PASS
+26.12.28,25.12.7,mihomo,core,1,the saved settings can be applied later,PASS
+26.12.28,25.12.7,mihomo,core,1,and back to A,PASS
+26.12.28,25.12.7,mihomo,core,6,all new objects are there,PASS
+26.12.28,25.12.7,mihomo,core,6,none of the old ones,PASS
+26.12.28,25.12.7,mihomo,core,6,the listed ports go through the proxy,PASS
+26.12.28,25.12.7,mihomo,core,6,a port that is not listed goes directly,PASS
+26.12.28,25.12.7,mihomo,core,6,the network and the files are as before,PASS
+26.12.28,25.12.7,mihomo,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,25.12.7,mihomo,core,4,the client really loses its route,PASS
+26.12.28,25.12.7,mihomo,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,25.12.7,mihomo,core,4,"traffic, files and rules are back",PASS
+26.12.28,25.12.7,mihomo,core,4,LuCI works and tells why,PASS
+26.12.28,25.12.7,mihomo,core,7,from off: on trial,PASS
+26.12.28,25.12.7,mihomo,core,7,"back to off, autostart as before",PASS
+26.12.28,25.12.7,mihomo,core,7,"the engine is off: said, not started",PASS
+26.12.28,25.12.7,mihomo,core,7,no WAN: the trial works,PASS
+26.12.28,25.12.7,mihomo,core,7,and is undone,PASS
+26.12.28,25.12.7,mihomo,core,2,confirmed,PASS
+26.12.28,25.12.7,mihomo,core,2,no late rollback,PASS
+26.12.28,25.12.7,mihomo,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,25.12.7,sing-box,core,0,all traffic goes through the proxy to begin with,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: wrong list,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: wrong mark,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: wrong port,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: wrong table of someone else,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: wrong routing table of someone else,PASS
+26.12.28,25.12.7,sing-box,core,5,refused: an interface that is not there,PASS
+26.12.28,25.12.7,sing-box,core,5,"no gap, no leak, same rules, same files",PASS
+26.12.28,25.12.7,sing-box,core,5,nothing waits to be applied,PASS
+26.12.28,25.12.7,sing-box,core,1,"saved, the rules stay",PASS
+26.12.28,25.12.7,sing-box,core,1,"the page says so, no timer runs",PASS
+26.12.28,25.12.7,sing-box,core,1,an interface event does not apply it either,PASS
+26.12.28,25.12.7,sing-box,core,3,C is on trial,PASS
+26.12.28,25.12.7,sing-box,core,3,applied without a gap or a leak,PASS
+26.12.28,25.12.7,sing-box,core,3,rolled back without a gap or a leak,PASS
+26.12.28,25.12.7,sing-box,core,3,"disk is B to the byte, the rules are A",PASS
+26.12.28,25.12.7,sing-box,core,3,nothing is left,PASS
+26.12.28,25.12.7,sing-box,core,1,the saved settings can be applied later,PASS
+26.12.28,25.12.7,sing-box,core,1,and back to A,PASS
+26.12.28,25.12.7,sing-box,core,6,all new objects are there,PASS
+26.12.28,25.12.7,sing-box,core,6,none of the old ones,PASS
+26.12.28,25.12.7,sing-box,core,6,the listed ports go through the proxy,PASS
+26.12.28,25.12.7,sing-box,core,6,a port that is not listed goes directly,PASS
+26.12.28,25.12.7,sing-box,core,6,the network and the files are as before,PASS
+26.12.28,25.12.7,sing-box,core,6,"the list of the trial is gone, foreign rules are not",PASS
+26.12.28,25.12.7,sing-box,core,4,the client really loses its route,PASS
+26.12.28,25.12.7,sing-box,core,4,rollback began between 90 and 95 s,PASS
+26.12.28,25.12.7,sing-box,core,4,"traffic, files and rules are back",PASS
+26.12.28,25.12.7,sing-box,core,4,LuCI works and tells why,PASS
+26.12.28,25.12.7,sing-box,core,7,from off: on trial,PASS
+26.12.28,25.12.7,sing-box,core,7,"back to off, autostart as before",PASS
+26.12.28,25.12.7,sing-box,core,7,"the engine is off: said, not started",PASS
+26.12.28,25.12.7,sing-box,core,7,no WAN: the trial works,PASS
+26.12.28,25.12.7,sing-box,core,7,and is undone,PASS
+26.12.28,25.12.7,sing-box,core,2,confirmed,PASS
+26.12.28,25.12.7,sing-box,core,2,no late rollback,PASS
+26.12.28,25.12.7,sing-box,core,2,"stays after a reboot, autostart works",PASS
+26.12.28,24.10.8,xray,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,24.10.8,xray,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,24.10.8,xray,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,xray,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,xray,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,xray,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,xray,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,24.10.8,xray,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,xray,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,24.10.8,xray,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,xray,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,24.10.8,xray,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,xray,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,24.10.8,xray,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,24.10.8,xray,udp,P1-1d,and can be confirmed,PASS
+26.12.28,24.10.8,xray,udp,P1-1d,back to the common port,PASS
+26.12.28,24.10.8,xray,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,24.10.8,xray,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,24.10.8,xray,udp,P1-1e,and the page names it,PASS
+26.12.28,24.10.8,xray,udp,P1-1e,everything works,PASS
+26.12.28,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,24.10.8,xray,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,24.10.8,xray,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,24.10.8,xray,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,24.10.8,xray,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,24.10.8,xray,udp,P1-1,everything works at the end,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1d,and can be confirmed,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1d,back to the common port,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1e,and the page names it,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1e,everything works,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,24.10.8,mihomo,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,24.10.8,mihomo,udp,P1-1,everything works at the end,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1d,and can be confirmed,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1d,back to the common port,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1e,and the page names it,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1e,everything works,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,24.10.8,sing-box,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,24.10.8,sing-box,udp,P1-1,everything works at the end,PASS
+26.12.28,25.12.7,xray,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,25.12.7,xray,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,25.12.7,xray,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,xray,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,xray,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,xray,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,xray,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,25.12.7,xray,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,xray,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,25.12.7,xray,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,xray,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,25.12.7,xray,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,xray,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,25.12.7,xray,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,25.12.7,xray,udp,P1-1d,and can be confirmed,PASS
+26.12.28,25.12.7,xray,udp,P1-1d,back to the common port,PASS
+26.12.28,25.12.7,xray,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,25.12.7,xray,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,25.12.7,xray,udp,P1-1e,and the page names it,PASS
+26.12.28,25.12.7,xray,udp,P1-1e,everything works,PASS
+26.12.28,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,25.12.7,xray,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,25.12.7,xray,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,25.12.7,xray,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,25.12.7,xray,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,25.12.7,xray,udp,P1-1,everything works at the end,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1d,and can be confirmed,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1d,back to the common port,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1e,and the page names it,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1e,everything works,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,25.12.7,mihomo,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,25.12.7,mihomo,udp,P1-1,everything works at the end,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1a,only UDP is broken: refused before any change,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1a,only UDP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1a,"only UDP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,only TCP is broken: the protocol and the port are named,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,another program has the UDP port: refused before any change,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,another program has the UDP port: the protocol and the port are named,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,"another program has the UDP port: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1d,and can be confirmed,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1d,back to the common port,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1e,"undone by itself, at once",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1e,and the page names it,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1e,everything works,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1f,UDP listens for IPv4 only: refused before any change,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1f,"UDP listens for IPv4 only: no gap, no leak, nothing written",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.28,25.12.7,sing-box,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",PASS
+26.12.28,25.12.7,sing-box,udp,P1-1,everything works at the end,PASS
+26.12.28,24.10.8,xray,record,P0-1,"A works, B is on the disk",PASS
+26.12.28,24.10.8,xray,record,P0-1a,C is on trial,PASS
+26.12.28,24.10.8,xray,record,P0-1a,the record cannot be written from now on,PASS
+26.12.28,24.10.8,xray,record,P0-1a,nobody confirmed: the network is A between 90 and 95 s,PASS
+26.12.28,24.10.8,xray,record,P0-1a,the traffic goes through the proxy again by then,PASS
+26.12.28,24.10.8,xray,record,P0-1a,a confirmation is refused after that,PASS
+26.12.28,24.10.8,xray,record,P0-1a,"network A, disk B while the fault is still there",PASS
+26.12.28,24.10.8,xray,record,P0-1a,"it is over, and the page says why",PASS
+26.12.28,24.10.8,xray,record,P0-1a,nothing is left,PASS
+26.12.28,24.10.8,xray,record,P0-1b,undone at once by hand,PASS
+26.12.28,24.10.8,xray,record,P0-1b,LuCI and the console agree,PASS
+26.12.28,24.10.8,xray,record,P0-1b,nothing is left,PASS
+26.12.28,24.10.8,xray,record,P0-1c,a confirmation that cannot be recorded is not one,PASS
+26.12.28,24.10.8,xray,record,P0-1c,and can be repeated,PASS
+26.12.28,24.10.8,xray,record,P0-1c,back to A and B,PASS
+26.12.28,24.10.8,xray,record,P0-1d,a trial that cannot be recorded is undone at once,PASS
+26.12.28,24.10.8,xray,record,P0-1d,nothing is left,PASS
+26.12.28,24.10.8,xray,record,P0-1e,"killed after the decision: undone by the next executor, not confirmed",PASS
+26.12.28,24.10.8,xray,record,P0-1f,a power cut: B is on the disk and in the rules,PASS
+26.12.28,24.10.8,xray,record,P0-1f,undone before the start of the rules,PASS
+26.12.28,24.10.8,xray,record,P0-1f,A and B again,PASS
+26.12.28,24.10.8,xray,record,P0-1g,a read-only flash: network A anyway,PASS
+26.12.28,24.10.8,xray,record,P0-1g,"it is said that the files are not back, the copies stay",PASS
+26.12.28,24.10.8,xray,record,P0-1g,the console says the same,PASS
+26.12.28,24.10.8,xray,record,P0-1g,neither an event nor a restart brings C back,PASS
+26.12.28,24.10.8,xray,record,P0-1g,and nothing keeps trying in a loop,PASS
+26.12.28,24.10.8,xray,record,P0-1g,writable again: the retry finishes it,PASS
+26.12.28,25.12.7,xray,record,P0-1,"A works, B is on the disk",PASS
+26.12.28,25.12.7,xray,record,P0-1a,C is on trial,PASS
+26.12.28,25.12.7,xray,record,P0-1a,the record cannot be written from now on,PASS
+26.12.28,25.12.7,xray,record,P0-1a,nobody confirmed: the network is A between 90 and 95 s,PASS
+26.12.28,25.12.7,xray,record,P0-1a,the traffic goes through the proxy again by then,PASS
+26.12.28,25.12.7,xray,record,P0-1a,a confirmation is refused after that,PASS
+26.12.28,25.12.7,xray,record,P0-1a,"network A, disk B while the fault is still there",PASS
+26.12.28,25.12.7,xray,record,P0-1a,"it is over, and the page says why",PASS
+26.12.28,25.12.7,xray,record,P0-1a,nothing is left,PASS
+26.12.28,25.12.7,xray,record,P0-1b,undone at once by hand,PASS
+26.12.28,25.12.7,xray,record,P0-1b,LuCI and the console agree,PASS
+26.12.28,25.12.7,xray,record,P0-1b,nothing is left,PASS
+26.12.28,25.12.7,xray,record,P0-1c,a confirmation that cannot be recorded is not one,PASS
+26.12.28,25.12.7,xray,record,P0-1c,and can be repeated,PASS
+26.12.28,25.12.7,xray,record,P0-1c,back to A and B,PASS
+26.12.28,25.12.7,xray,record,P0-1d,a trial that cannot be recorded is undone at once,PASS
+26.12.28,25.12.7,xray,record,P0-1d,nothing is left,PASS
+26.12.28,25.12.7,xray,record,P0-1e,"killed after the decision: undone by the next executor, not confirmed",PASS
+26.12.28,25.12.7,xray,record,P0-1f,a power cut: B is on the disk and in the rules,PASS
+26.12.28,25.12.7,xray,record,P0-1f,undone before the start of the rules,PASS
+26.12.28,25.12.7,xray,record,P0-1f,A and B again,PASS
+26.12.28,25.12.7,xray,record,P0-1g,a read-only flash: network A anyway,PASS
+26.12.28,25.12.7,xray,record,P0-1g,"it is said that the files are not back, the copies stay",PASS
+26.12.28,25.12.7,xray,record,P0-1g,the console says the same,PASS
+26.12.28,25.12.7,xray,record,P0-1g,neither an event nor a restart brings C back,PASS
+26.12.28,25.12.7,xray,record,P0-1g,and nothing keeps trying in a loop,PASS
+26.12.28,25.12.7,xray,record,P0-1g,writable again: the retry finishes it,PASS
+26.12.28,24.10.8,xray,faults,16,20 trials leave nothing behind,PASS
+26.12.28,24.10.8,xray,faults,16,and never stop traffic or let it past the proxy,PASS
+26.12.28,24.10.8,xray,faults,12,a double click starts one trial,PASS
+26.12.28,24.10.8,xray,faults,12,GET changes nothing,PASS
+26.12.28,24.10.8,xray,faults,12,wrong token,PASS
+26.12.28,24.10.8,xray,faults,12,no session,PASS
+26.12.28,24.10.8,xray,faults,12,another id,PASS
+26.12.28,24.10.8,xray,faults,12,a jump of the clock does not move the deadline,PASS
+26.12.28,24.10.8,xray,faults,13,refresh keeps the trial,PASS
+26.12.28,24.10.8,xray,faults,13,rotation is refused,PASS
+26.12.28,24.10.8,xray,faults,13,"start, stop, restart are refused",PASS
+26.12.28,24.10.8,xray,faults,13,a restore of a backup is refused,PASS
+26.12.28,24.10.8,xray,faults,13,a version change is refused,PASS
+26.12.28,24.10.8,xray,faults,13,saving a list is refused,PASS
+26.12.28,24.10.8,xray,faults,10,a killed executor comes back with the same deadline,PASS
+26.12.28,24.10.8,xray,faults,12,"confirm at the deadline: one outcome, disk and rules agree",PASS
+26.12.28,24.10.8,xray,faults,13,afterwards everything works again,PASS
+26.12.28,24.10.8,xray,faults,9,commit of nft fails: undone and said,PASS
+26.12.28,24.10.8,xray,faults,9,commit of nft fails: no leak,PASS
+26.12.28,24.10.8,xray,faults,9,ip rule fails: undone and said,PASS
+26.12.28,24.10.8,xray,faults,9,ip rule fails: no leak,PASS
+26.12.28,24.10.8,xray,faults,9,writing of the state fails: undone and said,PASS
+26.12.28,24.10.8,xray,faults,9,writing of the state fails: no leak,PASS
+26.12.28,24.10.8,xray,faults,9,no space: refused before any change,PASS
+26.12.28,24.10.8,xray,faults,9,no space: a save is refused too,PASS
+26.12.28,24.10.8,xray,faults,9,and nothing has changed,PASS
+26.12.28,24.10.8,xray,faults,10,killed while applying: undone by the next executor,PASS
+26.12.28,24.10.8,xray,faults,14,"a damaged copy: said, kept",PASS
+26.12.28,24.10.8,xray,faults,14,new trials are refused,PASS
+26.12.28,24.10.8,xray,faults,14,repaired and repeated from the console,PASS
+26.12.28,24.10.8,xray,faults,14,the old rules cannot be built: said,PASS
+26.12.28,24.10.8,xray,faults,14,repeated from LuCI,PASS
+26.12.28,24.10.8,xray,faults,11,"prepared: the previous settings, and only they, are started",PASS
+26.12.28,24.10.8,xray,faults,11,the files are already new when the power goes,PASS
+26.12.28,24.10.8,xray,faults,11,"applying, after the files: the previous settings, and only they, are started",PASS
+26.12.28,24.10.8,xray,faults,11,undone before the start of the rules,PASS
+26.12.28,24.10.8,xray,faults,11,"pending: the previous settings, and only they, are started",PASS
+26.12.28,24.10.8,xray,faults,11,undone before the start of the rules,PASS
+26.12.28,24.10.8,xray,faults,11,"rolling back: the previous settings, and only they, are started",PASS
+26.12.28,24.10.8,xray,faults,11,"confirmed, not cleaned up yet",PASS
+26.12.28,24.10.8,xray,faults,11,confirmed: kept,PASS
+26.12.28,24.10.8,xray,faults,16,the next version is installed,PASS
+26.12.28,24.10.8,xray,faults,16,an upgrade ends the trial first,PASS
+26.12.28,25.12.7,xray,faults,16,20 trials leave nothing behind,PASS
+26.12.28,25.12.7,xray,faults,16,and never stop traffic or let it past the proxy,PASS
+26.12.28,25.12.7,xray,faults,12,a double click starts one trial,PASS
+26.12.28,25.12.7,xray,faults,12,GET changes nothing,PASS
+26.12.28,25.12.7,xray,faults,12,wrong token,PASS
+26.12.28,25.12.7,xray,faults,12,no session,PASS
+26.12.28,25.12.7,xray,faults,12,another id,PASS
+26.12.28,25.12.7,xray,faults,12,a jump of the clock does not move the deadline,PASS
+26.12.28,25.12.7,xray,faults,13,refresh keeps the trial,PASS
+26.12.28,25.12.7,xray,faults,13,rotation is refused,PASS
+26.12.28,25.12.7,xray,faults,13,"start, stop, restart are refused",PASS
+26.12.28,25.12.7,xray,faults,13,a restore of a backup is refused,PASS
+26.12.28,25.12.7,xray,faults,13,a version change is refused,PASS
+26.12.28,25.12.7,xray,faults,13,saving a list is refused,PASS
+26.12.28,25.12.7,xray,faults,10,a killed executor comes back with the same deadline,PASS
+26.12.28,25.12.7,xray,faults,12,"confirm at the deadline: one outcome, disk and rules agree",PASS
+26.12.28,25.12.7,xray,faults,13,afterwards everything works again,PASS
+26.12.28,25.12.7,xray,faults,9,commit of nft fails: undone and said,PASS
+26.12.28,25.12.7,xray,faults,9,commit of nft fails: no leak,PASS
+26.12.28,25.12.7,xray,faults,9,ip rule fails: undone and said,PASS
+26.12.28,25.12.7,xray,faults,9,ip rule fails: no leak,PASS
+26.12.28,25.12.7,xray,faults,9,writing of the state fails: undone and said,PASS
+26.12.28,25.12.7,xray,faults,9,writing of the state fails: no leak,PASS
+26.12.28,25.12.7,xray,faults,9,no space: refused before any change,PASS
+26.12.28,25.12.7,xray,faults,9,no space: a save is refused too,PASS
+26.12.28,25.12.7,xray,faults,9,and nothing has changed,PASS
+26.12.28,25.12.7,xray,faults,10,killed while applying: undone by the next executor,PASS
+26.12.28,25.12.7,xray,faults,14,"a damaged copy: said, kept",PASS
+26.12.28,25.12.7,xray,faults,14,new trials are refused,PASS
+26.12.28,25.12.7,xray,faults,14,repaired and repeated from the console,PASS
+26.12.28,25.12.7,xray,faults,14,the old rules cannot be built: said,PASS
+26.12.28,25.12.7,xray,faults,14,repeated from LuCI,PASS
+26.12.28,25.12.7,xray,faults,11,"prepared: the previous settings, and only they, are started",PASS
+26.12.28,25.12.7,xray,faults,11,the files are already new when the power goes,PASS
+26.12.28,25.12.7,xray,faults,11,"applying, after the files: the previous settings, and only they, are started",PASS
+26.12.28,25.12.7,xray,faults,11,undone before the start of the rules,PASS
+26.12.28,25.12.7,xray,faults,11,"pending: the previous settings, and only they, are started",PASS
+26.12.28,25.12.7,xray,faults,11,undone before the start of the rules,PASS
+26.12.28,25.12.7,xray,faults,11,"rolling back: the previous settings, and only they, are started",PASS
+26.12.28,25.12.7,xray,faults,11,"confirmed, not cleaned up yet",PASS
+26.12.28,25.12.7,xray,faults,11,confirmed: kept,PASS
+26.12.28,25.12.7,xray,faults,16,the next version is installed,PASS
+26.12.28,25.12.7,xray,faults,16,an upgrade ends the trial first,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,a trial with the name of a foreign table is refused,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,so is saving it,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,and saving a routing table in use,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,nothing has changed,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,"a restart with such settings is refused, the old rules work on",PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,the foreign table is the same,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,stop takes away only our own,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,a second stop takes away only our own,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,a start is refused too,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,and at boot,PASS
+26.12.28,24.10.8,xray,foreign,P0-2a,with a free name it starts again,PASS
+26.12.28,24.10.8,xray,foreign,P0-2b,a table: the preview is fine,PASS
+26.12.28,24.10.8,xray,foreign,P0-2b,"a table: refused, and said",PASS
+26.12.28,24.10.8,xray,foreign,P0-2b,a table: untouched by the start and by the rollback,PASS
+26.12.28,24.10.8,xray,foreign,P0-2b,"a table: our rules as before, no gap, no leak",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,a route in the table (-4): the preview is fine,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"a route in the table (-4): refused, and said",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,a route in the table (-4): untouched by the start and by the rollback,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"a route in the table (-4): our rules as before, no gap, no leak",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the same policy rule (-4): the preview is fine,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"the same policy rule (-4): refused, and said",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the same policy rule (-4): untouched by the start and by the rollback,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"the same policy rule (-4): our rules as before, no gap, no leak",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,a route in the table (-6): the preview is fine,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"a route in the table (-6): refused, and said",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,a route in the table (-6): untouched by the start and by the rollback,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"a route in the table (-6): our rules as before, no gap, no leak",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the same policy rule (-6): the preview is fine,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"the same policy rule (-6): refused, and said",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the same policy rule (-6): untouched by the start and by the rollback,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,"the same policy rule (-6): our rules as before, no gap, no leak",PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the system table 0 is refused,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the system table 253 is refused,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the system table 254 is refused,PASS
+26.12.28,24.10.8,xray,foreign,P0-2c,the system table 255 is refused,PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,rollback: on trial,PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,"rollback: ours are gone, theirs stay",PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,rollback: otherwise as before,PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,timeout: on trial,PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,"timeout: ours are gone, theirs stay",PASS
+26.12.28,24.10.8,xray,foreign,P0-2d,timeout: otherwise as before,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,our own table is renamed,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,and back,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,from off: on trial,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,back to off,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,"from off, the name taken meanwhile: refused, untouched",PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,refresh: a foreign table under our recorded name stays,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,restart: a foreign table under our recorded name stays,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,PASS
+26.12.28,24.10.8,xray,foreign,P0-2e,and everything works again,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,a trial with the name of a foreign table is refused,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,so is saving it,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,and saving a routing table in use,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,nothing has changed,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,"a restart with such settings is refused, the old rules work on",PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,the foreign table is the same,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,stop takes away only our own,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,a second stop takes away only our own,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,a start is refused too,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,and at boot,PASS
+26.12.28,25.12.7,xray,foreign,P0-2a,with a free name it starts again,PASS
+26.12.28,25.12.7,xray,foreign,P0-2b,a table: the preview is fine,PASS
+26.12.28,25.12.7,xray,foreign,P0-2b,"a table: refused, and said",PASS
+26.12.28,25.12.7,xray,foreign,P0-2b,a table: untouched by the start and by the rollback,PASS
+26.12.28,25.12.7,xray,foreign,P0-2b,"a table: our rules as before, no gap, no leak",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,a route in the table (-4): the preview is fine,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"a route in the table (-4): refused, and said",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,a route in the table (-4): untouched by the start and by the rollback,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"a route in the table (-4): our rules as before, no gap, no leak",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the same policy rule (-4): the preview is fine,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"the same policy rule (-4): refused, and said",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the same policy rule (-4): untouched by the start and by the rollback,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"the same policy rule (-4): our rules as before, no gap, no leak",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,a route in the table (-6): the preview is fine,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"a route in the table (-6): refused, and said",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,a route in the table (-6): untouched by the start and by the rollback,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"a route in the table (-6): our rules as before, no gap, no leak",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the same policy rule (-6): the preview is fine,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"the same policy rule (-6): refused, and said",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the same policy rule (-6): untouched by the start and by the rollback,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,"the same policy rule (-6): our rules as before, no gap, no leak",PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the system table 0 is refused,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the system table 253 is refused,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the system table 254 is refused,PASS
+26.12.28,25.12.7,xray,foreign,P0-2c,the system table 255 is refused,PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,rollback: on trial,PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,"rollback: ours are gone, theirs stay",PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,rollback: otherwise as before,PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,timeout: on trial,PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,"timeout: ours are gone, theirs stay",PASS
+26.12.28,25.12.7,xray,foreign,P0-2d,timeout: otherwise as before,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,our own table is renamed,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,and back,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,from off: on trial,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,back to off,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,"from off, the name taken meanwhile: refused, untouched",PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,refresh: a foreign table under our recorded name stays,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,restart: a foreign table under our recorded name stays,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,PASS
+26.12.28,25.12.7,xray,foreign,P0-2e,and everything works again,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,upgrade from the previous version,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,"links, profiles, engines' files and lists are as before",PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,no setting is lost or changed,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,"the same rules, on and at boot",PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,"the recovery at boot is on, before the network",PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,a trial works right after the upgrade,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",14,the way back by hand,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,one more trial,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,the package is removed,PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,"no rules, no processes, no autostart are left",PASS
+26.12.28,24.10.8,xray,"package: 26.12.28 to 26.12.29, removal",16,the settings that stay are the previous ones,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,upgrade from the previous version,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,"links, profiles, engines' files and lists are as before",PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,no setting is lost or changed,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,"the same rules, on and at boot",PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,"the recovery at boot is on, before the network",PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,a trial works right after the upgrade,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",14,the way back by hand,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,one more trial,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,the package is removed,PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,"no rules, no processes, no autostart are left",PASS
+26.12.28,25.12.7,xray,"package: 26.12.28 to 26.12.29, removal",16,the settings that stay are the previous ones,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,upgrade from the previous version,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,"links, profiles, engines' files and lists are as before",PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,no setting is lost or changed,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,"the same rules, on and at boot",PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,and all of them are marked as ours,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,"the recovery at boot is on, before the network",PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,a trial works right after the upgrade,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",14,the way back by hand,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,one more trial,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,the package is removed,PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,"no rules, no processes, no autostart are left",PASS
+26.12.28,24.10.8,xray,"package: 26.12.27 to 26.12.28, removal",16,the settings that stay are the previous ones,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,upgrade from the previous version,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,"links, profiles, engines' files and lists are as before",PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,no setting is lost or changed,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,"the same rules, on and at boot",PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,and all of them are marked as ours,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,"the recovery at boot is on, before the network",PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,a trial works right after the upgrade,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",14,the way back by hand,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,one more trial,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,the package is removed,PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,"no rules, no processes, no autostart are left",PASS
+26.12.28,25.12.7,xray,"package: 26.12.27 to 26.12.28, removal",16,the settings that stay are the previous ones,PASS
+26.12.28,24.10.8,xray,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,24.10.8,xray,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,24.10.8,xray,browser links.py,pages,page 2 is shown,PASS
+26.12.28,24.10.8,xray,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,24.10.8,xray,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,24.10.8,xray,browser links.py,pages,page 2 has other links,PASS
+26.12.28,24.10.8,xray,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,24.10.8,xray,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,24.10.8,xray,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,24.10.8,xray,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing,the mark is shown,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,by one request,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,24.10.8,xray,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,24.10.8,xray,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,24.10.8,xray,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,24.10.8,xray,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,24.10.8,xray,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,24.10.8,xray,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,24.10.8,xray,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,24.10.8,xray,browser links.py,log,opening it makes one request,PASS
+26.12.28,24.10.8,xray,browser links.py,log,typed settings stay,PASS
+26.12.28,24.10.8,xray,browser links.py,log,no script errors,PASS
+26.12.28,24.10.8,xray,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,24.10.8,xray,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,24.10.8,xray,browser links.py,without scripts,and the log,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,24.10.8,xray,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,24.10.8,xray,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,24.10.8,xray,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,24.10.8,xray,browser links.py,moving an equal link,and back,PASS
+26.12.28,24.10.8,xray,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,24.10.8,xray,browser links.py,three equal links,found by its comment,PASS
+26.12.28,24.10.8,xray,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,24.10.8,xray,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,24.10.8,xray,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,24.10.8,xray,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,24.10.8,xray,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,24.10.8,xray,browser links.py,bytes,edited,PASS
+26.12.28,24.10.8,xray,browser links.py,bytes,edited between spaces,PASS
+26.12.28,24.10.8,xray,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,and says so,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,nor move,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,nor open the editor,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,nor save,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,24.10.8,xray,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,24.10.8,xray,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,24.10.8,xray,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,24.10.8,xray,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,24.10.8,xray,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,24.10.8,xray,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,24.10.8,xray,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,24.10.8,xray,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,page 2 is shown,PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,24.10.8,mihomo,browser links.py,pages,page 2 has other links,PASS
+26.12.28,24.10.8,mihomo,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,24.10.8,mihomo,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,24.10.8,mihomo,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing,the mark is shown,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,by one request,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,24.10.8,mihomo,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,24.10.8,mihomo,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,24.10.8,mihomo,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,24.10.8,mihomo,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,24.10.8,mihomo,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,24.10.8,mihomo,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,24.10.8,mihomo,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,24.10.8,mihomo,browser links.py,log,opening it makes one request,PASS
+26.12.28,24.10.8,mihomo,browser links.py,log,typed settings stay,PASS
+26.12.28,24.10.8,mihomo,browser links.py,log,no script errors,PASS
+26.12.28,24.10.8,mihomo,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,24.10.8,mihomo,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,24.10.8,mihomo,browser links.py,without scripts,and the log,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,24.10.8,mihomo,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,24.10.8,mihomo,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,24.10.8,mihomo,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,24.10.8,mihomo,browser links.py,moving an equal link,and back,PASS
+26.12.28,24.10.8,mihomo,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,24.10.8,mihomo,browser links.py,three equal links,found by its comment,PASS
+26.12.28,24.10.8,mihomo,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,24.10.8,mihomo,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,24.10.8,mihomo,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,24.10.8,mihomo,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,24.10.8,mihomo,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,24.10.8,mihomo,browser links.py,bytes,edited,PASS
+26.12.28,24.10.8,mihomo,browser links.py,bytes,edited between spaces,PASS
+26.12.28,24.10.8,mihomo,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,and says so,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,nor move,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,nor open the editor,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,nor save,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,24.10.8,mihomo,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,24.10.8,mihomo,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,24.10.8,mihomo,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,24.10.8,mihomo,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,24.10.8,mihomo,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,24.10.8,mihomo,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,24.10.8,mihomo,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,24.10.8,mihomo,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,page 2 is shown,PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,24.10.8,sing-box,browser links.py,pages,page 2 has other links,PASS
+26.12.28,24.10.8,sing-box,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,24.10.8,sing-box,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,24.10.8,sing-box,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing,the mark is shown,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,by one request,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,24.10.8,sing-box,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,24.10.8,sing-box,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,24.10.8,sing-box,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,24.10.8,sing-box,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,24.10.8,sing-box,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,24.10.8,sing-box,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,24.10.8,sing-box,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,24.10.8,sing-box,browser links.py,log,opening it makes one request,PASS
+26.12.28,24.10.8,sing-box,browser links.py,log,typed settings stay,PASS
+26.12.28,24.10.8,sing-box,browser links.py,log,no script errors,PASS
+26.12.28,24.10.8,sing-box,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,24.10.8,sing-box,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,24.10.8,sing-box,browser links.py,without scripts,and the log,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,24.10.8,sing-box,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,24.10.8,sing-box,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,24.10.8,sing-box,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,24.10.8,sing-box,browser links.py,moving an equal link,and back,PASS
+26.12.28,24.10.8,sing-box,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,24.10.8,sing-box,browser links.py,three equal links,found by its comment,PASS
+26.12.28,24.10.8,sing-box,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,24.10.8,sing-box,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,24.10.8,sing-box,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,24.10.8,sing-box,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,24.10.8,sing-box,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,24.10.8,sing-box,browser links.py,bytes,edited,PASS
+26.12.28,24.10.8,sing-box,browser links.py,bytes,edited between spaces,PASS
+26.12.28,24.10.8,sing-box,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,and says so,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,nor move,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,nor open the editor,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,nor save,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,24.10.8,sing-box,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,24.10.8,sing-box,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,24.10.8,sing-box,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,24.10.8,sing-box,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,24.10.8,sing-box,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,24.10.8,sing-box,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,24.10.8,sing-box,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,24.10.8,sing-box,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,25.12.7,xray,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,25.12.7,xray,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,25.12.7,xray,browser links.py,pages,page 2 is shown,PASS
+26.12.28,25.12.7,xray,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,25.12.7,xray,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,25.12.7,xray,browser links.py,pages,page 2 has other links,PASS
+26.12.28,25.12.7,xray,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,25.12.7,xray,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,25.12.7,xray,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,25.12.7,xray,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing,the mark is shown,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,by one request,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,25.12.7,xray,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,25.12.7,xray,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,25.12.7,xray,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,25.12.7,xray,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,25.12.7,xray,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,25.12.7,xray,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,25.12.7,xray,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,25.12.7,xray,browser links.py,log,opening it makes one request,PASS
+26.12.28,25.12.7,xray,browser links.py,log,typed settings stay,PASS
+26.12.28,25.12.7,xray,browser links.py,log,no script errors,PASS
+26.12.28,25.12.7,xray,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,25.12.7,xray,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,25.12.7,xray,browser links.py,without scripts,and the log,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,25.12.7,xray,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,25.12.7,xray,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,25.12.7,xray,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,25.12.7,xray,browser links.py,moving an equal link,and back,PASS
+26.12.28,25.12.7,xray,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,25.12.7,xray,browser links.py,three equal links,found by its comment,PASS
+26.12.28,25.12.7,xray,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,25.12.7,xray,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,25.12.7,xray,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,25.12.7,xray,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,25.12.7,xray,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,25.12.7,xray,browser links.py,bytes,edited,PASS
+26.12.28,25.12.7,xray,browser links.py,bytes,edited between spaces,PASS
+26.12.28,25.12.7,xray,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,and says so,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,nor move,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,nor open the editor,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,nor save,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,25.12.7,xray,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,25.12.7,xray,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,25.12.7,xray,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,25.12.7,xray,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,25.12.7,xray,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,25.12.7,xray,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,25.12.7,xray,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,25.12.7,xray,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,page 2 is shown,PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,25.12.7,mihomo,browser links.py,pages,page 2 has other links,PASS
+26.12.28,25.12.7,mihomo,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,25.12.7,mihomo,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,25.12.7,mihomo,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing,the mark is shown,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,by one request,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,25.12.7,mihomo,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,25.12.7,mihomo,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,25.12.7,mihomo,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,25.12.7,mihomo,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,25.12.7,mihomo,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,25.12.7,mihomo,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,25.12.7,mihomo,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,25.12.7,mihomo,browser links.py,log,opening it makes one request,PASS
+26.12.28,25.12.7,mihomo,browser links.py,log,typed settings stay,PASS
+26.12.28,25.12.7,mihomo,browser links.py,log,no script errors,PASS
+26.12.28,25.12.7,mihomo,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,25.12.7,mihomo,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,25.12.7,mihomo,browser links.py,without scripts,and the log,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,25.12.7,mihomo,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,25.12.7,mihomo,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,25.12.7,mihomo,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,25.12.7,mihomo,browser links.py,moving an equal link,and back,PASS
+26.12.28,25.12.7,mihomo,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,25.12.7,mihomo,browser links.py,three equal links,found by its comment,PASS
+26.12.28,25.12.7,mihomo,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,25.12.7,mihomo,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,25.12.7,mihomo,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,25.12.7,mihomo,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,25.12.7,mihomo,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,25.12.7,mihomo,browser links.py,bytes,edited,PASS
+26.12.28,25.12.7,mihomo,browser links.py,bytes,edited between spaces,PASS
+26.12.28,25.12.7,mihomo,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,and says so,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,nor move,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,nor open the editor,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,nor save,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,25.12.7,mihomo,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,25.12.7,mihomo,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,25.12.7,mihomo,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,25.12.7,mihomo,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,25.12.7,mihomo,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,25.12.7,mihomo,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,25.12.7,mihomo,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,25.12.7,mihomo,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,50 rows on the first screen,PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,the text of the links file is not on the page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,page 2 is shown,PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,"with one request, for the list only",PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,a field outside the list keeps its text,PASS
+26.12.28,25.12.7,sing-box,browser links.py,pages,page 2 has other links,PASS
+26.12.28,25.12.7,sing-box,browser links.py,the active link,"an applied link is offered from page 1, where it is not shown",PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",25 rows,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",sorted by country the arrows are off,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",order and size are remembered,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",a search without results says so,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",an empty search shows all again,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",without a connection the old rows stay,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",and the failure is named,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",the active link is on the shown page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",it is the applied one,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"order, filter, search",and in sight,PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,the page follows the moved link,PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,the link is the first there,PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,"two neighbours are swapped in the file, nothing else",PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,and back to page 1,PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,the file is as before,PASS
+26.12.28,25.12.7,sing-box,browser links.py,move across the edge of a page,a list changed meanwhile is not reordered,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,editing opens on the same page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,cancel returns to the page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,exclusion returns to the page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,the link is among the excluded,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,inclusion keeps the filter,PASS
+26.12.28,25.12.7,sing-box,browser links.py,actions keep the place,the link is not excluded any more,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing,marks made on pages 1 and 2 are saved from page 3,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing,the mark is shown,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing,saving on page 2 leaves page 1 alone,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing,sharing everything marks everything,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,the text is loaded on opening,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,by one request,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,the text is saved,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,a changed file is not overwritten,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,the draft is kept,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,the next save replaces the file,PASS
+26.12.28,25.12.7,sing-box,browser links.py,editor of the links file,a request without the text does not empty the list,PASS
+26.12.28,25.12.7,sing-box,browser links.py,check and dpi window on another page,the checked link gets its new result,PASS
+26.12.28,25.12.7,sing-box,browser links.py,check and dpi window on another page,the search is kept,PASS
+26.12.28,25.12.7,sing-box,browser links.py,check and dpi window on another page,DPI bypass is switched on,PASS
+26.12.28,25.12.7,sing-box,browser links.py,check and dpi window on another page,a row loaded later opens the DPI window of its own link,PASS
+26.12.28,25.12.7,sing-box,browser links.py,check and dpi window on another page,and off again,PASS
+26.12.28,25.12.7,sing-box,browser links.py,log,no log is read before it is opened,PASS
+26.12.28,25.12.7,sing-box,browser links.py,log,opening it makes one request,PASS
+26.12.28,25.12.7,sing-box,browser links.py,log,typed settings stay,PASS
+26.12.28,25.12.7,sing-box,browser links.py,log,no script errors,PASS
+26.12.28,25.12.7,sing-box,browser links.py,without scripts,the pager is made of plain links,PASS
+26.12.28,25.12.7,sing-box,browser links.py,without scripts,the editor can be opened by a link,PASS
+26.12.28,25.12.7,sing-box,browser links.py,without scripts,and the log,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",editing it changes only its address,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",editing the first one leaves the second,PASS
+26.12.28,25.12.7,sing-box,browser links.py,"26 links, the first and the last are equal",so does deleting the first one,PASS
+26.12.28,25.12.7,sing-box,browser links.py,moving an equal link,up over the edge of the page: the comment goes along,PASS
+26.12.28,25.12.7,sing-box,browser links.py,moving an equal link,the page follows it,PASS
+26.12.28,25.12.7,sing-box,browser links.py,moving an equal link,and back,PASS
+26.12.28,25.12.7,sing-box,browser links.py,moving an equal link,the header and the empty line stay on top,PASS
+26.12.28,25.12.7,sing-box,browser links.py,three equal links,found by its comment,PASS
+26.12.28,25.12.7,sing-box,browser links.py,three equal links,"the second of three, found by a search, is deleted",PASS
+26.12.28,25.12.7,sing-box,browser links.py,three equal links,"the third one, in another order",PASS
+26.12.28,25.12.7,sing-box,browser links.py,three equal links,"the second one is edited in a filtered list, with its comment",PASS
+26.12.28,25.12.7,sing-box,browser links.py,three equal links,the third one is moved,PASS
+26.12.28,25.12.7,sing-box,browser links.py,bytes,"CRLF, spaces, no final line end: deleted",PASS
+26.12.28,25.12.7,sing-box,browser links.py,bytes,edited,PASS
+26.12.28,25.12.7,sing-box,browser links.py,bytes,edited between spaces,PASS
+26.12.28,25.12.7,sing-box,browser links.py,bytes,"added at the end, everything before it as it was",PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,an old page does not delete,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,and says so,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,nor move,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,nor open the editor,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,nor save,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,the typed text is kept,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,a request without the revision changes nothing (delete),PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,a request without the revision changes nothing (move_up),PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,nor does a save without it,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,a wrong address is not saved,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,and stays in the field of its row,PASS
+26.12.28,25.12.7,sing-box,browser links.py,an old page,"corrected, it is",PASS
+26.12.28,25.12.7,sing-box,browser links.py,subscriptions,the update of a subscription has brought a link,PASS
+26.12.28,25.12.7,sing-box,browser links.py,subscriptions,a save after it is refused,PASS
+26.12.28,25.12.7,sing-box,browser links.py,subscriptions,the typed text is kept,PASS
+26.12.28,25.12.7,sing-box,browser links.py,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.28,25.12.7,sing-box,browser links.py,subscriptions,nor deleted,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,a strategy is bound to the link,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,"one copy is deleted, the other keeps its strategy",PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,the last one takes it along,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,one copy is edited: both have it,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,the only copy is edited: it moves,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,the file cannot be written: nothing is deleted,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,"it is said, and the strategy stays",PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,nothing is edited,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,the typed text and the strategy stay,PASS
+26.12.28,25.12.7,sing-box,browser links.py,what is tied to a link,written again: the same form saves it,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing of equal links,marks of two pages are saved,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing of equal links,the list is as it was,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.28,25.12.7,sing-box,browser links.py,sharing of equal links,no script errors with equal links,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,rollback,undone,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,24.10.8,xray,browser safe_apply.py,without scripts,undone,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,rollback,undone,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,24.10.8,mihomo,browser safe_apply.py,without scripts,undone,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,rollback,undone,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,24.10.8,sing-box,browser safe_apply.py,without scripts,undone,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,rollback,undone,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,25.12.7,xray,browser safe_apply.py,without scripts,undone,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,rollback,undone,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,25.12.7,mihomo,browser safe_apply.py,without scripts,undone,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,save without applying,saved,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,and goes down,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,confirm,confirmed,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,rollback,on trial,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,rollback,undone,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,"the engine has stopped: undone, nothing to confirm",PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,the page tells why,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,the engine does not take the traffic,an engine that was off before is only mentioned,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,no token: refused,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,another id: refused,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,the answer is not cached,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,two actions in one request: neither,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,a save without the token: refused,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,requests,no script errors,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,without scripts,on trial,PASS
+26.12.28,25.12.7,sing-box,browser safe_apply.py,without scripts,undone,PASS
+26.12.27,24.10.8,xray,record,P0-1,"A works, B is on the disk",PASS
+26.12.27,24.10.8,xray,record,P0-1a,C is on trial,PASS
+26.12.27,24.10.8,xray,record,P0-1a,the record cannot be written from now on,PASS
+26.12.27,24.10.8,xray,record,P0-1a,nobody confirmed: the network is A between 90 and 95 s,FAIL
+26.12.27,24.10.8,xray,record,P0-1a,the traffic goes through the proxy again by then,FAIL
+26.12.27,24.10.8,xray,record,P0-1a,a confirmation is refused after that,FAIL
+26.12.27,24.10.8,xray,record,P0-1a,"network A, disk B while the fault is still there",FAIL
+26.12.27,24.10.8,xray,record,P0-1a,"it is over, and the page says why",PASS
+26.12.27,24.10.8,xray,record,P0-1a,nothing is left,PASS
+26.12.27,24.10.8,xray,record,P0-1b,undone at once by hand,FAIL
+26.12.27,24.10.8,xray,record,P0-1b,LuCI and the console agree,PASS
+26.12.27,24.10.8,xray,record,P0-1b,nothing is left,PASS
+26.12.27,24.10.8,xray,record,P0-1c,a confirmation that cannot be recorded is not one,PASS
+26.12.27,24.10.8,xray,record,P0-1c,and can be repeated,PASS
+26.12.27,24.10.8,xray,record,P0-1c,back to A and B,PASS
+26.12.27,24.10.8,xray,record,P0-1d,a trial that cannot be recorded is undone at once,FAIL
+26.12.27,24.10.8,xray,record,P0-1d,nothing is left,PASS
+26.12.27,24.10.8,xray,record,P0-1e,"killed after the decision: undone by the next executor, not confirmed",FAIL
+26.12.27,24.10.8,xray,record,P0-1f,a power cut: B is on the disk and in the rules,PASS
+26.12.27,24.10.8,xray,record,P0-1f,undone before the start of the rules,PASS
+26.12.27,24.10.8,xray,record,P0-1f,A and B again,PASS
+26.12.27,24.10.8,xray,record,P0-1g,a read-only flash: network A anyway,FAIL
+26.12.27,24.10.8,xray,record,P0-1g,"it is said that the files are not back, the copies stay",FAIL
+26.12.27,24.10.8,xray,record,P0-1g,the console says the same,FAIL
+26.12.27,24.10.8,xray,record,P0-1g,neither an event nor a restart brings C back,FAIL
+26.12.27,24.10.8,xray,record,P0-1g,and nothing keeps trying in a loop,PASS
+26.12.27,24.10.8,xray,record,P0-1g,writable again: the retry finishes it,PASS
+26.12.27,25.12.7,xray,record,P0-1,"A works, B is on the disk",PASS
+26.12.27,25.12.7,xray,record,P0-1a,C is on trial,PASS
+26.12.27,25.12.7,xray,record,P0-1a,the record cannot be written from now on,PASS
+26.12.27,25.12.7,xray,record,P0-1a,nobody confirmed: the network is A between 90 and 95 s,FAIL
+26.12.27,25.12.7,xray,record,P0-1a,the traffic goes through the proxy again by then,FAIL
+26.12.27,25.12.7,xray,record,P0-1a,a confirmation is refused after that,FAIL
+26.12.27,25.12.7,xray,record,P0-1a,"network A, disk B while the fault is still there",FAIL
+26.12.27,25.12.7,xray,record,P0-1a,"it is over, and the page says why",PASS
+26.12.27,25.12.7,xray,record,P0-1a,nothing is left,PASS
+26.12.27,25.12.7,xray,record,P0-1b,undone at once by hand,FAIL
+26.12.27,25.12.7,xray,record,P0-1b,LuCI and the console agree,PASS
+26.12.27,25.12.7,xray,record,P0-1b,nothing is left,PASS
+26.12.27,25.12.7,xray,record,P0-1c,a confirmation that cannot be recorded is not one,PASS
+26.12.27,25.12.7,xray,record,P0-1c,and can be repeated,PASS
+26.12.27,25.12.7,xray,record,P0-1c,back to A and B,PASS
+26.12.27,25.12.7,xray,record,P0-1d,a trial that cannot be recorded is undone at once,FAIL
+26.12.27,25.12.7,xray,record,P0-1d,nothing is left,PASS
+26.12.27,25.12.7,xray,record,P0-1e,"killed after the decision: undone by the next executor, not confirmed",FAIL
+26.12.27,25.12.7,xray,record,P0-1f,a power cut: B is on the disk and in the rules,PASS
+26.12.27,25.12.7,xray,record,P0-1f,undone before the start of the rules,PASS
+26.12.27,25.12.7,xray,record,P0-1f,A and B again,PASS
+26.12.27,25.12.7,xray,record,P0-1g,a read-only flash: network A anyway,FAIL
+26.12.27,25.12.7,xray,record,P0-1g,"it is said that the files are not back, the copies stay",FAIL
+26.12.27,25.12.7,xray,record,P0-1g,the console says the same,FAIL
+26.12.27,25.12.7,xray,record,P0-1g,neither an event nor a restart brings C back,FAIL
+26.12.27,25.12.7,xray,record,P0-1g,and nothing keeps trying in a loop,PASS
+26.12.27,25.12.7,xray,record,P0-1g,writable again: the retry finishes it,PASS
+26.12.27,24.10.8,xray,foreign,P0-2a,a trial with the name of a foreign table is refused,PASS
+26.12.27,24.10.8,xray,foreign,P0-2a,so is saving it,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,and saving a routing table in use,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,nothing has changed,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,"a restart with such settings is refused, the old rules work on",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,the foreign table is the same,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,stop takes away only our own,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,a second stop takes away only our own,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,a start is refused too,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,and at boot,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2a,with a free name it starts again,PASS
+26.12.27,24.10.8,xray,foreign,P0-2b,a table: the preview is fine,PASS
+26.12.27,24.10.8,xray,foreign,P0-2b,"a table: refused, and said",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2b,a table: untouched by the start and by the rollback,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2b,"a table: our rules as before, no gap, no leak",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,a route in the table (-4): the preview is fine,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,"a route in the table (-4): refused, and said",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,a route in the table (-4): untouched by the start and by the rollback,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,"a route in the table (-4): our rules as before, no gap, no leak",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,the same policy rule (-4): the preview is fine,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,"the same policy rule (-4): refused, and said",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,the same policy rule (-4): untouched by the start and by the rollback,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,"the same policy rule (-4): our rules as before, no gap, no leak",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,a route in the table (-6): the preview is fine,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,"a route in the table (-6): refused, and said",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,a route in the table (-6): untouched by the start and by the rollback,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,"a route in the table (-6): our rules as before, no gap, no leak",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,the same policy rule (-6): the preview is fine,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,"the same policy rule (-6): refused, and said",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,the same policy rule (-6): untouched by the start and by the rollback,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,"the same policy rule (-6): our rules as before, no gap, no leak",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2c,the system table 0 is refused,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,the system table 253 is refused,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,the system table 254 is refused,PASS
+26.12.27,24.10.8,xray,foreign,P0-2c,the system table 255 is refused,PASS
+26.12.27,24.10.8,xray,foreign,P0-2d,rollback: on trial,PASS
+26.12.27,24.10.8,xray,foreign,P0-2d,"rollback: ours are gone, theirs stay",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2d,rollback: otherwise as before,PASS
+26.12.27,24.10.8,xray,foreign,P0-2d,timeout: on trial,PASS
+26.12.27,24.10.8,xray,foreign,P0-2d,"timeout: ours are gone, theirs stay",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2d,timeout: otherwise as before,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,our own table is renamed,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,and back,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,from off: on trial,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,back to off,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,"from off, the name taken meanwhile: refused, untouched",FAIL
+26.12.27,24.10.8,xray,foreign,P0-2e,refresh: a foreign table under our recorded name stays,PASS
+26.12.27,24.10.8,xray,foreign,P0-2e,restart: a foreign table under our recorded name stays,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,FAIL
+26.12.27,24.10.8,xray,foreign,P0-2e,and everything works again,PASS
+26.12.27,25.12.7,xray,foreign,P0-2a,a trial with the name of a foreign table is refused,PASS
+26.12.27,25.12.7,xray,foreign,P0-2a,so is saving it,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,and saving a routing table in use,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,nothing has changed,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,"a restart with such settings is refused, the old rules work on",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,the foreign table is the same,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,stop takes away only our own,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,a second stop takes away only our own,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,a start is refused too,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,and at boot,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2a,with a free name it starts again,PASS
+26.12.27,25.12.7,xray,foreign,P0-2b,a table: the preview is fine,PASS
+26.12.27,25.12.7,xray,foreign,P0-2b,"a table: refused, and said",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2b,a table: untouched by the start and by the rollback,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2b,"a table: our rules as before, no gap, no leak",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,a route in the table (-4): the preview is fine,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,"a route in the table (-4): refused, and said",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,a route in the table (-4): untouched by the start and by the rollback,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,"a route in the table (-4): our rules as before, no gap, no leak",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,the same policy rule (-4): the preview is fine,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,"the same policy rule (-4): refused, and said",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,the same policy rule (-4): untouched by the start and by the rollback,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,"the same policy rule (-4): our rules as before, no gap, no leak",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,a route in the table (-6): the preview is fine,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,"a route in the table (-6): refused, and said",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,a route in the table (-6): untouched by the start and by the rollback,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,"a route in the table (-6): our rules as before, no gap, no leak",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,the same policy rule (-6): the preview is fine,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,"the same policy rule (-6): refused, and said",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,the same policy rule (-6): untouched by the start and by the rollback,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,"the same policy rule (-6): our rules as before, no gap, no leak",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2c,the system table 0 is refused,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,the system table 253 is refused,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,the system table 254 is refused,PASS
+26.12.27,25.12.7,xray,foreign,P0-2c,the system table 255 is refused,PASS
+26.12.27,25.12.7,xray,foreign,P0-2d,rollback: on trial,PASS
+26.12.27,25.12.7,xray,foreign,P0-2d,"rollback: ours are gone, theirs stay",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2d,rollback: otherwise as before,PASS
+26.12.27,25.12.7,xray,foreign,P0-2d,timeout: on trial,PASS
+26.12.27,25.12.7,xray,foreign,P0-2d,"timeout: ours are gone, theirs stay",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2d,timeout: otherwise as before,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,our own table is renamed,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,and back,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,from off: on trial,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,back to off,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,"from off, the name taken meanwhile: refused, untouched",FAIL
+26.12.27,25.12.7,xray,foreign,P0-2e,refresh: a foreign table under our recorded name stays,PASS
+26.12.27,25.12.7,xray,foreign,P0-2e,restart: a foreign table under our recorded name stays,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2e,stop: a foreign table under our recorded name stays,FAIL
+26.12.27,25.12.7,xray,foreign,P0-2e,and everything works again,PASS
+26.12.27,24.10.8,xray,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.27,24.10.8,xray,udp,P1-1a,only UDP is broken: refused before any change,FAIL
+26.12.27,24.10.8,xray,udp,P1-1a,only UDP is broken: the protocol and the port are named,FAIL
+26.12.27,24.10.8,xray,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,only TCP is broken: the protocol and the port are named,FAIL
+26.12.27,24.10.8,xray,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.27,24.10.8,xray,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.27,24.10.8,xray,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.27,24.10.8,xray,udp,P1-1b,another program has the UDP port: refused before any change,FAIL
+26.12.27,24.10.8,xray,udp,P1-1b,another program has the UDP port: the protocol and the port are named,FAIL
+26.12.27,24.10.8,xray,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.27,24.10.8,xray,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.27,24.10.8,xray,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.27,24.10.8,xray,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",FAIL
+26.12.27,24.10.8,xray,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.27,24.10.8,xray,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.27,24.10.8,xray,udp,P1-1d,and can be confirmed,PASS
+26.12.27,24.10.8,xray,udp,P1-1d,back to the common port,PASS
+26.12.27,24.10.8,xray,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,FAIL
+26.12.27,24.10.8,xray,udp,P1-1e,"undone by itself, at once",FAIL
+26.12.27,24.10.8,xray,udp,P1-1e,and the page names it,FAIL
+26.12.27,24.10.8,xray,udp,P1-1e,everything works,PASS
+26.12.27,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: refused before any change,FAIL
+26.12.27,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,FAIL
+26.12.27,24.10.8,xray,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.27,24.10.8,xray,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.27,24.10.8,xray,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.27,24.10.8,xray,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",FAIL
+26.12.27,24.10.8,xray,udp,P1-1,everything works at the end,FAIL
+26.12.27,25.12.7,xray,udp,P1-1,TCP and UDP of both families go through the proxy,PASS
+26.12.27,25.12.7,xray,udp,P1-1a,only UDP is broken: refused before any change,FAIL
+26.12.27,25.12.7,xray,udp,P1-1a,only UDP is broken: the protocol and the port are named,FAIL
+26.12.27,25.12.7,xray,udp,P1-1a,only UDP is broken: everything works on,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,only TCP is broken: refused before any change,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,only TCP is broken: the protocol and the port are named,FAIL
+26.12.27,25.12.7,xray,udp,P1-1b,"only TCP is broken: no gap, no leak, nothing written",PASS
+26.12.27,25.12.7,xray,udp,P1-1b,only TCP is broken: everything works on,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,a common port nobody listens on: refused before any change,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,a common port nobody listens on: the protocol and the port are named,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,"a common port nobody listens on: no gap, no leak, nothing written",PASS
+26.12.27,25.12.7,xray,udp,P1-1b,a common port nobody listens on: everything works on,PASS
+26.12.27,25.12.7,xray,udp,P1-1b,another program has the UDP port: refused before any change,FAIL
+26.12.27,25.12.7,xray,udp,P1-1b,another program has the UDP port: the protocol and the port are named,FAIL
+26.12.27,25.12.7,xray,udp,P1-1b,another program has the UDP port: everything works on,PASS
+26.12.27,25.12.7,xray,udp,P1-1c,"only TCP 80 and 443 listed: accepted, the other port is not asked for",PASS
+26.12.27,25.12.7,xray,udp,P1-1c,only TCP 80 and 443 listed: and undone,PASS
+26.12.27,25.12.7,xray,udp,P1-1c,"only UDP 7001 listed: accepted, the other port is not asked for",FAIL
+26.12.27,25.12.7,xray,udp,P1-1c,only UDP 7001 listed: and undone,PASS
+26.12.27,25.12.7,xray,udp,P1-1d,different working ports: all goes through the proxy,PASS
+26.12.27,25.12.7,xray,udp,P1-1d,and can be confirmed,PASS
+26.12.27,25.12.7,xray,udp,P1-1d,back to the common port,PASS
+26.12.27,25.12.7,xray,udp,P1-1e,the UDP listener is lost during the trial: not confirmed,FAIL
+26.12.27,25.12.7,xray,udp,P1-1e,"undone by itself, at once",FAIL
+26.12.27,25.12.7,xray,udp,P1-1e,and the page names it,FAIL
+26.12.27,25.12.7,xray,udp,P1-1e,everything works,PASS
+26.12.27,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: refused before any change,FAIL
+26.12.27,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: the protocol and the port are named,FAIL
+26.12.27,25.12.7,xray,udp,P1-1f,UDP listens for IPv4 only: everything works on,PASS
+26.12.27,25.12.7,xray,udp,P1-1f,without IPv6 that is enough,PASS
+26.12.27,25.12.7,xray,udp,P1-1g,"the engine was off: said, not started",PASS
+26.12.27,25.12.7,xray,udp,P1-1g,"a running engine stops during the trial: not confirmed, undone",FAIL
+26.12.27,25.12.7,xray,udp,P1-1,everything works at the end,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",editing it changes only its address,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",editing the first one leaves the second,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,"26 links, the first and the last are equal",so does deleting the first one,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,moving an equal link,up over the edge of the page: the comment goes along,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,moving an equal link,the page follows it,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,moving an equal link,MOVING AN EQUAL LINK: goes through,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,three equal links,found by its comment,PASS
+26.12.27,24.10.8,xray,browser links.py copies,three equal links,"the second of three, found by a search, is deleted",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,three equal links,"the third one, in another order",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,three equal links,"the second one is edited in a filtered list, with its comment",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,three equal links,THREE EQUAL LINKS: goes through,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,bytes,"CRLF, spaces, no final line end: deleted",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,bytes,edited,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,bytes,edited between spaces,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,bytes,"added at the end, everything before it as it was",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,an old page does not delete,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,and says so,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,nor move,PASS
+26.12.27,24.10.8,xray,browser links.py copies,an old page,nor open the editor,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,nor save,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,the typed text is kept,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,a request without the revision changes nothing (delete),FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,a request without the revision changes nothing (move_up),FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,nor does a save without it,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,a wrong address is not saved,PASS
+26.12.27,24.10.8,xray,browser links.py copies,an old page,and stays in the field of its row,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,an old page,"corrected, it is",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,subscriptions,the update of a subscription has brought a link,PASS
+26.12.27,24.10.8,xray,browser links.py copies,subscriptions,a save after it is refused,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,subscriptions,the typed text is kept,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.27,24.10.8,xray,browser links.py copies,subscriptions,nor deleted,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,what is tied to a link,a strategy is bound to the link,PASS
+26.12.27,24.10.8,xray,browser links.py copies,what is tied to a link,"one copy is deleted, the other keeps its strategy",FAIL
+26.12.27,24.10.8,xray,browser links.py copies,what is tied to a link,WHAT IS TIED TO A LINK: goes through,FAIL
+26.12.27,24.10.8,xray,browser links.py copies,sharing of equal links,marks of two pages are saved,PASS
+26.12.27,24.10.8,xray,browser links.py copies,sharing of equal links,the list is as it was,PASS
+26.12.27,24.10.8,xray,browser links.py copies,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.27,24.10.8,xray,browser links.py copies,sharing of equal links,no script errors with equal links,PASS
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",26 links are written with the editor,PASS
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",25 of them are on the first page,PASS
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",the 26th is not in its HTML,PASS
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",it is alone on the second page,PASS
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",deleting it on page 2 takes away its line and nothing else,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",editing it changes only its address,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",editing the first one leaves the second,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,"26 links, the first and the last are equal",so does deleting the first one,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,moving an equal link,up over the edge of the page: the comment goes along,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,moving an equal link,the page follows it,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,moving an equal link,MOVING AN EQUAL LINK: goes through,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,three equal links,found by its comment,PASS
+26.12.27,25.12.7,xray,browser links.py copies,three equal links,"the second of three, found by a search, is deleted",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,three equal links,"the third one, in another order",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,three equal links,"the second one is edited in a filtered list, with its comment",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,three equal links,THREE EQUAL LINKS: goes through,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,bytes,"CRLF, spaces, no final line end: deleted",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,bytes,edited,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,bytes,edited between spaces,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,bytes,"added at the end, everything before it as it was",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,an old page does not delete,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,and says so,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,nor move,PASS
+26.12.27,25.12.7,xray,browser links.py copies,an old page,nor open the editor,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,nor save,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,the typed text is kept,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,a request without the revision changes nothing (delete),FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,a request without the revision changes nothing (move_up),FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,nor does a save without it,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,a wrong address is not saved,PASS
+26.12.27,25.12.7,xray,browser links.py copies,an old page,and stays in the field of its row,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,an old page,"corrected, it is",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,subscriptions,the update of a subscription has brought a link,PASS
+26.12.27,25.12.7,xray,browser links.py copies,subscriptions,a save after it is refused,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,subscriptions,the typed text is kept,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,subscriptions,a link that has become a subscription's is not edited,PASS
+26.12.27,25.12.7,xray,browser links.py copies,subscriptions,nor deleted,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,what is tied to a link,a strategy is bound to the link,PASS
+26.12.27,25.12.7,xray,browser links.py copies,what is tied to a link,"one copy is deleted, the other keeps its strategy",FAIL
+26.12.27,25.12.7,xray,browser links.py copies,what is tied to a link,WHAT IS TIED TO A LINK: goes through,FAIL
+26.12.27,25.12.7,xray,browser links.py copies,sharing of equal links,marks of two pages are saved,PASS
+26.12.27,25.12.7,xray,browser links.py copies,sharing of equal links,the list is as it was,PASS
+26.12.27,25.12.7,xray,browser links.py copies,sharing of equal links,one copy is deleted: the other is still shared,PASS
+26.12.27,25.12.7,xray,browser links.py copies,sharing of equal links,no script errors with equal links,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,save without applying,saved,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,and goes down,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,confirm,confirmed,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,rollback,on trial,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,rollback,undone,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",FAIL
+26.12.27,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,FAIL
+26.12.27,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,the engine does not take the traffic,such settings cannot be kept,FAIL
+26.12.27,24.10.8,xray,browser safe_apply.py,without scripts,on trial,PASS
+26.12.27,24.10.8,xray,browser safe_apply.py,without scripts,undone,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,save without applying,no buttons of a trial without one,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,save without applying,saved,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,save without applying,the page says it is not applied,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,save without applying,"back again, the note is gone",PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,discarded edits are gone,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,nothing is written before the start,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,the change is listed,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,the form keeps the edit,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,cancelled,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,discard and prepare,and can be prepared again from the same page,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,the countdown starts at 90 or a little less,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,and goes down,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,the banner is on watchdog,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,the banner is on journal,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,the banner is on updates,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,restart is refused meanwhile,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,Enter in a field does not confirm,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,confirm,confirmed,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,rollback,on trial,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,rollback,undone,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,rollback,the page tells why,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,rollback,back to the first settings,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,the file and the line are named,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,the fields stay,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,nothing is written,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,a mistake keeps the edits,an older page does not overwrite,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,"no UDP listener: the protocol, the port and the family are named",FAIL
+26.12.27,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,there is nothing to start or to confirm,FAIL
+26.12.27,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,"the rules are the same, the field keeps its value",PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,the engine does not take the traffic,such settings cannot be kept,FAIL
+26.12.27,25.12.7,xray,browser safe_apply.py,without scripts,on trial,PASS
+26.12.27,25.12.7,xray,browser safe_apply.py,without scripts,undone,PASS
