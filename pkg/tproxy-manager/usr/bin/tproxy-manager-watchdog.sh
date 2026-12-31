@@ -16,6 +16,15 @@ case "${1:-}" in
         dpi_main "$@"
         exit
         ;;
+    # Asked by the history of the "stable" mode; the directory is one the Watchdog has anyway.
+    quality-active)
+        TPM_DPI_BASE=/tmp/tproxy-manager-watchdog-links
+        . "$WATCHDOG_LIB_DIR/dpi.sh"
+        dpi_context
+        . "$WATCHDOG_LIB_DIR/quality.sh"
+        quality_working_link "${2:-}"
+        exit
+        ;;
 esac
 
 . "$WATCHDOG_LIB_DIR/common.sh"
@@ -24,6 +33,7 @@ esac
 . "$WATCHDOG_LIB_DIR/batch.sh"
 . "$WATCHDOG_LIB_DIR/links.sh"
 . "$WATCHDOG_LIB_DIR/loop_status.sh"
+. "$WATCHDOG_LIB_DIR/quality.sh"
 
 MODE="${1:-help}"
 
@@ -56,6 +66,12 @@ case "$MODE" in
         ;;
     check-all)
         run_check_all
+        ;;
+    quality-probe)
+        run_quality_probe "${2:-}"
+        ;;
+    quality-status|quality-explain|quality-clear)
+        quality "${MODE#quality-}" "${2:-}"
         ;;
     help|-h|--help)
         usage

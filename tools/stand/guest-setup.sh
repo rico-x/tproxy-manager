@@ -26,7 +26,12 @@ lua /tmp/seed.lua "${2:-1}" "${3:-6}" || exit 1
 hash="$(printf %s 'ss://YWVzLTI1Ni1nY206c3RhbmQtcGFzc3dvcmQ=@203.0.113.50:8443#Stand%20proxy' | md5sum | cut -d' ' -f1)"
 for e in mihomo singbox xray; do
   lua /tmp/activate.lua "$e" || exit 1
-  tproxy-manager-watchdog.sh apply-link "$hash" >/tmp/apply-$e.log 2>&1 || { cat /tmp/apply-$e.log; exit 1; }
+  # Activation starts the Watchdog, and its first check may be running yet.
+  for i in 1 2 3 4 5 6; do
+    tproxy-manager-watchdog.sh apply-link "$hash" >/tmp/apply-$e.log 2>&1 && break
+    [ "$i" -lt 6 ] && grep -q 'занят другой операцией' /tmp/apply-$e.log || { cat /tmp/apply-$e.log; exit 1; }
+    sleep 2
+  done
 done
 [ "$engine" = xray ] || lua /tmp/activate.lua "$engine" || exit 1
 /etc/init.d/tproxy-manager enable

@@ -13,6 +13,7 @@
 #   stand.sh lan <name> <command...>               run in the LAN client container
 #   stand.sh wan <name> <command...>
 #   stand.sh inlan <name> <command...>             host program inside the client's network
+#   stand.sh cable <name> off|on                   pull the router's WAN cable | plug it in
 #   stand.sh down <name>                           remove everything, the overlay too
 #   stand.sh crash <name> | boot <name>            power cut | power on again
 #
@@ -76,7 +77,7 @@ case "$cmd" in
       echo 1 > /proc/sys/net/ipv6/conf/brlan/disable_ipv6
       ip addr add 198.51.100.1/24 dev brwan
       ip -6 addr add 2001:db8:100::1/64 dev brwan nodad
-      for a in 10 20 50 51; do ip addr add 203.0.113.\$a/32 dev lo; ip -6 addr add 2001:db8:f::\$a/128 dev lo nodad; done
+      for a in 10 20 50 51 52; do ip addr add 203.0.113.\$a/32 dev lo; ip -6 addr add 2001:db8:f::\$a/128 dev lo nodad; done
       ip -6 route add 2001:db8:1::/64 via 2001:db8:100::2"
     inns "$LAN" sh -ec "
       # One address of its own: with an announced prefix it would take a random one too.
@@ -95,6 +96,7 @@ case "$cmd" in
   wan)   docker exec "$WAN" "$@" ;;
   wand)  docker exec -d "$WAN" "$@" ;;
   inlan) inns "$LAN" "$@" ;;
+  cable) case "$1" in off) inns "$WAN" ip link set twan nomaster ;; on) inns "$WAN" ip link set twan master brwan ;; esac ;;
   down)
     stop_vm
     docker rm -f "$LAN" "$WAN" >/dev/null 2>&1 || true

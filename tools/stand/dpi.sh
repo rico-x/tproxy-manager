@@ -21,4 +21,4 @@ case "$pkg" in
 esac || { tail -5 "$d/install" >&2; exit 1; }
 r "mkdir -p /tmp/z /opt/zapret2/nfq2; tar xz -C /tmp/z; cd /tmp/z/*/; cp binaries/linux-x86_64/nfqws2 /opt/zapret2/nfq2/; cp -r lua files /opt/zapret2/; gunzip /opt/zapret2/lua/*.gz; rm -rf /tmp/z" <"$zapret"
 r "cat >/tmp/dpi-stand.sh" <"$root/tests/dpi-stand.sh"
-r "ifdown wan; TPM_DISPOSABLE=1 sh /tmp/dpi-stand.sh" </dev/null >"$log"
+r "ifdown wan; TPM_DISPOSABLE=1 ${PARTS:+PARTS='$PARTS'} sh /tmp/dpi-stand.sh" </dev/null >"$log"

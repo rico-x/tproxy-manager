@@ -392,6 +392,13 @@ set_default tproxy-manager main watchdog_test_template_file '/etc/tproxy-manager
 set_default tproxy-manager main watchdog_hysteria_template_file '/etc/tproxy-manager/watchdog-hysteria-outbound.template.jsonc'
 set_default tproxy-manager main watchdog_hysteria_test_template_file '/etc/tproxy-manager/watchdog-hysteria-test-config.template.jsonc'
 set_default tproxy-manager main watchdog_selection_mode 'random'
+# The "stable" mode; none of these does anything in the others.
+set_default tproxy-manager main watchdog_quality_window '30'
+set_default tproxy-manager main watchdog_quality_proactive '0'
+set_default tproxy-manager main watchdog_quality_margin '12'
+set_default tproxy-manager main watchdog_quality_hold '600'
+set_default tproxy-manager main watchdog_quality_adaptive '0'
+set_default tproxy-manager main watchdog_quality_failback '0'
 set_default tproxy-manager main watchdog_exclude_dead '0'
 set_default tproxy-manager main watchdog_country_check '1'
 set_default tproxy-manager main watchdog_prefer_country '0'

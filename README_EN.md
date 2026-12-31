@@ -28,7 +28,7 @@ Main features:
 - Happ subscriptions with regular `https://` URLs, encrypted `happ://crypt*` URLs, and Xray-like JSON responses.
 - Batch proxy checks through one test instance with separate outbound tags and SOCKS ports.
 - DPI bypass for single Xray links: a search for a strategy of `nfqws2` from zapret2, a list of strategies that worked, and a strategy bound to a link, for its checks and the working traffic.
-- Active-link selection modes: ordered, random, and fastest.
+- Active-link selection modes: ordered, random, fastest, and the most stable. The last one keeps a history of checks and, when allowed, leaves a server that got worse and returns to the preferred one.
 - Transactional saves: an operation that touches several files copies them to persistent storage first, and on failure either puts the previous state back or says plainly that it could not.
 - Recovery from the UI for a change that was interrupted mid-write.
 - Fast package builds without the OpenWrt SDK: `.ipk` for OpenWrt 24.10 and `.apk` for OpenWrt 25.12.
@@ -169,6 +169,8 @@ uci commit tproxy-manager
 # install the 26.8.13 package
 /etc/init.d/tproxy-manager-watchdog restart
 ```
+
+The mode `the most stable` does not exist in 26.12.31 and older either: they pick the next link at random after a failure. Choose another mode before going back. The settings of the mode stay and work again after an upgrade.
 
 The `subscriptions only` mode does not exist in 26.8.13: a running Watchdog switches links again. Installing 26.8.13 also turns TPROXY interception on, even if it was off.
 
@@ -326,7 +328,7 @@ When an operation completes normally the copy is removed by itself and no warnin
 
 The `XRAY` tab provides basic Xray maintenance:
 
-- Start, stop, restart, and autostart controls for the `xray` service.
+- Start, stop, [apply config](#applying-a-config), and autostart controls for the `xray` service.
 - Shared `logread` viewer.
 - `*.json` editor for `/etc/xray`.
 - File creation and deletion.
@@ -347,6 +349,24 @@ Before an update or a rollback the new version checks the whole config directory
 When there is no space for a second binary next to the running one, the engine is stopped before the replacement: a removed file keeps its space until its process ends. The proxy is unavailable while the file is copied. If the new file still does not fit, the former one comes back and the engine is started on it. When another process runs the same binary, nothing changes and the page shows the process number. Updates and rollbacks of Mihomo and sing-box work the same way.
 
 If Xray was updated with `opkg` or `apk`, run `/usr/bin/tproxy-manager-xray-version.lua convert` or apply a link again. Details: [docs/en/vless2json.md](docs/en/vless2json.md#vless-form-and-the-xray-version).
+
+### Applying a config
+
+Saving a file in the editor does not change the running engine. The `Apply config` button next to `Stop` does; it is there while the engine runs:
+
+| Engine | How | Connections through the proxy |
+| --- | --- | --- |
+| Xray | a restart: it cannot read its config again | closed, no new ones for about a second |
+| Mihomo | without a restart | closed, new ones are accepted at once |
+| sing-box | without a restart of the process | closed, new ones may wait up to a second |
+
+- the engine checks the config first. If it does not accept it, nothing changes and the page shows the reason;
+- if Mihomo or sing-box has not read the config again within 20 seconds, the engine is restarted;
+- afterwards the engine has to run and listen on the ports that TPROXY (TCP and UDP) and the Watchdog (TCP) use. If it does not, the page shows the port and what the engine said. The previous config is not brought back: correct the file and press `Apply config` or `Start`;
+- the check does not notice a port that is taken. Mihomo then goes on without that port, Xray and sing-box do not start;
+- the Watchdog is held off meanwhile. A config is not applied during a trial of the TPROXY settings or a change of the engine version.
+
+The same from a console: `/usr/libexec/tproxy-manager/engine-apply xray`, `mihomo` or `singbox`. The `reload` command of the `tproxy-manager-mihomo` and `tproxy-manager-sing-box` services reads the config again without a restart too.
 
 ### Changing the engine version
 
@@ -371,7 +391,7 @@ link is applied. The package then moves to the directory, see
 
 It provides:
 
-- Service controls for `tproxy-manager-mihomo`.
+- Service controls for `tproxy-manager-mihomo`, with [apply config](#applying-a-config).
 - YAML editor for `mihomo_profile_config_dir`.
 - File creation and deletion.
 - Full assembled-profile validation through `assemble-config mihomo --check` before saving.
@@ -392,7 +412,7 @@ link is applied. The package then moves to the directory, see
 
 It provides:
 
-- Service controls for `tproxy-manager-sing-box`.
+- Service controls for `tproxy-manager-sing-box`, with [apply config](#applying-a-config).
 - Shared `logread` viewer.
 - `*.json` editor for `singbox_profile_config_dir`.
 - File creation and deletion.
@@ -522,7 +542,9 @@ When the engine is already running, Watchdog changes the server through its API.
 | Xray older than 26.5.3 | no, restart | closed |
 
 - When the server is changed because it failed, the connections through it are closed: they would hang until their own timeouts otherwise. Xray older than 26.12.22 cannot do that and is restarted in this case.
+- Xray cannot replace a server with one command: the old one is removed and the new one is added at once. A connection opened at that very instant may fail, but never goes direct. On the test stand, with 48 new connections a second, up to 8 of them were lost in 100 changes, and up to 20 on Xray 26.12.22. Mihomo and sing-box lost none.
 - On any API error, or when the proxy does not answer after the change, the link is applied the former way, with a restart.
+- The new file is prepared before the API is called, so a lack of space leaves the engine alone. If the engine has taken the new server and the file cannot be written, the same API gives it the previous one; if that fails too, the engine is restarted with its own file. With Xray no file is created after the old server has been removed: a full `/tmp` stops neither the change nor the way back.
 - A restart also happens when other files in the engine's config directory changed after it started, otherwise those edits would not take effect.
 - The first link applied after a package upgrade needs a restart: the engine has to start with the API enabled.
 - The chosen server is written to the managed file and stays in use after the engine or the router restarts.
@@ -621,6 +643,8 @@ The result is displayed as plain text only. It is not added automatically to sub
 
 `Check all links` uses batch mode on Xray, Mihomo, and sing-box. Watchdog creates one temporary test config for a chunk of links; every link receives its own outbound and local SOCKS inbound, then `curl` checks `CHECK_URL` through the corresponding port.
 
+The checks use the ports `watchdog_test_port` (10881) and `watchdog_batch_check_port_start` (10882) with those after it. The Watchdog adds them and the local ports of the proxy and TPROXY to `net.ipv4.ip_local_reserved_ports`, so that Linux does not give them to outgoing connections. Otherwise the port of a connection closed a moment ago stays taken for up to a minute, and the engine of a check does not start. Your entries in that list stay; the list lasts until a reboot and is completed when the Watchdog starts and before checks.
+
 Per-link state stores:
 
 - `OK` or `Error`;
@@ -635,8 +659,61 @@ Selection modes:
 - `ordered`: cyclic order based on `watchdog.links`.
 - `random`: randomized candidate order.
 - `fastest`: uses alive links sorted by saved request time, with ordered fallback when no speed data exists.
+- `the most stable`: uses the links with the best rating over their last checks first, see [The most stable](#the-most-stable).
 
 For `fastest`, enable background link checks or run `Check all links` periodically so Watchdog has fresh request-time data.
+
+#### The most stable
+
+`fastest` looks at the time of the last check. `the most stable` takes the last 30 checks of every link: how often it answered, how fast and how evenly. A link that answers in 70 ms without failures is rated above one with 45 ms that fails every fifth time.
+
+By itself the mode only changes the order in which a rotation tries the links after a failure. Everything else is switched on separately and is off by default:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `Checks in the rating` | 30 | how many of the last checks of a link count, 20 to 50, not older than a day |
+| `Leave a server that got worse` | off | change the server before it fails altogether |
+| `Needed advantage, points` | 12 | how much better the reserve must be, 5 to 40 |
+| `Pause between changes, sec` | 600 | how long to wait after any change, also one by hand, 60 to 3600. A server that failed is changed without a pause |
+| `Check the reserve more often` | off | extra checks: at most 6 in 10 minutes, one link at a time |
+| `Preferred server` | not chosen | chosen in the list: press the rating of a link |
+| `Return to the preferred server` | off | give the traffic back when it has recovered |
+
+**The rating** is from 0 to 100:
+
+```text
+100 × share of answers × (0.50 + 0.15 × share of addresses + 0.20 × 50 / (50 + spread) + 0.15 × 200 / (200 + time))
+```
+
+The time is the median of the answers in milliseconds, the spread is the median deviation from it. Five answers of 100 ms give 95, four answers and a failure give 76. With fewer than five checks a link is `Few checks`, with old ones `Out of date`: such links come after the rated ones. A failed check counts against a link only if the router itself had internet at that time. The rating only orders. Availability, the exclusion of dead links and the preferred country matter more, and a link is always checked before it is applied.
+
+**Leaving a server that got worse** needs three scheduled checks in a row with the same sign:
+
+- the answer takes more than 350 ms and twice the usual time. The usual time is the median of at least five scheduled checks of this server, so right after a change a slowdown is not detected;
+- eight or fewer of the last ten checks succeeded.
+
+The reserve must be better by the given number of points, and in case of a slowdown also faster by 20% and by 50 ms. If the server became three times slower than usual and takes more than 600 ms, no points are needed, but the reserve must be twice as fast and without failures in its last five checks. If the other servers got worse at the same time, the cause is not this server, and nothing is changed.
+
+Such a change is made only [without a restart of the engine](#changing-the-server-without-restarting-the-engine). When that is not possible, the present server stays. What happens to open connections depends on the engine, see the table there. If the new server does not answer, or it cannot be confirmed that the traffic goes through it, or the engine took it and the file could not be written, the previous one comes back (through the API, or with a restart when the API refuses), and the next attempt is not made before the pause is over. If the settings were changed while the reserve was being checked, the change is called off, and the next check decides by the new ones.
+
+**Returning to the preferred server** needs three full answers in a row since it was left, a rating of at least 85 and not more than 5 points below the current one. The failures it was left for stay in the rating, so the return is not immediate: with the extra checks alone it takes one to two and a half hours, with background link checks less. The page says what it waits for. With neither `Check the reserve more often` nor background checks there is nothing to see the recovery by, and there is no return.
+
+**Nothing is changed by itself** while the router has no internet, in the subscriptions-only mode, during a trial of TPROXY settings, and when it is not clear which link of the list has the traffic. Applying by hand and `Force rotation` work as in the other modes. For a link with a [DPI bypass strategy](#dpi-bypass) the rating belongs to that strategy: with another one the history begins anew.
+
+**On the page.** Every link of the list has a rating, and the list can be ordered by it. Pressing it opens the last checks. The status shows the rating of the current server, the rest of the pause, the last decision in words and the journal of decisions. The frequent ones:
+
+| Decision | Code | What to do |
+| --- | --- | --- |
+| there are not enough checks yet | `COLD_START` | wait for five checks |
+| the reserve is better by N points, M are needed | `NO_BETTER_BACKUP` | nothing; lower the advantage if it should change earlier |
+| there is a reason to change, but the pause is not over | `HOLD` | wait or apply a link by hand |
+| the other servers got worse too | `COMMON_DEGRADATION` | look at the line and at the check addresses |
+| it is not clear which link has the traffic | `UNCERTAIN_ACTIVE` | apply the link you need |
+| the engine would have to be restarted | `SWITCH_NEEDS_RESTART` | apply any link by hand once |
+
+**The cost.** Without `Check the reserve more often` there are no extra requests. With it there are up to 36 checks an hour, each of them asks every check address and starts a temporary engine. The preferred server is checked first, then the best reserve, and every third check goes to the others. With 1000 links they will not all be fresh; that is what the background check is for.
+
+**Where it is kept.** The history is in RAM, `/var/run/tproxy-manager.quality`, up to 600 KB for 1000 links. It is not written to flash, is no part of a backup and holds no addresses or keys. It is erased by a reboot, by `Clear the ratings`, when the engine or the check addresses change, when the mode is left and when the package is removed.
 
 ### Link List
 
@@ -854,6 +931,7 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | Trial of the TPROXY settings | `/usr/libexec/tproxy-manager/safe-apply` |
 | Copies of the previous settings during a trial | `/etc/tproxy-manager/.safe-apply` |
 | Return of the settings after a restart during a trial | `/etc/init.d/tproxy-manager-recover` |
+| Applying an engine config | `/usr/libexec/tproxy-manager/engine-apply` |
 | Watchdog init.d | `/etc/init.d/tproxy-manager-watchdog` |
 | Watchdog runtime | `/usr/bin/tproxy-manager-watchdog.sh` |
 | Watchdog subscriptions | `/usr/bin/tproxy-manager-subscriptions.lua` |
@@ -861,6 +939,7 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | Mihomo version helper | `/usr/bin/tproxy-manager-mihomo-version.lua` |
 | sing-box version helper | `/usr/bin/tproxy-manager-singbox-version.lua` |
 | Watchdog libs | `/usr/libexec/tproxy-manager/watchdog/*` |
+| History of checks for `the most stable` (RAM) | `/var/run/tproxy-manager.quality` |
 | DPI bypass: results of checks (RAM) | `/tmp/tproxy-manager-dpi` |
 | DPI bypass: working strategies and bindings | `/etc/tproxy-manager/dpi-strategies` |
 | DPI bypass: the strategy of the working link | `/etc/tproxy-manager/dpi-live` |
@@ -978,12 +1057,19 @@ Suites in `tests/`:
 | `xray-outbound-shape.sh` | the VLESS outbound form for Xray 25.1.30, 26.11.9 and 26.12.22, config conversion on update and rollback, the binary and the file coming back after an error or a failed Xray start |
 | `config-loading.sh` | reading Watchdog and TPROXY settings in one request: values match `uci get`, including quotes, lists and line breaks |
 | `hot-switch.sh` | changing the server without a restart, with the real engines, also between protocols and with the old `03_outbounds.json`: what happens to open connections, the fallback to a restart, the API not being reachable from the LAN |
+| `engine-apply.sh` | the `Apply config` button: reading again or a restart, a rejected config, an engine that ends, a port that is gone or taken. The real engines with traffic are in `tools/stand/engine_apply.py` |
+| `watchdog-ports.sh` | the ports of checks are not given to outgoing connections, entries of the user stay |
 | `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart, the ports and addresses the engine listens on |
 | `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
 | `subscription-links-owner.lua` | which of equal lines belongs to a subscription after changes in the editor and with the buttons, after equal blocks are deleted, after a change of the file past the page and in databases of earlier versions; 6000 random actions and 4000 random deletions are compared with a model |
 | `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page |
 | `translations.lua` | the package finds its texts in a catalog of its own, the journal gets its first data with the page |
 | `watchdog-check-urls.sh` | several check addresses: link status, rotation order, behaviour when a check site is down, exit country and its priority |
+| `watchdog-old-modes.sh` | the modes `ordered`, `random` and `fastest`: order of candidates, requests, the state that is written, the change of the server. The suite passes on 26.12.31 as well |
+| `watchdog-quality.lua` | calculations of `the most stable`: rating, window, signs of getting worse, what forbids a change, the return, extra checks; 5000 random sequences are compared with a reference written separately |
+| `watchdog-quality.sh` | the history of checks: what gets into it, another engine, other addresses or DPI strategy, a changed clock, damaged files, 1000 links |
+| `watchdog-quality-switch.sh` | what follows from the history: order of a rotation, leaving a server that got worse, the pause, the return, a change called off or undone, the budget of checks, an interrupted change |
+| `watchdog-quality-view.lua` | ratings, history and decisions on the page, checks of the settings, no secrets in the markup |
 | `scan-progress.sh` | progress of a full check: the checker's counters and what LuCI shows, an interrupted check included |
 | `watchdog-link-counts.lua` | link counts of a subscription by state |
 | `watchdog-long-commands.lua` | a long Watchdog command does not hold the page and finishes in the background |
@@ -1016,7 +1102,7 @@ Start with:
 2. Run `Check all links`.
 3. Apply one known-good link.
 4. Enable Watchdog service.
-5. Enable background checks if `fastest` mode is used.
+5. Enable background checks if `fastest` or `the most stable` is used.
 
 ### Run optional tuning scripts
 
@@ -1072,6 +1158,9 @@ Watchdog:
 ```sh
 /usr/bin/tproxy-manager-watchdog.sh status
 /usr/bin/tproxy-manager-watchdog.sh check-all
+/usr/bin/tproxy-manager-watchdog.sh quality-status [<line_hash>]   # the rating of the working or of the given link
+/usr/bin/tproxy-manager-watchdog.sh quality-explain                # the last decision and the journal
+/usr/bin/tproxy-manager-watchdog.sh quality-clear                  # forget the checks and the ratings
 logread | grep -i watchdog
 ```
 

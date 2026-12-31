@@ -375,11 +375,14 @@ probe_batch_chunk() {
     BATCH_CHUNK_ALIVE=0
     while IFS="$(printf '\t')" read -r hash port tag; do
         [ -n "$hash" ] || continue
-        code=""
+        code=""; urls=""
         [ ! -f "$result_dir/$hash" ] \
             || IFS="$(printf '\t')" read -r code request_ms request_text urls urls_failed < "$result_dir/$hash"
         if [ -z "$code" ]; then
             code="000"; request_ms="0"; request_text="timeout"
+        else
+            # A check that was killed says nothing about the server.
+            quality_note "$hash" "$code" "$request_ms" "$urls" "${LANE_PID:+$BATCH_STRATEGY}"
         fi
         if probe_code_ok "$code"; then
             mark_link_alive "$hash" "$code" "$request_ms" "$request_text" "$urls" "$urls_failed"

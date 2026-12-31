@@ -38,6 +38,48 @@ msgstr ""
 msgid "Disable autostart"
 msgstr ""
 
+msgid "Apply config"
+msgstr ""
+
+msgid "The config is applied without a restart."
+msgstr ""
+
+msgid "The config is applied, the engine was restarted."
+msgstr ""
+
+msgid "The config is applied. It could not be read without a restart, so the engine was restarted."
+msgstr ""
+
+msgid "The engine is not running. Start it, it will read the config then."
+msgstr ""
+
+msgid "The config was not applied, the engine does not accept it and works on the previous one:"
+msgstr ""
+
+msgid "The config is applied, but the engine does not run with it:"
+msgstr ""
+
+msgid "The config is applied, but the engine could not open one of its ports:"
+msgstr ""
+
+msgid "The config is applied, but the engine no longer listens on a port that TPROXY or Watchdog uses:"
+msgstr ""
+
+msgid "The config is still being applied. The result will appear in the system log."
+msgstr ""
+
+msgid "The config was not applied:"
+msgstr ""
+
+msgid "Xray cannot read its config again, so it is restarted. Open connections are closed."
+msgstr ""
+
+msgid "Mihomo reads its config again without a restart. Connections through the proxy are closed."
+msgstr ""
+
+msgid "sing-box reads its config again without a restart. Open connections are closed."
+msgstr ""
+
 msgid "There are unsaved changes. Leave without saving?"
 msgstr ""
 
@@ -3055,4 +3097,316 @@ msgid "the subscription database is damaged, nothing was changed"
 msgstr ""
 
 msgid "the link list could not be read, nothing was changed"
+msgstr ""
+
+msgid "The ratings were cleared."
+msgstr ""
+
+msgid "Failed to clear the ratings."
+msgstr ""
+
+msgid "The preferred server is chosen."
+msgstr ""
+
+msgid "There is no preferred server now."
+msgstr ""
+
+msgid "the most stable"
+msgstr ""
+
+msgid "by rating, the best first"
+msgstr ""
+
+msgid "no other link works, the same one was applied again"
+msgstr ""
+
+msgid "the change failed, and the previous server does not answer"
+msgstr ""
+
+msgid "No data"
+msgstr ""
+
+msgid "Few checks"
+msgstr ""
+
+msgid "Out of date"
+msgstr ""
+
+msgid "The active link is not known"
+msgstr ""
+
+msgid "Waits for the first scheduled check"
+msgstr ""
+
+msgid "The current server is kept:"
+msgstr ""
+
+msgid "no reserve server has enough fresh checks"
+msgstr ""
+
+msgid "no reserve server is better"
+msgstr ""
+
+msgid "no reserve server is clearly faster"
+msgstr ""
+
+msgid "the reserve is better by %d points, %d are needed"
+msgstr ""
+
+msgid "there is a reason to change, but the pause after the last change is not over, %s left"
+msgstr ""
+
+msgid "it works as usual"
+msgstr ""
+
+msgid "there are not enough checks yet"
+msgstr ""
+
+msgid "its checks are out of date"
+msgstr ""
+
+msgid "it is slower or less reliable than usual at the moment"
+msgstr ""
+
+msgid "the other servers got worse too, so the cause is not this server"
+msgstr ""
+
+msgid "The last check failed. The server is changed when the failure threshold is reached."
+msgstr ""
+
+msgid "The router has no internet access, the check says nothing about the server."
+msgstr ""
+
+msgid "The TPROXY settings are on trial, nothing is changed until it ends."
+msgstr ""
+
+msgid "Subscriptions-only mode: nothing is changed."
+msgstr ""
+
+msgid "It is not clear which link of the list has the traffic, so nothing is changed. Apply the link you need."
+msgstr ""
+
+msgid "The link list could not be read."
+msgstr ""
+
+msgid "Changed for a server with a better rating: the previous one had become worse."
+msgstr ""
+
+msgid "Changed for a faster server: the previous one answered several times slower than usual."
+msgstr ""
+
+msgid "Returned to the preferred server."
+msgstr ""
+
+msgid "Changed after the failure threshold."
+msgstr ""
+
+msgid "No other link works, the same one was applied again."
+msgstr ""
+
+msgid "Applied by hand."
+msgstr ""
+
+msgid "Forced rotation."
+msgstr ""
+
+msgid "Not changed: the reserve server failed its check."
+msgstr ""
+
+msgid "The change did not work out, the previous server is back."
+msgstr ""
+
+msgid "Not changed: the engine would have to be restarted."
+msgstr ""
+
+msgid "The change could not be confirmed."
+msgstr ""
+
+msgid "The change was interrupted, the engine and its configuration were compared again."
+msgstr ""
+
+msgid "The change did not work out, and the previous server does not answer either. The failure threshold decides now."
+msgstr ""
+
+msgid "Rating of the active server"
+msgstr ""
+
+msgid "%d of 100"
+msgstr ""
+
+msgid "Checks"
+msgstr ""
+
+msgid "the last one, ago:"
+msgstr ""
+
+msgid "Pause between changes, left"
+msgstr ""
+
+msgid "Preferred server"
+msgstr ""
+
+msgid "Not in the list now"
+msgstr ""
+
+msgid "good checks in a row: %d of %d"
+msgstr ""
+
+msgid "rating %d, the return needs %d"
+msgstr ""
+
+msgid "Last decision"
+msgstr ""
+
+msgid "ago"
+msgstr ""
+
+msgid "Damaged settings, what depends on them is off:"
+msgstr ""
+
+msgid "Decisions"
+msgstr ""
+
+msgid "Ago"
+msgstr ""
+
+msgid "Decision"
+msgstr ""
+
+msgid "Server"
+msgstr ""
+
+msgid "Ratings"
+msgstr ""
+
+msgid "Forget all checks and ratings? The servers and the settings stay as they are."
+msgstr ""
+
+msgid "Clear the ratings"
+msgstr ""
+
+msgid "Rating by the last checks. Press to see them."
+msgstr ""
+
+msgid "There are no checks of this link in the last 24 hours."
+msgstr ""
+
+msgid "Rating"
+msgstr ""
+
+msgid "Answered"
+msgstr ""
+
+msgid "%d of %d checks"
+msgstr ""
+
+msgid "Check addresses that answered"
+msgstr ""
+
+msgid "Usual time"
+msgstr ""
+
+msgid "Usual deviation"
+msgstr ""
+
+msgid "Addresses"
+msgstr ""
+
+msgid "answered"
+msgstr ""
+
+msgid "no answer"
+msgstr ""
+
+msgid "of the active connection"
+msgstr ""
+
+msgid "of all links"
+msgstr ""
+
+msgid "by hand"
+msgstr ""
+
+msgid "before applying"
+msgstr ""
+
+msgid "extra"
+msgstr ""
+
+msgid "The selection mode is not \"the most stable\", nothing is recorded."
+msgstr ""
+
+msgid "Failed to load. Close the window and try again."
+msgstr ""
+
+msgid "Checks of the link"
+msgstr ""
+
+msgid "Make it the preferred server"
+msgstr ""
+
+msgid "Not preferred any more"
+msgstr ""
+
+msgid "Checks in the rating"
+msgstr ""
+
+msgid "The last checks of a link, not older than a day."
+msgstr ""
+
+msgid "Leave a server that got worse"
+msgstr ""
+
+msgid "Before it fails altogether: after three checks in a row that are much slower than usual or too many failures, and only for a reserve that is clearly better."
+msgstr ""
+
+msgid "Needed advantage, points"
+msgstr ""
+
+msgid "How much better the reserve must be."
+msgstr ""
+
+msgid "Pause between changes, sec"
+msgstr ""
+
+msgid "After any change, also one by hand. A server that failed is changed at once."
+msgstr ""
+
+msgid "Check the reserve more often"
+msgstr ""
+
+msgid "Extra traffic: up to 6 checks in 10 minutes, one link at a time, each of them asks every check address."
+msgstr ""
+
+msgid "not chosen"
+msgstr ""
+
+msgid "It is chosen in the list: press the rating of a link."
+msgstr ""
+
+msgid "Return to the preferred server"
+msgstr ""
+
+msgid "After three full answers in a row, when it is not worse than the current one. Without checks of all links or extra checks there is nothing to see its recovery by."
+msgstr ""
+
+msgid "The most stable: what it may do"
+msgstr ""
+
+msgid "After a failure the link with the best rating is tried first. The rating counts answers, their time and how even it is; it is kept in memory until a reboot."
+msgstr ""
+
+msgid "%s: a whole number from %d to %d is needed."
+msgstr ""
+
+msgid "The change was called off: the conditions changed while the reserve was being checked."
+msgstr ""
+
+msgid "Not available"
+msgstr ""
+
+msgid "Last change"
+msgstr ""
+
+msgid "The history of checks is not available, nothing is changed."
 msgstr ""

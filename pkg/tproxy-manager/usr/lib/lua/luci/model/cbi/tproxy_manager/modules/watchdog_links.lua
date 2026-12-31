@@ -19,6 +19,7 @@ local xray_outbound = require "tproxy_manager.xray_outbound"
 local active_link = require "tproxy_manager.active_link"
 local dpi_view = require "tproxy_manager.dpi_view"
 local dpi_strategies = require "tproxy_manager.dpi_strategies"
+local quality_view = require "tproxy_manager.watchdog_quality_view"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
 local pcdata, trim, read_file = xml.pcdata, utils.trim, utils.read_file
@@ -434,6 +435,15 @@ function M.collect(get)
   d.active_text = d.active and active_source_text(d.db, d.active) or "-"
   d.dpi_enabled = get("watchdog_dpi_enabled", "0") == "1"
   d.dpi_links = d.dpi_enabled and dpi_strategies.load().links or {}
+  -- Read only in the mode that has them.
+  if get("watchdog_selection_mode", "random") == "stable" then
+    local store = require "tproxy_manager.watchdog_quality_store"
+    local cfg, listed = store.config(), {}
+    for __, entry in ipairs(d.links) do
+      if not entry.excluded then listed[entry.hash] = true end
+    end
+    d.quality = { ratings = store.ratings(cfg), overview = store.overview(cfg, listed), preferred = cfg.preferred }
+  end
   d.counts = {}
   for __, entry in ipairs(d.links) do
     local class = entry.excluded and "excluded" or helpers.link_class(entry.state)
@@ -460,7 +470,7 @@ function M.params(value)
     query = trim(one("wl_q") or ""):sub(1, 200),
     focus = trim(one("wl_focus") or ""),
   }
-  if p.sort ~= "country" then p.sort = "" end
+  if p.sort ~= "country" and p.sort ~= "quality" then p.sort = "" end
   if not CLASSES[p.state] then p.state = "" end
   local known = false
   for __, n in ipairs(M.SIZES) do known = known or n == p.size end
@@ -489,7 +499,22 @@ local function works(entry)
   return not entry.excluded and (entry.state or {}).LAST_STATUS == "alive"
 end
 
+-- What a link is called where its row is not at hand.
+function M.name(d, hash)
+  if not d.names then
+    d.names = {}
+    for __, entry in ipairs(d.links) do
+      if not d.names[entry.hash] and not entry.excluded then
+        local comment = trim(entry.comment or "")
+        d.names[entry.hash] = comment ~= "" and comment or (entry.protocol_label or "") .. " " .. ((entry.raw_link or ""):match("@([^/?#]+)") or "")
+      end
+    end
+  end
+  return d.names[hash]
+end
+
 function M.view(d, p)
+  if p.sort == "quality" and not d.quality then p.sort = "" end
   local list, needle = {}, p.query:lower()
   for i, entry in ipairs(d.links) do
     local fits = p.state == "" or p.state == (entry.excluded and "excluded" or helpers.link_class(entry.state))
@@ -507,6 +532,16 @@ function M.view(d, p)
     end
     table.sort(list, function(a, b)
       if a.key ~= b.key then return a.key < b.key end
+      return a.index < b.index
+    end)
+  end
+  if p.sort == "quality" then
+    local ratings = d.quality.ratings
+    table.sort(list, function(a, b)
+      local x, y = a.entry, b.entry
+      if x.excluded ~= y.excluded then return not x.excluded end
+      local first = quality_view.before(ratings[x.hash], ratings[y.hash])
+      if first ~= nil then return first end
       return a.index < b.index
     end)
   end
@@ -541,6 +576,9 @@ local function row_html(d, p, entry, opts)
     label = label .. "<span class='svc-badge'>" .. _("EXCLUDED") .. "</span>"
   elseif active then
     label = label .. "<span class='wd-active-badge'>" .. pcdata(_("ACTIVE")) .. "</span>"
+  end
+  if d.quality and not excluded and entry.hash ~= "" then
+    label = label .. quality_view.badge(d.quality.ratings[entry.hash], entry.hash, M.name(d, entry.hash) or "", d.quality.preferred == entry.hash, _, pcdata)
   end
   local country = d.countries[entry.hash] or ""
   local country_html = country ~= "" and "<span class='wd-country'>" .. pcdata(country) .. "</span>" or "—"
@@ -693,8 +731,10 @@ local function options(list, current)
 end
 
 -- The controls above the list. They stay when the list below is replaced.
-function M.toolbar(p)
+function M.toolbar(p, d)
   local sizes = {}
+  local orders = { { "", _("as in the file") }, { "country", _("by country, working first") } }
+  if d and d.quality then orders[#orders + 1] = { "quality", _("by rating, the best first") } end
   for __, n in ipairs(M.SIZES) do sizes[#sizes + 1] = { n, tostring(n) } end
   return string.format([[
 <div class="wd-sort" id="wd-links-bar">
@@ -705,7 +745,7 @@ function M.toolbar(p)
   <noscript><button class="cbi-button cbi-button-action">%s</button></noscript>
   <span id="wd-links-note" role="status"></span>
 </div>]],
-    pcdata(_("Order")), options({ { "", _("as in the file") }, { "country", _("by country, working first") } }, p.sort),
+    pcdata(_("Order")), options(orders, p.sort),
     pcdata(_("Show")), options({ { "", _("all") }, { "ok", "OK" }, { "partial", _("Partial") }, { "bad", _("Error") },
       { "unsupported", _("Unsupported") }, { "unchecked", _("Not checked") }, { "excluded", _("Excluded") } }, p.state),
     pcdata(_("On a page")), options(sizes, p.size),

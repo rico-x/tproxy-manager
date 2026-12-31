@@ -557,12 +557,7 @@ local function can_go_back(cfg, bin, before)
   if not before or not cfg.check or not file_exists(bin) then return true end
   local rc, out = exec_capture("sh -c " .. shellescape(cfg.check))
   if rc == 0 then return true end
-  -- Mihomo ends with "... test failed", the reason is above it; sing-box writes in colour.
-  local reason
-  for line in out:gsub("\27%[[%d;]*m", ""):gmatch("[^\n]+") do
-    if not reason or not line:match("test failed$") then reason = line end
-  end
-  return false, engine_service.no_way_back(cfg.engine, reason or "code " .. rc)
+  return false, engine_service.no_way_back(cfg.engine, engine_service.reason(out) or "code " .. rc)
 end
 
 local function swap_release(cfg, item, unpacked, work)

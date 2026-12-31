@@ -39,7 +39,7 @@ class Browser:
     """One signed-in user."""
 
     def __init__(self, play, **context):
-        self.browser = play.chromium.launch()
+        self.play, self.browser = play, play.chromium.launch()
         self.context = self.browser.new_context(viewport={"width": 1280, "height": 900}, **context)
         self.context.set_default_timeout(20000)
         self.page = self.context.new_page()

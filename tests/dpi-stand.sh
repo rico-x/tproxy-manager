@@ -453,6 +453,67 @@ N
   check "taken away, but nothing passes without it: the traffic stays" "$(works) $(handlers)" "200 0 0 1 1"
   filter off
   check "a link without a strategy: the handler is gone" "$(wd apply-link "$(hash_of tls)") $(works) $(handlers) $(ls /etc/tproxy-manager/dpi-live 2>/dev/null)$(/etc/init.d/tproxy-manager-dpi enabled && echo enabled)" "yes 200 0 0 0 0 "
+  if [ -f "${TPM_STAGE_LIB:-/usr/libexec/tproxy-manager}/watchdog-quality" ]; then
+    group "THE STABLE MODE WITH STRATEGIES"
+    history=/var/run/tproxy-manager.quality/history; uci show tproxy-manager.main | grep -E 'selection_mode|_interval|quality_' > stable.uci
+    line() { sed -n "s/^$(hash_of "$1") //p" $history 2>/dev/null; } # <strategy> <summary> <checks>
+    seen() { line "$1" | cut -d' ' -f1; }
+    checks() { line "$1" | cut -d' ' -f3- | wc -w; }
+    scheduled() { line "$1" | tr ' ' '\n' | grep -c ',s$'; }
+    reason() { sh "$WD" quality-explain | sed -n 's/^QUALITY_REASON=//p'; }
+    last() { sh "$WD" quality-explain | sed -n 's/^EVENT=[0-9]* \([A-Z_]*\).*/\1/p' | grep -E 'ROTATED|RECOVERED|MANUAL' | head -n 1; }
+    # The loop itself, for so many seconds or until the condition comes true.
+    watching() { # <seconds> [condition]
+      sh "$WD" run >/dev/null 2>&1 & loop=$!; left="$1"
+      while [ "$left" -gt 0 ] && ! { [ -n "${2:-}" ] && eval "$2"; }; do left=$((left - 1)); sleep 1; done
+      kill "$loop"; wait "$loop" 2>/dev/null
+    }
+    set_uci watchdog_selection_mode stable; set_uci watchdog_interval 5; set_uci watchdog_quality_hold 60
+    set_uci watchdog_quality_failback 1; set_uci watchdog_quality_preferred "$(hash_of reality)"
+    filter name; use tls "$CUT" >/dev/null; sleep 1; settle; use reality "$MIX" >/dev/null
+    check "the preferred one is applied, then another by hand" "$(wd apply-link "$(hash_of reality)") $(wd apply-link "$(hash_of tls)") $(works) $(options)" "yes yes 200 multisplit"
+    for n in 1 2 3 4; do wd check-all >/dev/null; done; watching 30 '[ "$(scheduled tls)" -ge 2 ]'
+    check "each has its checks, with its own strategy" "$([ "$(checks tls)" -ge 7 ] && [ "$(checks reality)" -ge 5 ] && echo enough) $([ -n "$(seen tls)" ] && [ "$(seen tls)" != "$(seen reality)" ] && echo apart)" "enough apart"
+    check "the text of a strategy is in none of the files" "$(grep -rlE 'desync|split|disorder' /var/run/tproxy-manager.quality | wc -l | tr -d ' ')" 0
+    was="$(xray_pid)"; watching 100 '[ "$(last)" = PREFERRED_RECOVERED ]'
+    check "back to the preferred one: the traffic has its strategy" "$(last) $(working) $(works) $(options) $(handlers)" "PREFERRED_RECOVERED reality 200 multidisorder 0 0 1 1"
+    check "without a restart of Xray, and the record is of it" "$([ "$was" = "$(xray_pid)" ] && echo same) $(grep -c "$(hash_of reality)" /etc/tproxy-manager/dpi-live)" "same 1"
+    watching 30 '[ "$(scheduled reality)" -ge 2 ]'; check "its history goes on under the same strategy" "$([ "$(checks reality)" -ge 7 ] && [ "$(scheduled reality)" -ge 2 ] && echo more)" more
+
+    # What was measured with the strategy before says nothing about the new one.
+    old="$(seen tls)"; use tls "$MIX" >/dev/null; wd test-link "$(hash_of tls)" >/dev/null
+    check "another strategy of a reserve: its history begins anew" "$(checks tls) $([ "$(seen tls)" != "$old" ] && echo new)" "1 new"
+    check "and the traffic is not touched" "$(working) $(works) $(options)" "reality 200 multidisorder"
+    old="$(seen reality)"; use reality "$CUT" >/dev/null; settle; watching 30 '[ "$(seen reality)" != "$old" ] && [ "$(scheduled reality)" -ge 1 ]'
+    check "of the working one: applied at once, and a history of its own" "$(working) $(works) $(options) $([ "$(checks reality)" -le 3 ] && [ "$(seen reality)" != "$old" ] && echo new) $(reason)" "reality 200 multisplit new COLD_START"
+
+    # Taken from the working link, but nothing passes without it: the traffic keeps it. The
+    # scheduled checks and those of the link by itself go different ways then.
+    sh "$WD" dpi-unuse "$(hash_of reality)" >/dev/null; settle; watching 20
+    check "the traffic keeps a strategy the link has no more: its checks are not counted" "$(working) $(works) $(options) $(scheduled reality) $(reason)" "reality 200 multisplit 0 UNCERTAIN_ACTIVE"
+    use reality "$MIX" >/dev/null; settle; watching 30 '[ "$(scheduled reality)" -ge 1 ]'
+    check "with a new one they are again" "$(works) $(options) $([ "$(scheduled reality)" -ge 1 ] && echo counted) $(reason)" "200 multidisorder counted COLD_START"
+
+    # The working one dies, the threshold decides, the reserve comes with its own strategy.
+    use tls "$CUT" >/dev/null; for n in 1 2; do wd check-all >/dev/null; done
+    ip netns exec tpmdpi iptables -I FORWARD -s 203.0.113.1 -p tcp --dport 443 -j DROP; watching 90 '[ "$(last)" = ROTATED ]'
+    # Other links of the list work too: whichever was taken, the traffic has the strategy of it.
+    taken="$(sed -n 's/^LAST_APPLIED_HASH=//p' /tmp/tproxy-manager-watchdog.state)"
+    own="$(sed -n "s/^link	$taken	//p" "$TPM_DPI_STORE" | grep -o 'multi[a-z]*')"
+    check "after a failure: a reserve and its own strategy" "$(last) $([ "$taken" != "$(hash_of reality)" ] && echo another) $(works) $(options) $(handlers)" \
+      "ROTATED another 200 $own 0 0 $([ -n "$own" ] && echo "1 1" || echo "0 0")"
+    filter off; set_uci watchdog_dpi_enabled 0; /etc/init.d/tproxy-manager-dpi start; sleep 1; wd check-all >/dev/null
+    check "switched off: the checks are without strategies" "$(seen tls) $(seen reality)" "- -"
+    filter name; set_uci watchdog_dpi_enabled 1; /etc/init.d/tproxy-manager-dpi start; sleep 1; check "switched on again" "$(works) $(handlers)" "200 0 0 1 1"
+
+    for one in selection_mode interval quality_hold quality_failback quality_preferred; do
+      old="$(sed -n "s/^tproxy-manager.main.watchdog_$one='\(.*\)'/\1/p" stable.uci)"
+      if [ -n "$old" ]; then set_uci "watchdog_$one" "$old"; else uci -q delete "tproxy-manager.main.watchdog_$one"; uci commit tproxy-manager; fi
+    done
+    watching 7; check "the mode is off: no history is left" "$(ls -d /var/run/tproxy-manager.quality 2>/dev/null)" ""
+    sh "$WD" dpi-unuse "$(hash_of tls)" >/dev/null; sh "$WD" dpi-unuse "$(hash_of reality)" >/dev/null; settle; filter off
+    check "back to where it was" "$(wd apply-link "$(hash_of tls)") $(works) $(handlers)" "yes 200 0 0 0 0"
+  fi
   ( sh "$WD" check-all >/dev/null 2>&1 ) & sleep 3; pgrep -f 'watchdog.sh check-al[l]' | xargs kill -9; sleep 1
   sh "$WD" dpi-stop; check "a killed check leaves nothing for long" "$(handlers)" "0 0 0 0"
   pgrep -f tproxy-manager-watchdog-tes[t] | xargs -r kill

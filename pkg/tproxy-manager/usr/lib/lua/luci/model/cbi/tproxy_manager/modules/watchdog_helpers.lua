@@ -453,7 +453,7 @@ function M.save_watchdog_settings(ctx)
   if background_check_interval < 1 then set_err(_("Background check timer must be at least 1 second.")); return false end
   if happ_capture_ttl < 1 then set_err(_("Happ capture TTL must be at least 1 second.")); return false end
   if happ_capture_port < 1 or happ_capture_port > 65535 then set_err(_("Happ capture port must be in range 1..65535.")); return false end
-  if mode ~= "random" and mode ~= "ordered" and mode ~= "fastest" then set_err(_("Unknown link selection mode.")); return false end
+  if mode ~= "random" and mode ~= "ordered" and mode ~= "fastest" and mode ~= "stable" then set_err(_("Unknown link selection mode.")); return false end
   if service_path == "" or not utils.is_abs_path(service_path) then set_err(_("A valid absolute service path is required.")); return false end
   if not test_command then set_err(test_command_err); return false end
   if batch_check_port_start < 1 or batch_check_port_start > 65535 then set_err(_("Batch check start port must be in range 1..65535.")); return false end
@@ -464,6 +464,9 @@ function M.save_watchdog_settings(ctx)
     set_err(_("Batch check port range must not include Watchdog TEST_PORT.")); return false
   end
   if batch_check_concurrency > batch_check_batch_size then batch_check_concurrency = batch_check_batch_size end
+
+  local quality, quality_err = require("tproxy_manager.watchdog_quality_view").read_form(function(name) return http.formvalue(name) end, _)
+  if not quality then set_err(quality_err); return false end
 
   -- Not every stored path has an input in this form. Outbound templates are
   -- edited through the dedicated selector; probe-layout templates are internal
@@ -532,6 +535,7 @@ function M.save_watchdog_settings(ctx)
     S("watchdog_test_command", test_command)
   end
   S("watchdog_selection_mode", mode)
+  for key, value in pairs(quality) do S(key, value) end
   S("watchdog_country_check", http.formvalue("watchdog_country_check") and "1" or "0")
   S("watchdog_prefer_country", http.formvalue("watchdog_prefer_country") and "1" or "0")
   local dpi_was = uci:get(PKG, "main", "watchdog_dpi_enabled") == "1"

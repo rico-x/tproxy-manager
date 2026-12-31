@@ -92,6 +92,7 @@ local function render(ctx)
   local service_block = ctx.service_block
 
   -- Toolbar handlers
+  if http.formvalue("_engine_apply") == "xray" then ctx.apply_engine_config("xray"); redirect_here("xray"); return m end
   if http.formvalue("_refreshlog") then set_err(nil); redirect_here("xray"); return m end
   if http.formvalue("_clearlog") then
     -- Restarting `log` is what actually drops the ring buffer. Clearing
@@ -155,7 +156,7 @@ local function render(ctx)
   -- Xray status
   do
     local ss = m:section(SimpleSection, _("Xray service status and controls"))
-    service_block(ss, "xray", "Xray", "xray")
+    service_block(ss, "xray", "Xray", "xray", "xray")
   end
 
   do

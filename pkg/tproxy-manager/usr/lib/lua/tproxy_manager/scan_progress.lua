@@ -65,6 +65,8 @@ function M.status_text(code, _)
     WAN_DOWN = _("the router has no internet access"),
     ROTATED = _("switched to another link"),
     ROTATE_FAILED = _("no working link found"),
+    REAPPLIED = _("no other link works, the same one was applied again"),
+    RECOVERY_FAILED = _("the change failed, and the previous server does not answer"),
     APPLIED = _("link applied"),
     APPLIED_UNVERIFIED = _("link applied, but the proxy does not answer"),
     BATCH_FAILED = _("the check failed"),

@@ -12,6 +12,7 @@ command -v python3 >/dev/null 2>&1 || { echo "  SKIP needs python3"; exit 0; }
 ENGINES="${TPM_ENGINES:-/engines}"
 [ -x "$ENGINES/xray" ] && [ -x "$ENGINES/sing-box" ] || { echo "  SKIP needs the pinned engines"; exit 0; }
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
 BASE="${TPM_TEST_BASE:-/tmp/tpm-test-run}/hot-switch"
 rm -rf "$BASE"; mkdir -p "$BASE/bin"
 WD=/usr/bin/tproxy-manager-watchdog.sh
@@ -333,6 +334,62 @@ for variant in ${TPM_HOT_ENGINES:-xray-nested xray xray-flat mihomo sing-box xra
   check "then back to the chosen country" "$back" yes
   set_opt watchdog_prefer_country 0; two_links
   apply "$HASH_A" >/dev/null; wait_up
+
+  # The engine has the new server, and then the file cannot be written.
+  apply "$HASH_B" >/dev/null; wait_up; cp -p $LIVE "$BASE/b"; apply "$HASH_A" >/dev/null; wait_up; cp -p $LIVE "$BASE/a"
+  half() { # <fault> <command>...
+    fault="$1"; shift
+    LUA_INIT="@$HERE/lib/hot-switch-fault.lua" TPM_FAULT_LIVE="$LIVE" TPM_FAULT="$fault" "$@" >>"$LOG" 2>&1; echo $?; }
+  state_now() { echo "$(exit_of) $(cmp -s $LIVE "$BASE/a" && echo old) $(restarted "$p") $(ls -d "$LIVE".hot* /tmp/tproxy-manager-hot.* 2>/dev/null | wc -l | tr -d ' ')"; }
+  SWITCH=/usr/libexec/tproxy-manager/hot-switch
+  p="$(pid)"
+  check "the file is not written after the API: undone" "$(half write $SWITCH apply $ENGINE $LIVE "$BASE/b" $DIR "$BASE/engine")" 3
+  check "  the engine and the file have the old server, no restart" "$(state_now)" "A old no 0"
+  check "  and the next change works" "$(apply "$HASH_B") $(exit_of) $(restarted "$p")" "0 B no"
+  apply "$HASH_A" >/dev/null; p="$(pid)"
+  check "and the way back fails too: it says so" "$(half both $SWITCH apply $ENGINE $LIVE "$BASE/b" $DIR "$BASE/engine")" 4
+  check "  the file has the old server" "$(cmp -s $LIVE "$BASE/a" && echo old)" old
+  "$BASE/engine" restart; wait_up
+  for fault in write both; do
+    apply "$HASH_A" >/dev/null; wait_up; p="$(pid)"
+    check "a change by hand ends with a restart ($fault)" "$(half $fault $WD apply-link "$HASH_B")" 0; wait_up
+    check "  and the new server" "$(exit_of) $(restarted "$p")" "B yes"
+  done
+  if [ $ENGINE = xray ]; then
+    # What the API of Xray may do between the removal and the adding. "nofile": after a
+    # removal the working directory takes no file of the name that used to tell of it.
+    cat > /usr/sbin/xray <<EOF
+#!/bin/sh
+mode="\$(cat $BASE/mode)"; first() { [ ! -e "$BASE/did-\$1" ] && : > "$BASE/did-\$1"; }
+real() { /usr/bin/xray "\$@"; }
+case "\$1 \$2 \$mode" in
+  "api "*" dead") exit 1 ;;
+  "api rmo nofile"|"api rmo noadd") real "\$@"; rc=\$?; ln -s /nonexistent/x removed 2>/dev/null; exit \$rc ;;
+  "api rmo late") real "\$@"; exit 1 ;;
+  "api rmo refused") if first rmo; then exit 1; fi ;;
+  "api rmo gone") if first rmo; then real "\$@"; else exit 1; fi; exit 0 ;;
+  "api ado noadd") if first ado; then echo adding; cat >/dev/null; exit 1; fi ;;
+  "api ado gone") echo adding; cat >/dev/null; exit 1 ;;
+esac
+exec /usr/bin/xray "\$@"
+EOF
+    chmod +x /usr/sbin/xray
+    half_api() { # <mode> <what> <wanted code> <wanted state>
+      echo none > "$BASE/mode"; rm -f "$BASE"/did-*; apply "$HASH_A" >/dev/null; wait_up; cp -p $LIVE "$BASE/a"; p="$(pid)"; echo "$1" > "$BASE/mode"
+      check "$2" "$($SWITCH apply $ENGINE $LIVE "$BASE/b" $DIR "$BASE/engine" 2>>"${ERRORS:-$LOG}"; echo $?) $(state_now) $(cmp -s $LIVE "$BASE/b" && echo new)" "$3"
+    }
+    half_api nofile "no file can be made after the removal: changed" "0 B  no 0 new"
+    half_api noadd "nor then, and the new server is not added: undone" "3 A old no 0 "
+    half_api late "removed, but the API says it failed: changed" "0 B  no 0 new"
+    half_api refused "not removed: the old server stays" "3 A old no 0 "
+    half_api dead "the API does not answer: nothing was changed" "1 A old no 0 "
+    half_api gone "the API is gone after the removal: it says so" "4 none old no 0 "
+    ERRORS=/dev/full half_api none "the log cannot be written: changed" "0 B  no 0 new"
+    ERRORS=/dev/full half_api noadd "nor then, and the new server is not added: undone" "3 A old no 0 "
+    echo none > "$BASE/mode"; rm -f "$BASE"/did-*; apply "$HASH_A" >/dev/null; p="$(pid)"; echo gone > "$BASE/mode"
+    check "gone during a change by hand: a restart with the new server" "$(apply "$HASH_B") $(wait_up; exit_of) $(restarted "$p")" "0 B yes"
+    rm -f /usr/sbin/xray
+  fi
 
   # Fallbacks: the same command has to work without the API.
   case "$variant" in

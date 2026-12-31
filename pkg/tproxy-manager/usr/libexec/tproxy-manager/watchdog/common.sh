@@ -74,6 +74,21 @@ BATCH_CHECK_FALLBACK_DEFAULT="1"
 TEST_PID=""
 TEST_DIR=""
 
+# Replaced by quality.sh, which not every user of these files loads.
+quality_note() { :; }
+quality_begin() { :; }
+quality_again() { :; }
+quality_end() { :; }
+quality_applied() { :; }
+quality_watch() { :; }
+quality_tick() { :; }
+quality_act() { :; }
+quality_extra() { :; }
+quality_stop() { :; }
+quality_pause() { sleep "$1"; }
+quality_forget() { :; }
+quality_summary() { :; }
+
 # shellcheck source=/dev/null
 . "${WATCHDOG_LIB_DIR:-/usr/libexec/tproxy-manager/watchdog}/dpi_lane.sh"
 
@@ -88,6 +103,9 @@ usage() {
   $0 test-link <line_hash>
   $0 apply-link <line_hash>
   $0 check-all
+  $0 quality-status [line_hash]
+  $0 quality-explain
+  $0 quality-clear
   $0 dpi-capabilities
   $0 dpi-start <line_hash> <profile_id>
   $0 dpi-status <job_id>
@@ -362,6 +380,9 @@ load_config() {
     cfg_get SINGBOX_OUTBOUNDS_FILE singbox_profile_managed_outbounds_file
     cfg_get SINGBOX_CONFIG_DIR singbox_profile_config_dir
     cfg_get SELECTION_MODE watchdog_selection_mode
+    # A choice for one rotation does not start the work of the "stable" mode.
+    SAVED_SELECTION_MODE="$SELECTION_MODE"
+    cfg_get QUALITY_ADAPTIVE watchdog_quality_adaptive
     if [ -n "${WATCHDOG_SELECTION_MODE:-}" ]; then
         SELECTION_MODE="$WATCHDOG_SELECTION_MODE"
     fi
@@ -462,7 +483,7 @@ load_config() {
     [ "$BATCH_CHECK_CONCURRENCY" -le "$BATCH_CHECK_BATCH_SIZE" ] || BATCH_CHECK_CONCURRENCY="$BATCH_CHECK_BATCH_SIZE"
 
     case "$SELECTION_MODE" in
-        random|ordered|fastest) : ;;
+        random|ordered|fastest|stable) : ;;
         *) SELECTION_MODE="$SELECTION_MODE_DEFAULT" ;;
     esac
     case "$EXCLUDE_DEAD" in
@@ -492,6 +513,41 @@ load_config() {
     if [ -n "$TEST_COMMAND_STALE" ]; then
         log_msg "внимание: команда проверки '$TEST_COMMAND_STALE' не соответствует активному ядру $PROBE_LABEL, используется '$TEST_COMMAND'"
     fi
+}
+
+# The kernel must not hand out the ports of the checks and of the proxy as source ports of
+# ordinary connections: one that has just been closed still holds its port for a minute, and an
+# engine that is told to listen there exits. optimize-sysctl.sh makes that likely, its range
+# of source ports includes ours. Only adds to the list, which may have entries of the user.
+RESERVED_PORTS_FILE="${RESERVED_PORTS_FILE:-/proc/sys/net/ipv4/ip_local_reserved_ports}"
+
+reserve_ports() {
+    [ -w "$RESERVED_PORTS_FILE" ] || return 0
+    reserved=""
+    read -r reserved < "$RESERVED_PORTS_FILE" || :
+    # Two more on each side: quality_port() takes one of them.
+    set -- "$((TEST_PORT - 2))-$((TEST_PORT + 2))" \
+        "$((BATCH_CHECK_PORT_START - 2))-$((BATCH_CHECK_PORT_START + BATCH_CHECK_BATCH_SIZE + 1))" "$TPROXY_PORT-$TPROXY_PORT"
+    case "$PROXY_URL" in
+        *://127.*:*|*://localhost:*|*@127.*:*|*@localhost:*|*"[::1]:"*)
+            proxy_port="${PROXY_URL##*:}"; proxy_port="${proxy_port%%/*}"
+            ! validate_number "$proxy_port" || set -- "$@" "$proxy_port-$proxy_port" ;;
+    esac
+    ports_new="$reserved"
+    for ports_want in "$@"; do
+        ports_from="${ports_want%-*}"; ports_to="${ports_want##*-}"
+        [ "$ports_from" -ge 1 ] || ports_from=1
+        [ "$ports_to" -le 65535 ] || ports_to=65535
+        [ "$ports_from" -le "$ports_to" ] || continue
+        # The kernel joins neighbours, so one entry covers a range that is there already.
+        ports_known=0; ports_ifs="$IFS"; IFS=,
+        for ports_have in $ports_new; do
+            [ "${ports_have%-*}" -gt "$ports_from" ] || [ "${ports_have##*-}" -lt "$ports_to" ] || ports_known=1
+        done
+        IFS="$ports_ifs"
+        [ "$ports_known" = 1 ] || ports_new="${ports_new:+$ports_new,}$ports_from-$ports_to"
+    done
+    [ "$ports_new" = "$reserved" ] || printf '%s\n' "$ports_new" 2>/dev/null > "$RESERVED_PORTS_FILE" || :
 }
 
 state_get() {

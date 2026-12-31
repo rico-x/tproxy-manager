@@ -23,6 +23,8 @@ WAN_PING_HOSTS="${WAN_PING_HOSTS:-1.1.1.1 77.88.8.8 8.8.8.8}"
 # working proxy: a broken check site must not start a rotation.
 probe_proxy_url() {
     probe_line="$(probe_proxy_url_with_time "$1")"
+    # The time of this very request, for the history of the "stable" mode.
+    [ -z "${PROBE_LINE_OUT:-}" ] || printf '%s\n' "$probe_line" > "$PROBE_LINE_OUT"
     printf '%s\n' "$probe_line" | {
         IFS="$(printf '\t')" read -r probe_code probe_ms probe_text probe_urls probe_failed
         if [ -n "$probe_urls" ]; then
@@ -397,6 +399,7 @@ restart_engine_service() {
         return 1
     fi
     local_proxy_listening && was_listening=1 || was_listening=0
+    ENGINE_STALE=""
     if ! "$SERVICE_PATH" "$RESTART_CMD"; then
         log_msg "ошибка: команда рестарта завершилась неуспешно: $SERVICE_PATH $RESTART_CMD"
         return 1
@@ -437,30 +440,123 @@ local_proxy_listening() {
 
 HOT_SWITCH="${HOT_SWITCH:-/usr/libexec/tproxy-manager/hot-switch}"
 HOT_SWITCH_DROP=""
+# 1: a change the Watchdog makes of its own accord. It must not restart the engine and goes
+# back when the new server does not answer. HOT_RESULT says how it ended.
+# APPLY_CONFIRM is asked last whether the link really has the traffic.
+HOT_ONLY=""; HOT_RESULT=""; HOT_CODE=""; APPLY_CONFIRM=""
+# 1: the running engine may have another server than its file, until it is restarted.
+ENGINE_STALE=""
 
 hot_switch_enabled() {
     [ -x "$HOT_SWITCH" ] && [ "$(uci -q get tproxy-manager.main.watchdog_hot_switch 2>/dev/null)" != "0" ]
 }
 
 # Смена сервера в работающем ядре через его API. Успех -- ядро и управляемый файл
-# уже новые. Иначе файл прежний, и вызывающий код применяет ссылку перезапуском.
+# уже новые. Иначе файл прежний, и вызывающий код применяет ссылку перезапуском. Если
+# при этом ядро могло остаться на новом сервере, ставится ENGINE_STALE.
 hot_switch_link() {
     hot_live="$2"
+    [ -z "$HOT_ONLY" ] || HOT_RESULT=SWITCH_NEEDS_RESTART
     [ -s "$hot_live" ] && hot_switch_enabled || return 1
     hot_backup="${hot_live}.hot.$$"
     cp -p "$hot_live" "$hot_backup" || { rm -f "$hot_backup"; return 1; }
-    if "$HOT_SWITCH" apply "$1" "$hot_live" "$3" "$4" "$SERVICE_PATH" "$HOT_SWITCH_DROP" >>"$LOG_FILE" 2>&1; then
+    hot_rc=0
+    "$HOT_SWITCH" apply "$1" "$hot_live" "$3" "$4" "$SERVICE_PATH" "$HOT_SWITCH_DROP" >>"$LOG_FILE" 2>&1 || hot_rc=$?
+    if [ "$hot_rc" -eq 0 ]; then
+        if [ -n "$HOT_ONLY" ]; then
+            hot_ours="$(md5sum < "$hot_live")"
+            HOT_CODE="$(probe_proxy_url "$PROXY_URL")"
+            if ! probe_code_ok "$HOT_CODE"; then
+                log_msg "после переключения прокси не отвечает, возвращается прежний сервер"
+                hot_switch_back "$1" "$hot_live" "$hot_backup" "$4" SWITCH_REVERTED
+                return 1
+            fi
+            # The copy of the old file stays until it is certain which server has the traffic.
+            if [ -n "$APPLY_CONFIRM" ] && ! "$APPLY_CONFIRM" "$APPLY_HASH"; then
+                if [ "$(md5sum < "$hot_live")" != "$hot_ours" ]; then
+                    log_msg "после переключения файл $hot_live изменил кто-то ещё, он оставлен как есть"
+                    HOT_RESULT=SWITCH_UNCONFIRMED
+                    rm -f "$hot_backup"
+                    return 1
+                fi
+                log_msg "переключение не подтвердилось, возвращается прежний сервер"
+                hot_switch_back "$1" "$hot_live" "$hot_backup" "$4" SWITCH_UNCONFIRMED
+                return 1
+            fi
+            rm -f "$hot_backup"
+            HOT_RESULT=""
+            return 0
+        fi
         if ! local_proxy_listening || probe_code_ok "$(probe_proxy_url "$PROXY_URL")"; then
             rm -f "$hot_backup"
             log_msg "сервер переключён без перезапуска ядра"
             return 0
         fi
         log_msg "после переключения без перезапуска прокси не отвечает, выполняется перезапуск"
-        mv "$hot_backup" "$hot_live"
+        ENGINE_STALE=1
+        hot_put_back "$hot_backup" "$hot_live"
         return 1
     fi
-    rm -f "$hot_backup"
+    case "$hot_rc" in
+        # Nothing was changed.
+        1|2) rm -f "$hot_backup"; return 1 ;;
+    esac
+    # It failed halfway. 3: the engine has been given the previous server again.
+    if [ -n "$HOT_ONLY" ]; then
+        if [ "$hot_rc" -eq 3 ] && cmp -s "$hot_backup" "$hot_live" && hot_answers; then
+            HOT_RESULT=SWITCH_REVERTED
+            rm -f "$hot_backup"
+            return 1
+        fi
+        log_msg "переключение выполнено не полностью, возвращается прежний сервер"
+        hot_switch_back "$1" "$hot_live" "$hot_backup" "$4" SWITCH_REVERTED
+        return 1
+    fi
+    [ "$hot_rc" -eq 3 ] || ENGINE_STALE=1
+    hot_put_back "$hot_backup" "$hot_live"
     return 1
+}
+
+# The copy becomes the file again. 1: the file could not be replaced and is another one.
+hot_put_back() { # <copy> <live>
+    if cmp -s "$1" "$2"; then rm -f "$1"; return 0; fi
+    mv -f "$1" "$2" 2>>"$LOG_FILE" && return 0
+    rm -f "$1"
+    log_msg "ошибка: не удалось вернуть прежний файл $2"
+    return 1
+}
+
+# A change that failed in the end must not leave the engine with a server its file has not.
+engine_settle() {
+    [ -n "$ENGINE_STALE" ] || return 0
+    log_msg "ядро перезапускается, чтобы работать по своему конфигу"
+    restart_engine_service || log_msg "ошибка: ядро не перезапустилось"
+}
+
+# The old server gets the traffic again, without a restart if the engine still listens to
+# its API.
+hot_switch_back() { # <engine> <live> <copy of the old file> <config dir> <result>
+    HOT_RESULT="$5"
+    if "$HOT_SWITCH" apply "$1" "$2" "$3" "$4" "$SERVICE_PATH" "" >>"$LOG_FILE" 2>&1 && hot_answers; then
+        rm -f "$3"
+        return 0
+    fi
+    if ! hot_put_back "$3" "$2"; then
+        # The file still has the new server, and so will the engine: that is what is said.
+        restart_engine_service
+        HOT_RESULT=RECOVERY_FAILED
+        set_last_applied_hash "$APPLY_HASH"
+        return 1
+    fi
+    [ "$1" != mihomo ] || "${ASSEMBLE_CONFIG:-/usr/libexec/tproxy-manager/assemble-config}" mihomo >>"$LOG_FILE" 2>&1
+    restart_engine_service && hot_answers && return 0
+    HOT_RESULT=RECOVERY_FAILED
+    log_msg "ошибка: прежний сервер после возврата не отвечает"
+    return 1
+}
+
+hot_answers() {
+    probe_code_ok "$(probe_proxy_url "$PROXY_URL")" || { sleep 2; probe_code_ok "$(probe_proxy_url "$PROXY_URL")"; }
 }
 
 restore_previous_file() {
@@ -598,13 +694,15 @@ apply_generated_outbounds() {
     if hot_switch_enabled && cp "$outbound_plain" "$outbound_api" \
         && "$HOT_SWITCH" xray-api "$outbound_api" "$OUTBOUND_FILE" "$outdir" >>"$LOG_FILE" 2>&1; then
         if hot_switch_link xray "$OUTBOUND_FILE" "$outbound_api" "$outdir" \
-            || promote_xray_outbounds "$outbound_api"; then
+            || { [ -z "$HOT_ONLY" ] && promote_xray_outbounds "$outbound_api"; }; then
             rm -f "$outbound_plain" "$outbound_api"
             return 0
         fi
+        if [ -n "$HOT_ONLY" ]; then rm -f "$outbound_plain" "$outbound_api"; return 1; fi
         log_msg "конфигурация Xray с API не применилась, повтор без API"
     fi
     rm -f "$outbound_api"
+    if [ -n "$HOT_ONLY" ]; then HOT_RESULT=SWITCH_NEEDS_RESTART; rm -f "$outbound_plain"; return 1; fi
     promote_xray_outbounds "$outbound_plain"
 }
 
@@ -685,6 +783,7 @@ apply_mihomo_generated() {
         return 1
     fi
     if [ ! -d "$MIHOMO_CONFIG_DIR" ]; then
+        if [ -n "$HOT_ONLY" ]; then HOT_RESULT=SWITCH_NEEDS_RESTART; return 1; fi
         convert_mihomo_and_apply "$single_links_file"
         return $?
     fi
@@ -717,6 +816,7 @@ apply_mihomo_generated() {
         rm -f "$managed_tmp"
         return 0
     fi
+    if [ -n "$HOT_ONLY" ]; then rm -f "$managed_tmp"; return 1; fi
 
     managed_backup="${managed_file}.rollback.$$"
     managed_existed=0
@@ -766,6 +866,7 @@ apply_singbox_generated() {
         return 1
     fi
     if [ ! -d "$SINGBOX_CONFIG_DIR" ]; then
+        if [ -n "$HOT_ONLY" ]; then HOT_RESULT=SWITCH_NEEDS_RESTART; return 1; fi
         convert_singbox_and_apply "$single_links_file"
         return $?
     fi
@@ -803,6 +904,7 @@ apply_singbox_generated() {
             rm -f "$managed_plain" "$managed_list"
             return 0
         fi
+        if [ -n "$HOT_ONLY" ]; then rm -f "$managed_plain" "$managed_list"; return 1; fi
         if promote_singbox_outbounds "$managed_file" "$managed_list" \
             && "$HOT_SWITCH" singbox-ensure "$managed_file" >>"$LOG_FILE" 2>&1; then
             rm -f "$managed_plain"
@@ -811,6 +913,7 @@ apply_singbox_generated() {
         log_msg "конфигурация sing-box со списком серверов не применилась, повтор с одним сервером"
     fi
     rm -f "$managed_list"
+    if [ -n "$HOT_ONLY" ]; then HOT_RESULT=SWITCH_NEEDS_RESTART; rm -f "$managed_plain"; return 1; fi
     promote_singbox_outbounds "$managed_file" "$managed_plain"
 }
 
@@ -907,18 +1010,19 @@ apply_link_runtime() {
 
     # The check takes a while, and the engine may be switched without the lock.
     if [ "${APPLY_ONLY_ACTIVE:-0}" = "1" ] && ! still_active "$hash"; then return 5; fi
+    if [ -n "${APPLY_GUARD:-}" ] && ! "$APPLY_GUARD" "$hash"; then return 5; fi
 
     single_links_file="$TEST_DIR/one-link.txt"
     APPLY_HASH="$hash"
     case "$PROXY_ENGINE" in
         mihomo)
-            apply_mihomo_generated "$single_links_file" || return 1
+            apply_mihomo_generated "$single_links_file" || { engine_settle; return 1; }
             set_last_success_hash "$hash"
             set_last_applied_hash "$hash"
             return 0
             ;;
         singbox)
-            apply_singbox_generated "$single_links_file" || return 1
+            apply_singbox_generated "$single_links_file" || { engine_settle; return 1; }
             set_last_success_hash "$hash"
             set_last_applied_hash "$hash"
             return 0
@@ -936,6 +1040,7 @@ apply_link_runtime() {
         fi
     fi
     if ! apply_generated_outbounds "$rendered_file"; then
+        engine_settle
         [ -z "$strategy" ] || live_undo
         return 1
     fi

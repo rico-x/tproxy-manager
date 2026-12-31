@@ -1,0 +1,3 @@
+#!/usr/bin/lua
+-- History and decisions of the "stable" mode, see tproxy_manager/watchdog_quality_store.lua.
+os.exit(require("tproxy_manager.watchdog_quality_store").main(arg))

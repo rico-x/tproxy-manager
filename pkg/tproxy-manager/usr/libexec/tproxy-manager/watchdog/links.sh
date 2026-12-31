@@ -309,12 +309,25 @@ rotate_candidates() {
         fastest)
             reorder_fastest "$temp_file" > "$ordered_file"
             ;;
+        stable)
+            quality_order "$temp_file" "$ordered_file"
+            ;;
         *)
             reorder_random "$temp_file" > "$ordered_file"
             ;;
     esac
 
+    # The link to leave comes after all the others here, whatever class they are of.
+    rotate_current=""
+    if [ "$SELECTION_MODE" = stable ]; then
+        rotate_current="$(read_last_success_hash)"
+        grep "^${rotate_current:--}	" "$ordered_file" > "$temp_file"
+        grep -v "^${rotate_current:--}	" "$ordered_file" > "$ordered_file.others"
+        mv "$ordered_file.others" "$ordered_file"
+    fi
+
     rotated=1
+    ROTATE_RESULT=ROTATED
     ensure_home_country
     if check_urls_many || [ -n "$HOME_COUNTRY" ]; then
         # Links that answered on some of the check addresses only are tried after
@@ -338,6 +351,15 @@ rotate_candidates() {
         rm -f "$ordered_file".*
     else
         apply_first_working "$ordered_file" || rotated=0
+    fi
+
+    if [ "$rotated" -eq 0 ] && [ -n "$rotate_current" ] && [ -s "$temp_file" ]; then
+        if [ -n "${ROTATE_FORCED:-}" ]; then
+            log_msg "другой рабочей ссылки нет, текущая не менялась"
+        elif apply_first_working "$temp_file"; then
+            # The same server again is a repair, not a change.
+            rotated=1; ROTATE_RESULT=REAPPLIED
+        fi
     fi
 
     rm -f "$temp_file" "$ordered_file"

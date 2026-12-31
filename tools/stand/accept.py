@@ -997,17 +997,18 @@ def foreign_package(ui, flow):
     return info
 
 
-# The firewall of OpenWrt drops new connections over 25 a second, those to the proxy too.
-# The control traffic together with the requests of the test goes over that.
-sh("uci set firewall.@defaults[0].syn_flood=0; uci commit firewall; fw4 -q reload; nft delete chain inet fw4 syn_flood 2>/dev/null; sleep 1")
-ui, flow = Luci(), Flow()
-ui.form(); t = time.time()
-try:
-    info = {"core": core, "faults": faults, "package": package, "record": record, "foreign": foreign, "udp": udp,
-            "foreign-back": foreign_back, "foreign-late": foreign_late, "foreign-owners": foreign_owners, "foreign-faults": foreign_faults, "foreign-package": foreign_package}[GROUP](ui, flow)
-except Exception as e:
-    import traceback; traceback.print_exc(); check("-", "the run ended early", False, repr(e)); info = {}
-bad = sum(not r["ok"] for r in results)
-print(json.dumps(info)); print(f"\n{len(results) - bad} passed, {bad} failed, {time.time() - t:.0f} s")
-if len(sys.argv) > 3: json.dump({"guest": NAME, "group": GROUP, "info": info, "results": results}, open(sys.argv[3], "w"), indent=1)
-sys.exit(1 if bad else 0)
+if __name__ == "__main__":
+    # The firewall of OpenWrt drops new connections over 25 a second, those to the proxy too.
+    # The control traffic together with the requests of the test goes over that.
+    sh("uci set firewall.@defaults[0].syn_flood=0; uci commit firewall; fw4 -q reload; nft delete chain inet fw4 syn_flood 2>/dev/null; sleep 1")
+    ui, flow = Luci(), Flow()
+    ui.form(); t = time.time()
+    try:
+        info = {"core": core, "faults": faults, "package": package, "record": record, "foreign": foreign, "udp": udp,
+                "foreign-back": foreign_back, "foreign-late": foreign_late, "foreign-owners": foreign_owners, "foreign-faults": foreign_faults, "foreign-package": foreign_package}[GROUP](ui, flow)
+    except Exception as e:
+        import traceback; traceback.print_exc(); check("-", "the run ended early", False, repr(e)); info = {}
+    bad = sum(not r["ok"] for r in results)
+    print(json.dumps(info)); print(f"\n{len(results) - bad} passed, {bad} failed, {time.time() - t:.0f} s")
+    if len(sys.argv) > 3: json.dump({"guest": NAME, "group": GROUP, "info": info, "results": results}, open(sys.argv[3], "w"), indent=1)
+    sys.exit(1 if bad else 0)

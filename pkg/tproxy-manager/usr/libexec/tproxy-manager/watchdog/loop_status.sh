@@ -21,6 +21,7 @@ check_current_proxy() {
         fi
         set_last_result "$code" "OK"
         reset_failcount
+        quality_tick ok
         return 0
     fi
 
@@ -29,6 +30,8 @@ check_current_proxy() {
     set_failcount "$failcount"
     set_last_result "$code" "FAIL"
     log_msg "ошибка проверки, код=$code, счётчик=$failcount/$FAIL_THRESHOLD, url=$CHECK_URL"
+    # Below the threshold the history has the whole pause to find out whose failure it was.
+    if [ "$failcount" -ge "$FAIL_THRESHOLD" ]; then quality_tick failed; else QUALITY_LATE="$failcount"; fi
 
     if [ "$failcount" -ge "$FAIL_THRESHOLD" ]; then
         # Reached by a manual "Check now", or when the mode was enabled while this
@@ -43,7 +46,7 @@ check_current_proxy() {
         fi
         # Без интернета на самом роутере ни одна ссылка не пройдёт проверку:
         # перебор только пометил бы весь список мёртвым.
-        if ! wan_reachable; then
+        if [ "${WAN_SEEN:-}" = down ] || { [ "${WAN_SEEN:-}" != up ] && ! wan_reachable; }; then
             set_last_result "$code" "WAN_DOWN"
             log_msg "нет доступа в интернет с роутера, ротация отложена"
             return 1
@@ -56,11 +59,15 @@ check_current_proxy() {
         log_msg "достигнут порог ошибок, выполняется смена outbound"
         # The server is dead: its connections must not be left hanging.
         HOT_SWITCH_DROP=drop
+        WAN_SEEN=up
+        quality_begin k
         rotate_candidates; rotate_rc=$?
+        quality_end
         HOT_SWITCH_DROP=""
         if [ "$rotate_rc" -eq 0 ]; then
-            set_last_result "$code" "ROTATED"
+            set_last_result "$code" "$ROTATE_RESULT"
             reset_failcount
+            quality_applied "$ROTATE_RESULT"
             return 0
         fi
         set_last_result "$code" "ROTATE_FAILED"
@@ -71,11 +78,15 @@ check_current_proxy() {
     return 1
 }
 
-run_once() {
+run_once() { # [scheduled]
     with_lock_begin || return 1
+    PROBE_LINE_OUT=""; WAN_SEEN=""
+    [ "${1:-}" != scheduled ] || quality_watch
     check_current_proxy
     rc=$?
+    quality_act
     with_lock_end
+    quality_extra
     return $rc
 }
 
@@ -87,16 +98,25 @@ test_rotate() {
         return 1
     fi
     log_msg "принудительная ротация, режим выбора $SELECTION_MODE"
+    quality_begin k
+    ROTATE_FORCED=1
     rotate_candidates
     rc=$?
+    ROTATE_FORCED=""
+    # A link that works is an answer of the internet too.
     if [ $rc -eq 0 ]; then
+        WAN_SEEN=up
+        quality_end
         set_last_result "-" "ROTATED"
         reset_failcount
+        quality_applied FORCED
     else
         # The page may have stopped waiting: this is where the result is seen.
         set_last_result "-" "ROTATE_FAILED"
     fi
     with_lock_end
+    # Whose failure it was is found out without the lock: that may take a while.
+    quality_end
     return $rc
 }
 
@@ -110,9 +130,11 @@ run_test_link() {
     link="$(printf '%s\n' "$entry" | awk -F '\t' '{print $2}')"
 
     with_lock_begin || return 1
+    quality_begin t
     probe_link_runtime "$hash" "$link"
     rc=$?
     with_lock_end
+    quality_end
     return $rc
 }
 
@@ -139,9 +161,13 @@ run_apply_link() { # <link hash> [if-active]
         [ "${APPLY_ONLY_ACTIVE:-0}" = 1 ] && return 75
         return 1
     fi
+    quality_begin k
     apply_link_runtime "$hash" "$link"
     rc=$?
     if [ $rc -eq 0 ]; then
+        WAN_SEEN=up
+        quality_end
+        quality_applied MANUAL
         # The link the user picked sets the country rotations come back to.
         if [ "${APPLY_ONLY_ACTIVE:-0}" != 1 ]; then
             home_country="$(country_of "$hash")"
@@ -158,6 +184,7 @@ run_apply_link() { # <link hash> [if-active]
         reset_failcount
     fi
     with_lock_end
+    quality_end
     return $rc
 }
 
@@ -173,6 +200,7 @@ run_check_all() {
         return 1
     fi
 
+    quality_begin c
     build_links_index > "$tmp_file"
     links_total="$(wc -l < "$tmp_file")"
     scan_progress_start $((links_total))
@@ -180,6 +208,7 @@ run_check_all() {
         alive="$BATCH_ALIVE"
         total="$BATCH_TOTAL"
         rm -f "$tmp_file"
+        quality_end prune
         set_last_link_scan "OK" "$alive" "$total"
         scan_progress_end
         log_msg "проверка всех ссылок завершена: рабочих $alive из $total, пакетная"
@@ -191,6 +220,7 @@ run_check_all() {
         log_msg "пакетная проверка недоступна, ссылки проверяются по одной"
     elif [ "$BATCH_CHECK_ENABLED" = "1" ]; then
         rm -f "$tmp_file"
+        quality_end
         set_last_link_scan "BATCH_FAILED" "0" "0"
         scan_progress_end
         log_msg "пакетная проверка завершилась ошибкой, проверка по одной выключена"
@@ -203,6 +233,7 @@ run_check_all() {
     total=0
     alive=0
     # A failed batch run may have counted some links already.
+    quality_again
     scan_progress_start $((links_total))
     while IFS="$(printf '\t')" read -r hash link comment lineno; do
         [ -n "$hash" ] || continue
@@ -223,6 +254,7 @@ run_check_all() {
     done < "$tmp_file"
     TEST_PORT="$original_test_port"
     rm -f "$tmp_file"
+    quality_end prune
     set_last_link_scan "OK" "$alive" "$total"
     scan_progress_end
     log_msg "проверка всех ссылок завершена: рабочих $alive из $total, по одной ссылке"
@@ -340,6 +372,7 @@ LINK_STATE_DIR=$LINK_STATE_DIR
 LOG_FILE=$LOG_FILE
 LOG_TAG=$LOG_TAG
 EOF
+    quality_summary
 }
 
 # The per-tick check of the active connection, or its absence in the
@@ -350,7 +383,7 @@ run_scheduled_check() {
             log_msg "режим «только обновление подписок» выключен, проверка текущего подключения возобновлена"
             SUBSCRIPTIONS_ONLY_LOGGED=0
         fi
-        run_once
+        run_once scheduled
         return $?
     fi
 
@@ -369,11 +402,13 @@ run_scheduled_check() {
 
 loop_run() {
     log_msg "watchdog запущен, интервал=${INTERVAL}s, фоновая проверка ссылок=${BACKGROUND_CHECK_ENABLED}, таймер=${BACKGROUND_CHECK_INTERVAL}s"
-    trap 'release_lock; exit 0' INT TERM
+    trap 'quality_stop; release_lock; exit 0' INT TERM
+    quality_forget
+    reserve_ports
     while true; do
         run_scheduled_check
         maybe_run_background_check >/dev/null 2>&1 || true
         maybe_run_subscription_fetch >/dev/null 2>&1 || true
-        sleep "$INTERVAL"
+        quality_pause "$INTERVAL"
     done
 }

@@ -137,8 +137,33 @@ local function svc_do(name, op)
   end
 end
 
--- Shared service status block.
-local function service_block(sec, svc, label, tabname)
+-- "Apply the config" of an engine: the button and what it does. The engine is checked,
+-- reads its config again or is restarted, and has to work afterwards; see engine_service.
+local APPLY_RESULT = {
+  reloaded = _("The config is applied without a restart."),
+  restarted = _("The config is applied, the engine was restarted."),
+  restarted_instead = _("The config is applied. It could not be read without a restart, so the engine was restarted."),
+  not_running = _("The engine is not running. Start it, it will read the config then."),
+  config_rejected = _("The config was not applied, the engine does not accept it and works on the previous one:"),
+  not_started = _("The config is applied, but the engine does not run with it:"),
+  port_busy = _("The config is applied, but the engine could not open one of its ports:"),
+  port_lost = _("The config is applied, but the engine no longer listens on a port that TPROXY or Watchdog uses:"),
+}
+local function apply_engine_config(id)
+  local rc, out = utils.run_waiting("/usr/libexec/tproxy-manager/engine-apply " .. utils.shellescape(id), 45)
+  if not rc then
+    set_err(nil); set_info(_("The config is still being applied. The result will appear in the system log."))
+    return
+  end
+  local code, detail = out:match("^([%l_]+):?%s*(.*)$")
+  local text = APPLY_RESULT[code]
+  if not text then text, detail = _("The config was not applied:"), out end
+  if detail ~= "" then text = text .. " " .. detail end
+  if rc == 0 then set_err(nil); set_info(text) else set_info(nil); set_err(text) end
+end
+
+-- Shared service status block. engine: the id of a proxy engine, which gets one more button.
+local function service_block(sec, svc, label, tabname, engine)
   local d = sec:option(DummyValue, "_"..svc.."_stat")
   d.rawhtml = true
   function d.cfgvalue()
@@ -163,6 +188,19 @@ local function service_block(sec, svc, label, tabname)
   bstop.inputstyle = "remove"
   function bstop.render(self, section) if not svc_running(svc_status_txt(svc)) then return end; Button.render(self, section) end
   function bstop.write(self, section) if not self.map:formvalue(self:cbid(section)) then return end; svc_do(svc,"stop"); set_err(nil); http.redirect(disp.build_url("admin","network","tproxy_manager").."?tab="..(tabname or "")) end
+
+  if engine and svc_running(svc_status_txt(svc)) then
+    local hint = ({
+      xray = _("Xray cannot read its config again, so it is restarted. Open connections are closed."),
+      mihomo = _("Mihomo reads its config again without a restart. Connections through the proxy are closed."),
+      singbox = _("sing-box reads its config again without a restart. Open connections are closed."),
+    })[engine]
+    local bapply = sec:option(DummyValue, "_"..svc.."_apply"); bapply.rawhtml = true; bapply.title = ""
+    function bapply.cfgvalue()
+      return string.format("<button class='cbi-button cbi-button-action' name='_engine_apply' value='%s' title='%s' " ..
+        "onclick='return window.__xray_guard?window.__xray_guard():true'>%s</button>", engine, pcdata(hint), pcdata(_("Apply config")))
+    end
+  end
 
   local ben   = sec:option(Button, "_"..svc.."_enable"); ben.title = ""; ben.inputtitle = _("Enable autostart")
   ben.inputstyle = "apply"
@@ -385,12 +423,14 @@ do
 /* service buttons in one line */
 #cbi-tproxy_manager .cbi-value[id*="_start"],
 #cbi-tproxy_manager .cbi-value[id*="_stop"],
+#cbi-tproxy_manager .cbi-value[id$="_apply"],
 #cbi-tproxy_manager .cbi-value[id*="_enable"],
 #cbi-tproxy_manager .cbi-value[id*="_disable"]{
   display:inline-block; vertical-align:middle; margin:0 2px 0 0; padding:0; border:0;
 }
 #cbi-tproxy_manager .cbi-value[id*="_start"] .cbi-value-title,
 #cbi-tproxy_manager .cbi-value[id*="_stop"] .cbi-value-title,
+#cbi-tproxy_manager .cbi-value[id$="_apply"] .cbi-value-title,
 #cbi-tproxy_manager .cbi-value[id*="_enable"] .cbi-value-title,
 #cbi-tproxy_manager .cbi-value[id*="_disable"] .cbi-value-title{display:none}
 /* messages: tinted from the theme, so the text colour is always the theme's */
@@ -583,7 +623,7 @@ local ctx = {
   m = m, uci = uci, http = http, sys = sys, fs = fs, disp = disp, jsonc = jsonc, xml = xml,
   pcdata = pcdata, fval = fval, fval_last = fval_last,
   self_url = self_url, redirect_here = redirect_here,
-  log_block = log_block, service_block = service_block,
+  log_block = log_block, service_block = service_block, apply_engine_config = apply_engine_config,
   set_err = set_err, get_err = get_err, set_info = set_info, get_info = get_info,
 
   -- Utilities

@@ -41,6 +41,48 @@ msgstr "Включить автозапуск"
 msgid "Disable autostart"
 msgstr "Отключить автозапуск"
 
+msgid "Apply config"
+msgstr "Применить конфиг"
+
+msgid "The config is applied without a restart."
+msgstr "Конфиг применён без перезапуска ядра."
+
+msgid "The config is applied, the engine was restarted."
+msgstr "Конфиг применён, ядро перезапущено."
+
+msgid "The config is applied. It could not be read without a restart, so the engine was restarted."
+msgstr "Конфиг применён. Перечитать его без перезапуска не получилось, поэтому ядро перезапущено."
+
+msgid "The engine is not running. Start it, it will read the config then."
+msgstr "Ядро не запущено. Запустите его, конфиг прочитается при старте."
+
+msgid "The config was not applied, the engine does not accept it and works on the previous one:"
+msgstr "Конфиг не применён, ядро его не принимает и работает на прежнем:"
+
+msgid "The config is applied, but the engine does not run with it:"
+msgstr "Конфиг применён, но ядро с ним не работает:"
+
+msgid "The config is applied, but the engine could not open one of its ports:"
+msgstr "Конфиг применён, но ядро не смогло открыть один из своих портов:"
+
+msgid "The config is applied, but the engine no longer listens on a port that TPROXY or Watchdog uses:"
+msgstr "Конфиг применён, но ядро больше не слушает порт, который использует TPROXY или Watchdog:"
+
+msgid "The config is still being applied. The result will appear in the system log."
+msgstr "Конфиг ещё применяется. Результат появится в системном журнале."
+
+msgid "The config was not applied:"
+msgstr "Конфиг не применён:"
+
+msgid "Xray cannot read its config again, so it is restarted. Open connections are closed."
+msgstr "Xray не умеет перечитывать конфиг, поэтому перезапускается. Открытые соединения закрываются."
+
+msgid "Mihomo reads its config again without a restart. Connections through the proxy are closed."
+msgstr "Mihomo перечитывает конфиг без перезапуска. Соединения через прокси закрываются."
+
+msgid "sing-box reads its config again without a restart. Open connections are closed."
+msgstr "sing-box перечитывает конфиг без перезапуска. Открытые соединения закрываются."
+
 msgid "There are unsaved changes. Leave without saving?"
 msgstr "Есть несохранённые изменения. Выйти без сохранения?"
 
@@ -3077,3 +3119,315 @@ msgstr "база подписок повреждена, ничего не изм
 
 msgid "the link list could not be read, nothing was changed"
 msgstr "не удалось прочитать список ссылок, ничего не изменено"
+
+msgid "The ratings were cleared."
+msgstr "Оценки очищены."
+
+msgid "Failed to clear the ratings."
+msgstr "Не удалось очистить оценки."
+
+msgid "The preferred server is chosen."
+msgstr "Предпочтительный сервер выбран."
+
+msgid "There is no preferred server now."
+msgstr "Предпочтительный сервер больше не задан."
+
+msgid "the most stable"
+msgstr "самый стабильный"
+
+msgid "by rating, the best first"
+msgstr "по оценке, сначала лучшие"
+
+msgid "no other link works, the same one was applied again"
+msgstr "других рабочих ссылок нет, повторно применена та же"
+
+msgid "the change failed, and the previous server does not answer"
+msgstr "смена не удалась, прежний сервер не отвечает"
+
+msgid "No data"
+msgstr "Нет данных"
+
+msgid "Few checks"
+msgstr "Мало данных"
+
+msgid "Out of date"
+msgstr "Устарело"
+
+msgid "The active link is not known"
+msgstr "Активная ссылка неизвестна"
+
+msgid "Waits for the first scheduled check"
+msgstr "Ждёт первой плановой проверки"
+
+msgid "The current server is kept:"
+msgstr "Оставлен текущий сервер:"
+
+msgid "no reserve server has enough fresh checks"
+msgstr "ни у одного резервного нет достаточно свежих проверок"
+
+msgid "no reserve server is better"
+msgstr "резервные серверы не лучше"
+
+msgid "no reserve server is clearly faster"
+msgstr "ни один резервный не быстрее заметно"
+
+msgid "the reserve is better by %d points, %d are needed"
+msgstr "преимущество резерва в баллах: %d, требуется %d"
+
+msgid "there is a reason to change, but the pause after the last change is not over, %s left"
+msgstr "повод для смены есть, но идёт пауза после прошлой смены, осталось %s"
+
+msgid "it works as usual"
+msgstr "работает как обычно"
+
+msgid "there are not enough checks yet"
+msgstr "проверок пока мало"
+
+msgid "its checks are out of date"
+msgstr "его проверки устарели"
+
+msgid "it is slower or less reliable than usual at the moment"
+msgstr "сейчас он медленнее или менее надёжен, чем обычно"
+
+msgid "the other servers got worse too, so the cause is not this server"
+msgstr "другие серверы тоже стали хуже, причина не в этом сервере"
+
+msgid "The last check failed. The server is changed when the failure threshold is reached."
+msgstr "Последняя проверка не прошла. Сервер сменится, когда будет достигнут порог ошибок."
+
+msgid "The router has no internet access, the check says nothing about the server."
+msgstr "На роутере нет интернета, проверка ничего не говорит о сервере."
+
+msgid "The TPROXY settings are on trial, nothing is changed until it ends."
+msgstr "Настройки TPROXY на пробе, до её завершения сервер не меняется."
+
+msgid "Subscriptions-only mode: nothing is changed."
+msgstr "Режим «только обновление подписок»: сервер не меняется."
+
+msgid "It is not clear which link of the list has the traffic, so nothing is changed. Apply the link you need."
+msgstr "Неясно, через какую ссылку списка идёт трафик, поэтому сервер не меняется. Примените нужную ссылку."
+
+msgid "The link list could not be read."
+msgstr "Не удалось прочитать список ссылок."
+
+msgid "Changed for a server with a better rating: the previous one had become worse."
+msgstr "Сменён на сервер с лучшей оценкой: прежний стал работать хуже."
+
+msgid "Changed for a faster server: the previous one answered several times slower than usual."
+msgstr "Сменён на более быстрый: прежний отвечал в несколько раз медленнее обычного."
+
+msgid "Returned to the preferred server."
+msgstr "Возврат на предпочтительный сервер."
+
+msgid "Changed after the failure threshold."
+msgstr "Сменён по порогу ошибок."
+
+msgid "No other link works, the same one was applied again."
+msgstr "Другие ссылки не работают, повторно применена та же."
+
+msgid "Applied by hand."
+msgstr "Применён вручную."
+
+msgid "Forced rotation."
+msgstr "Принудительная ротация."
+
+msgid "Not changed: the reserve server failed its check."
+msgstr "Не сменён: резервный сервер не прошёл проверку."
+
+msgid "The change did not work out, the previous server is back."
+msgstr "Смена не удалась, возвращён прежний сервер."
+
+msgid "Not changed: the engine would have to be restarted."
+msgstr "Не сменён: понадобился бы перезапуск ядра."
+
+msgid "The change could not be confirmed."
+msgstr "Смену не удалось подтвердить."
+
+msgid "The change was interrupted, the engine and its configuration were compared again."
+msgstr "Смена была прервана, ядро и его конфигурация сверены заново."
+
+msgid "The change did not work out, and the previous server does not answer either. The failure threshold decides now."
+msgstr "Смена не удалась, и прежний сервер тоже не отвечает. Дальше решает порог ошибок."
+
+msgid "Rating of the active server"
+msgstr "Оценка активного сервера"
+
+msgid "%d of 100"
+msgstr "%d из 100"
+
+msgid "Checks"
+msgstr "Проверок"
+
+msgid "the last one, ago:"
+msgstr "последняя, назад:"
+
+msgid "Pause between changes, left"
+msgstr "Пауза между сменами, осталось"
+
+msgid "Preferred server"
+msgstr "Предпочтительный сервер"
+
+msgid "Not in the list now"
+msgstr "Недоступен в текущем списке"
+
+msgid "good checks in a row: %d of %d"
+msgstr "успешных проверок подряд: %d из %d"
+
+msgid "rating %d, the return needs %d"
+msgstr "оценка %d, для возврата нужно %d"
+
+msgid "Last decision"
+msgstr "Последнее решение"
+
+msgid "ago"
+msgstr "назад"
+
+msgid "Damaged settings, what depends on them is off:"
+msgstr "Настройки повреждены, зависящие от них функции выключены:"
+
+msgid "Decisions"
+msgstr "Решения"
+
+msgid "Ago"
+msgstr "Назад"
+
+msgid "Decision"
+msgstr "Решение"
+
+msgid "Server"
+msgstr "Сервер"
+
+msgid "Ratings"
+msgstr "Оценки"
+
+msgid "Forget all checks and ratings? The servers and the settings stay as they are."
+msgstr "Забыть все проверки и оценки? Серверы и настройки не изменятся."
+
+msgid "Clear the ratings"
+msgstr "Очистить оценки"
+
+msgid "Rating by the last checks. Press to see them."
+msgstr "Оценка по последним проверкам. Нажмите, чтобы их увидеть."
+
+msgid "There are no checks of this link in the last 24 hours."
+msgstr "За последние 24 часа проверок этой ссылки нет."
+
+msgid "Rating"
+msgstr "Оценка"
+
+msgid "Answered"
+msgstr "Ответил"
+
+msgid "%d of %d checks"
+msgstr "в %d из %d проверок"
+
+msgid "Check addresses that answered"
+msgstr "Ответило адресов проверки"
+
+msgid "Usual time"
+msgstr "Обычное время ответа"
+
+msgid "Usual deviation"
+msgstr "Обычное отклонение"
+
+msgid "Addresses"
+msgstr "Адреса"
+
+msgid "answered"
+msgstr "ответил"
+
+msgid "no answer"
+msgstr "нет ответа"
+
+msgid "of the active connection"
+msgstr "рабочего подключения"
+
+msgid "of all links"
+msgstr "всех ссылок"
+
+msgid "by hand"
+msgstr "вручную"
+
+msgid "before applying"
+msgstr "перед применением"
+
+msgid "extra"
+msgstr "дополнительная"
+
+msgid "The selection mode is not \"the most stable\", nothing is recorded."
+msgstr "Выбран не режим «самый стабильный», проверки не записываются."
+
+msgid "Failed to load. Close the window and try again."
+msgstr "Не удалось загрузить. Закройте окно и попробуйте снова."
+
+msgid "Checks of the link"
+msgstr "Проверки ссылки"
+
+msgid "Make it the preferred server"
+msgstr "Сделать предпочтительным"
+
+msgid "Not preferred any more"
+msgstr "Больше не предпочитать"
+
+msgid "Checks in the rating"
+msgstr "Проверок в оценке"
+
+msgid "The last checks of a link, not older than a day."
+msgstr "Последние проверки ссылки, не старше суток."
+
+msgid "Leave a server that got worse"
+msgstr "Уходить с ухудшившегося сервера"
+
+msgid "Before it fails altogether: after three checks in a row that are much slower than usual or too many failures, and only for a reserve that is clearly better."
+msgstr "Не дожидаясь полного отказа: после трёх проверок подряд с заметным замедлением или частыми ошибками, и только на явно лучший резерв."
+
+msgid "Needed advantage, points"
+msgstr "Нужное преимущество, баллов"
+
+msgid "How much better the reserve must be."
+msgstr "Насколько резерв должен быть лучше."
+
+msgid "Pause between changes, sec"
+msgstr "Пауза между сменами, сек"
+
+msgid "After any change, also one by hand. A server that failed is changed at once."
+msgstr "После любой смены, в том числе ручной. При отказе сервер меняется без паузы."
+
+msgid "Check the reserve more often"
+msgstr "Чаще проверять резерв"
+
+msgid "Extra traffic: up to 6 checks in 10 minutes, one link at a time, each of them asks every check address."
+msgstr "Дополнительный трафик: до 6 проверок за 10 минут, по одной ссылке, каждая обращается ко всем адресам проверки."
+
+msgid "not chosen"
+msgstr "не выбран"
+
+msgid "It is chosen in the list: press the rating of a link."
+msgstr "Выбирается в списке: нажмите на оценку ссылки."
+
+msgid "Return to the preferred server"
+msgstr "Возвращаться на предпочтительный сервер"
+
+msgid "After three full answers in a row, when it is not worse than the current one. Without checks of all links or extra checks there is nothing to see its recovery by."
+msgstr "После трёх полных ответов подряд, если он не хуже текущего. Без проверки всех ссылок или дополнительных проверок его восстановление не увидеть."
+
+msgid "The most stable: what it may do"
+msgstr "Самый стабильный: что ему разрешено"
+
+msgid "After a failure the link with the best rating is tried first. The rating counts answers, their time and how even it is; it is kept in memory until a reboot."
+msgstr "При отказе первой пробуется ссылка с лучшей оценкой. Оценка учитывает ответы, их время и его разброс, хранится в памяти до перезагрузки."
+
+msgid "%s: a whole number from %d to %d is needed."
+msgstr "%s: нужно целое число от %d до %d."
+
+msgid "The change was called off: the conditions changed while the reserve was being checked."
+msgstr "Смена отменена: пока проверялся резерв, условия изменились."
+
+msgid "Not available"
+msgstr "Недоступен"
+
+msgid "Last change"
+msgstr "Последняя смена"
+
+msgid "The history of checks is not available, nothing is changed."
+msgstr "История проверок недоступна, сервер не меняется."

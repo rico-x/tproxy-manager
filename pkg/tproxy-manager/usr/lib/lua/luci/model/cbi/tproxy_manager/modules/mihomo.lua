@@ -197,6 +197,7 @@ local function render(ctx)
     and profile_dir or MIHOMO_DIR
 
   -- Toolbar handlers
+  if http.formvalue("_engine_apply") == "mihomo" then ctx.apply_engine_config("mihomo"); redirect_here("mihomo"); return m end
   if http.formvalue("_refreshlog_mihomo") then set_err(nil); redirect_here("mihomo"); return m end
   if http.formvalue("_clearlog_mihomo") then
     -- Restarting `log` is what actually drops the ring buffer. Clearing
@@ -276,7 +277,7 @@ local function render(ctx)
   -- Mihomo status
   do
     local ss = m:section(SimpleSection, _("Mihomo service status and controls"))
-    service_block(ss, "tproxy-manager-mihomo", "Mihomo", "mihomo")
+    service_block(ss, "tproxy-manager-mihomo", "Mihomo", "mihomo", "mihomo")
   end
 
   do

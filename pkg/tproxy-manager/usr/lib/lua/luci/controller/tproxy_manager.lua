@@ -546,6 +546,15 @@ function action_dpi()
     http.write(require("luci.jsonc").stringify(payload))
 end
 
+-- The checks of one link that the "stable" mode keeps, for their window in the Watchdog
+-- tab. Read-only; under "admin", so it requires a LuCI session.
+function action_quality()
+    if http.header then http.header("Cache-Control", "no-store") end
+    http.prepare_content("application/json")
+    http.write(require("luci.jsonc").stringify(require("tproxy_manager.watchdog_quality_view").answer(
+        trim(http.formvalue("hash")), require("tproxy_manager.watchdog_quality_store"), _, pcdata)))
+end
+
 -- The trial apply of TPROXY settings: GET tells its state, POST with the session token
 -- starts, confirms or undoes it. Without scripts the answer is a redirect to the page.
 function action_trial()
@@ -637,6 +646,7 @@ function index()
     entry({"admin","network","tproxy_manager_syslog"}, call("action_syslog"), nil).leaf = true
     entry({"admin","network","tproxy_manager_trial"}, call("action_trial"), nil).leaf = true
     entry({"admin","network","tproxy_manager_dpi"}, call("action_dpi"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_quality"}, call("action_quality"), nil).leaf = true
     entry({"tproxy-manager","happ-capture"}, call("action_happ_capture"), nil).leaf = true
     entry({"tproxy-manager","subscription"}, call("action_subscription_share"), nil).leaf = true
 end

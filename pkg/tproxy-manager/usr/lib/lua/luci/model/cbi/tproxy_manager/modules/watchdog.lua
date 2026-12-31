@@ -16,6 +16,7 @@ local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
 local scan_progress = require "tproxy_manager.scan_progress"
 local messages = require "tproxy_manager.watchdog_messages"
 local dpi_view = require "tproxy_manager.dpi_view"
+local quality_view = require "tproxy_manager.watchdog_quality_view"
 local fs = require "nixio.fs"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
@@ -1094,10 +1095,35 @@ local function render(ctx)
     return m
   end
 
+  if http.formvalue("_watchdog_quality_clear") == "1" then
+    local rc = helpers.run_watchdog_command({ "quality-clear" })
+    if rc == 0 then set_err(nil); set_info(_("The ratings were cleared.")) else set_info(nil); set_err(_("Failed to clear the ratings.")) end
+    helpers.redirect_watchdog()
+    return m
+  end
+
+  if http.formvalue("_wd_prefer") or http.formvalue("_wd_unprefer") then
+    local hash = http.formvalue("_wd_unprefer") and "" or trim(http.formvalue("_wd_prefer"))
+    local known = hash == ""
+    if #hash == 32 and require("tproxy_manager.watchdog_quality").setting("preferred", hash) then
+      for __, entry in ipairs((helpers.parse_links_file(links_path))) do known = known or entry.hash == hash end
+    end
+    if not known then
+      set_info(nil); set_err(_("The link is no longer in the list."))
+    elseif not utils.uci_stage(uci, PKG, "main", "watchdog_quality_preferred", hash ~= "" and hash or nil) or not uci:commit(PKG) then
+      uci:revert(PKG)
+      set_info(nil); set_err(_("Failed to save settings."))
+    else
+      set_err(nil); set_info(hash ~= "" and _("The preferred server is chosen.") or _("There is no preferred server now."))
+    end
+    helpers.redirect_watchdog()
+    return m
+  end
+
   if http.formvalue("_watchdog_test_rotate") == "1" then
     local rotate_mode = trim(http.formvalue("watchdog_selection_mode"))
     local env = {}
-    if rotate_mode == "random" or rotate_mode == "ordered" or rotate_mode == "fastest" then
+    if rotate_mode == "random" or rotate_mode == "ordered" or rotate_mode == "fastest" or rotate_mode == "stable" then
       env.WATCHDOG_SELECTION_MODE = rotate_mode
     end
     if helpers.watchdog_command_running("test-rotate") then
@@ -1476,6 +1502,7 @@ local function render(ctx)
    note: own line, wrapping allowed, so the narrow Status column cannot split a
    protocol name from the engine it is unsupported by. */
 .wd-note{display:block;font-size:var(--tpm-fs-micro);color:var(--tpm-muted);line-height:1.25;margin-top:1px}
+]] .. quality_view.CSS .. [[
 </style>
 ]]
     end
@@ -1563,6 +1590,7 @@ local function render(ctx)
   </div>
   %s
   %s
+  %s
   <div class="wd-buttons" style="margin-top:.5rem">
     <button class="cbi-button cbi-button-apply" name="_watchdog_once" value="1">%s</button>
     <button class="cbi-button cbi-button-action" name="_watchdog_check_all" value="1">%s</button>
@@ -1578,6 +1606,7 @@ local function render(ctx)
         pcdata(_("Last full link check")), pcdata(scan),
         pcdata(_("Links working")), pcdata(scan_progress.status_text(scan_status, _)), pcdata(scan_alive), pcdata(scan_total),
         pcdata(_("Active link")), pcdata(active), progress_block(), mode_note,
+        data.quality and quality_view.status(data.quality.overview, function(hash) return list.name(data, hash) or hash:sub(1, 8) end, _, pcdata) or "",
         pcdata(_("Check now")),
         pcdata(_("Check all links")),
         pcdata(_("Force rotation")),
@@ -1827,7 +1856,7 @@ local function render(ctx)
     local dv = sec:option(DummyValue, "_watchdog_links")
     dv.rawhtml = true
     function dv.cfgvalue()
-      local rows = { "<div class='box'>", list.toolbar(view_params) }
+      local rows = { "<div class='box'>", list.toolbar(view_params, data) }
       local base = disp.build_url("admin", "network", "tproxy_manager") .. "?tab=watchdog&"
       local function add(html) rows[#rows + 1] = html end
       add(string.format("<div id='wd-links-view' data-url='%s' data-failed='%s'>", pcdata(disp.build_url("admin", "network", "tproxy_manager_links")),
@@ -2023,6 +2052,7 @@ local function render(ctx)
 })();
 </script>]])
       if data.dpi_enabled then add(dpi_view.window(_, pcdata)) end
+      if data.quality then add(quality_view.window(_, pcdata)) end
 
       -- The text of the file comes when the editor is opened. After a refused save, and
       -- without scripts, it is a part of the page.
@@ -2191,6 +2221,7 @@ local function render(ctx)
         <option value="ordered"%s>%s</option>
         <option value="random"%s>%s</option>
         <option value="fastest"%s>%s</option>
+        <option value="stable"%s>%s</option>
       </select>
       <label>%s</label><input type="checkbox" name="watchdog_country_check" value="1" %s>
       <label title="%s">%s</label><span><input type="checkbox" name="watchdog_prefer_country" value="1" title="%s" %s> %s</span>
@@ -2211,6 +2242,7 @@ local function render(ctx)
       <label>%s</label><input type="number" min="1" max="65535" name="watchdog_happ_capture_port" value="%s">
       <label>%s</label><input type="text" name="watchdog_happ_capture_log" value="%s">
     </div>
+    %s
     <div style="margin-top:.6rem">
       <button class="cbi-button cbi-button-apply" name="_watchdog_save_settings" value="1">%s</button>
     </div>
@@ -2255,6 +2287,8 @@ local function render(ctx)
         pcdata(_("random")),
         getu("watchdog_selection_mode", "random") == "fastest" and " selected" or "",
         pcdata(_("fastest")),
+        getu("watchdog_selection_mode", "random") == "stable" and " selected" or "",
+        pcdata(_("the most stable")),
         pcdata(_("Find out the exit country")),
         getu("watchdog_country_check", "1") ~= "0" and "checked" or "",
         country_hint,
@@ -2296,6 +2330,7 @@ local function render(ctx)
         pcdata(getu("watchdog_happ_capture_port", "18088")),
         pcdata(_("Happ capture log")),
         pcdata(getu("watchdog_happ_capture_log", DEFAULT_CAPTURE_LOG)),
+        quality_view.settings(getu, function(hash) return list.name(data, hash) end, _, pcdata),
         pcdata(_("Save Watchdog settings")))
     end
   end

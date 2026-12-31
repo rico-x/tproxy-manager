@@ -26,7 +26,7 @@ for line in (fs.readfile(M.CONF) or ""):gmatch("[^\n]+") do
   local id, field, value = line:match("^ENGINE_(%l+)_([%l_]+)='([^']*)'$")
   if id and M.DEFS[id] then
     if LISTS[field] then value = split(value) end
-    if field == "probe_batch" then value = value == "1" end
+    if field == "probe_batch" or field == "reload" then value = value == "1" end
     M.DEFS[id][field] = value
   end
 end

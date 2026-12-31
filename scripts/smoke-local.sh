@@ -224,6 +224,7 @@ for executable in \
   "$PKG_DIR/etc/init.d/tproxy-manager-recover" \
   "$PKG_DIR/etc/init.d/tproxy-manager-journal" \
   "$PKG_DIR/usr/libexec/tproxy-manager/hot-switch" \
+  "$PKG_DIR/usr/libexec/tproxy-manager/engine-apply" \
   "$PKG_DIR/usr/libexec/tproxy-manager/journal" \
   "$PKG_DIR/usr/libexec/tproxy-manager/journal-worker" \
   "$PKG_DIR/etc/init.d/tproxy-manager-mihomo" \

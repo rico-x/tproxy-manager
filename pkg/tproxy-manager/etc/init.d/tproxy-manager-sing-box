@@ -35,6 +35,24 @@ start_service() {
   procd_close_instance
 }
 
+# SIGHUP заставляет sing-box перечитать конфиг без перезапуска. Если вместе с конфигом изменилась
+# сама команда, её перезапускает procd, и сигнал уже не нужен: новый процесс он бы убил.
 reload_service() {
-  restart
+  local name="$(basename "$initscript")" before after
+  before="$(running_command "$name")"
+  # Каталог, который ядро не примет, запустил бы прежний одиночный файл или ничего.
+  case "$before" in
+    *'"-C"'*)
+      /usr/libexec/tproxy-manager/assemble-config singbox --check >/dev/null || {
+        logger -t "$name" "config rejected; the running one stays"
+        return 1
+      } ;;
+  esac
+  start
+  after="$(running_command "$name")"
+  [ -z "$before" ] || [ "$before" != "$after" ] || procd_send_signal "$name" "*" HUP
+}
+
+running_command() {
+  ubus call service list "{\"name\":\"$1\"}" 2>/dev/null | jsonfilter -e '@[*].instances[@.running=true].command'
 }

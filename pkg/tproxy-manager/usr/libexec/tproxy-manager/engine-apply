@@ -1,0 +1,19 @@
+#!/usr/bin/lua
+-- Makes the running engine use the config on disk, the same as the button in LuCI:
+--
+--   engine-apply <xray|mihomo|singbox>
+--
+-- The config is checked first. An engine that can read it again does so without a restart,
+-- the others are restarted; then the engine has to work on the ports it worked on before.
+-- Prints "code: detail", 0 when the engine runs on the new config.
+local engines = require "tproxy_manager.engines"
+local service = require "tproxy_manager.engine_service"
+
+local def = engines.DEFS[arg[1] or ""]
+if not def then io.stderr:write("usage: engine-apply xray|mihomo|singbox\n"); os.exit(2) end
+local engine = { id = arg[1], label = def.label, service = def.service_path, reload = def.reload }
+local ok, said = service.change(engine, function()
+  return service.without_watchdog(function() return service.apply_config(engine) end)
+end)
+print(said)
+os.exit(ok and 0 or 1)

@@ -44,6 +44,7 @@ fi
 if [ -x /etc/init.d/tproxy-manager-watchdog ]; then
   /etc/init.d/tproxy-manager-watchdog stop
   /etc/init.d/tproxy-manager-watchdog disable
+  [ -L /var/run/tproxy-manager.quality ] || rm -rf /var/run/tproxy-manager.quality
 fi
 for engine in tproxy-manager-mihomo tproxy-manager-sing-box; do
   [ -x "/etc/init.d/$engine" ] || continue

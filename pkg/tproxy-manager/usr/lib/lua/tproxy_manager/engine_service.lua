@@ -1,5 +1,5 @@
--- Changing the binary of an engine: the service has to run again afterwards, and
--- nobody else may touch the engine meanwhile.
+-- Changing the binary of an engine, or making it use an edited config: the service has to
+-- run afterwards, and nobody else may touch the engine meanwhile.
 --
 -- An engine is { service = "/etc/init.d/...", label = "Xray", id = "xray" }.
 
@@ -45,29 +45,37 @@ end
 -- The running service
 --------------------------------------------------------------------------
 
+-- The process, or nil; and whether procd keeps the service at all, running or not.
 local function service_pid(engine)
   local name = engine.service:match("([^/]+)$")
   local ok, list = pcall(jsonc.parse, output("ubus call service list " .. shellescape('{"name":"' .. name .. '"}')))
   local service = ok and type(list) == "table" and list[name] or {}
   for _, instance in pairs(service.instances or {}) do
-    if instance.running and instance.pid then return tostring(instance.pid) end
+    if instance.running and instance.pid then return tostring(instance.pid), true end
   end
+  return nil, next(service.instances or {}) ~= nil
+end
+
+-- The TCP sockets a process accepts connections on, or the UDP sockets it gets datagrams
+-- from anyone on: inode to port.
+local SOCKETS = { tcp = "0A", udp = "07" }
+local function listeners(pid, proto)
+  proto = proto or "tcp"
+  local inodes, found = {}, {}
+  for inode in output("ls -l /proc/" .. pid .. "/fd"):gmatch("socket:%[(%d+)%]") do inodes[inode] = true end
+  for _, name in ipairs({ proto, proto .. "6" }) do
+    for line in read_file("/proc/net/" .. name):gmatch("[^\n]+") do
+      local port, inode = line:match("^%s*%d+: %x+:(%x+) %S+ " .. SOCKETS[proto] .. " %S+ %S+ %S+%s+%d+%s+%d+%s+(%d+)")
+      if inode and inodes[inode] then found[inode] = tonumber(port, 16) end
+    end
+  end
+  return found
 end
 
 -- Whether a process accepts TCP connections. Which ports is not compared: they may
 -- have been edited since the previous start, and an engine that cannot open one of
 -- them exits.
-local function listens(pid)
-  local inodes = {}
-  for inode in output("ls -l /proc/" .. pid .. "/fd"):gmatch("socket:%[(%d+)%]") do inodes[inode] = true end
-  for _, name in ipairs({ "tcp", "tcp6" }) do
-    for line in read_file("/proc/net/" .. name):gmatch("[^\n]+") do
-      local inode = line:match("^%s*%d+: %x+:%x+ %S+ 0A %S+ %S+ %S+%s+%d+%s+%d+%s+(%d+)")
-      if inode and inodes[inode] then return true end
-    end
-  end
-  return false
-end
+local function listens(pid) return next(listeners(pid)) ~= nil end
 
 -- What has to work again after the change. nil when the engine is not running; one
 -- that keeps crashing does not count.
@@ -310,6 +318,205 @@ function M.change(engine, fn)
   if not result[1] then error(result[2], 0) end
   exec_ok("logger -t tproxy-manager " .. shellescape(engine.label .. ": " .. tostring(result[3])) .. " >/dev/null 2>&1")
   return result[2], result[3]
+end
+
+--------------------------------------------------------------------------
+-- An edited config
+--------------------------------------------------------------------------
+
+-- Does the installed version accept the config on disk? The same choice as in the init
+-- scripts: the directory of fragments, else one file.
+M.CHECKS = {
+  xray = "exec /usr/libexec/tproxy-manager/assemble-config xray --check",
+  mihomo = [[
+    . /usr/share/tproxy-manager/engines.conf
+    dir="$(uci -q get tproxy-manager.main.mihomo_profile_config_dir)"; dir="${dir:-$ENGINE_mihomo_config_dir}"
+    [ ! -d "$dir" ] || exec /usr/libexec/tproxy-manager/assemble-config mihomo --check
+    file="$(uci -q get tproxy-manager.main.mihomo_profile_assembled_file)"; file="${file:-$ENGINE_mihomo_assembled_file}"
+    SAFE_PATHS="${file%/*}" exec /usr/bin/mihomo -d "${file%/*}" -t -f "$file"
+  ]],
+  singbox = [[
+    . /usr/share/tproxy-manager/engines.conf
+    dir="$(uci -q get tproxy-manager.main.singbox_profile_config_dir)"; dir="${dir:-$ENGINE_singbox_config_dir}"
+    [ ! -d "$dir" ] || exec /usr/libexec/tproxy-manager/assemble-config singbox --check
+    file="$(uci -q get tproxy-manager.main.singbox_profile_config_file)"; file="${file:-$ENGINE_singbox_config_file}"
+    exec /usr/bin/sing-box check -c "$file"
+  ]],
+}
+
+-- The reason in what an engine printed about its config. Mihomo ends with "... test failed",
+-- the reason is above it; sing-box writes in colour.
+function M.reason(out)
+  local reason
+  for line in (out or ""):gsub("\27%[[%d;]*m", ""):gmatch("[^\n]+") do
+    if not reason or not line:match("test failed$") then reason = line end
+  end
+  return reason
+end
+
+-- Returns nil when the engine can start with the config on disk, else the reason.
+local function rejected(engine, pid)
+  local command = pid and read_file("/proc/" .. pid .. "/cmdline") or ""
+  -- Xray whose service was told to read something else: only the start itself will tell.
+  if engine.id == "xray" and pid and not command:find("-confdir", 1, true) then return nil end
+  local out = output("sh -c " .. shellescape(M.CHECKS[engine.id]) .. " 2>&1; printf '\n%d' $?")
+  local text, rc = out:match("^(.-)\n(%d+)$")
+  if rc == "0" then return nil end
+  -- sing-box runs on its single file while the set of fragments is not complete.
+  if engine.id == "singbox" and pid and not command:find("%z%-C%z") then
+    local file = command:match("%z%-c%z([^%z]+)")
+    if file and exec_ok("/usr/bin/sing-box check -c " .. shellescape(file) .. " >/dev/null 2>&1") then return nil end
+  end
+  return M.reason(text) or "code " .. tostring(rc)
+end
+
+-- hot-switch compares the files with the start of the process; after a reload the process
+-- is older than what it runs on. Read there.
+local RELOADED = os.getenv("TPM_RELOADED") or "/var/run/tproxy-manager-reloaded"
+local MIHOMO_SOCKET = os.getenv("TPM_MIHOMO_SOCKET") or "/var/run/tproxy-manager-mihomo/api.sock"
+local RELOAD_TIMEOUT = tonumber(os.getenv("TPM_RELOAD_TIMEOUT")) or 20
+
+local function setting(name) return output("uci -q get tproxy-manager.main." .. name):match("[^\n]+") or "" end
+
+local function has(list, port)
+  for _, open in pairs(list) do if open == port then return true end end
+  return false
+end
+
+-- Of the ports TPROXY and the Watchdog send traffic to, those the process accepts it on.
+-- The Watchdog uses TCP only.
+local function used_ports(pid)
+  local common, udp = setting("tproxy_port"), setting("tproxy_port_udp")
+  local wanted = {
+    tcp = { common, setting("tproxy_port_tcp"), setting("watchdog_proxy_url"):match(":(%d+)/?$") or "" },
+    udp = { udp ~= "" and udp or common },
+  }
+  local used = {}
+  for proto, values in pairs(wanted) do
+    local open = listeners(pid, proto)
+    used[proto] = {}
+    for _, value in ipairs(values) do
+      local port = tonumber(value)
+      if port and has(open, port) and not has(used[proto], port) then table.insert(used[proto], port) end
+    end
+  end
+  return used
+end
+
+-- What the engine itself said since the mark was put into the log.
+local function last_error(mark)
+  local text, found = output("logread"), nil
+  local from = 1
+  while true do
+    local at = text:find(mark, from, true)
+    if not at then break end
+    from = at + 1
+  end
+  if from == 1 then return nil end
+  for line in text:sub(from):gmatch("[^\n]+") do
+    local said = line:match("daemon%.%a+ (.*)$")
+    -- "Server closed" is Mihomo making its API anew.
+    if said and not said:find("^tproxy%-manager") and not said:find("Server closed", 1, true) and (said:find("level=error") or said:find("level=fatal") or said:find("FATAL") or said:find("[Ff]ailed to")) then
+      found = said:gsub("\27%[[%d;]*m", ""):gsub("^%S+%[%d+%]:%s*", "")
+    end
+  end
+  return found and found:sub(1, 400)
+end
+
+-- Something that is another one once the engine has read its config again: Mihomo makes its
+-- API socket anew, keeping the listeners that did not change, sing-box all its listeners.
+-- Empty when there is nothing to tell by, as Mihomo with the hot switch turned off.
+local function generation(engine, pid)
+  if engine.id == "mihomo" then
+    local config = read_file("/proc/" .. pid .. "/cmdline"):match("%z%-f%z([^%z]+)")
+    if not config or not read_file(config):find("external-controller-unix: " .. MIHOMO_SOCKET, 1, true) then return "" end
+    return output("ls -i " .. shellescape(MIHOMO_SOCKET)):match("%d+") or ""
+  end
+  local list = {}
+  for inode in pairs(listeners(pid)) do list[#list + 1] = inode end
+  table.sort(list)
+  return table.concat(list, " ")
+end
+
+-- Returns "same" when the process runs on the new config, "another" when it has ended or was
+-- replaced, by procd because its command is another one now, "stuck" when it did not take
+-- the config. checked: how long the engine took to check the config, which
+-- is reading it as well.
+local function reload(engine, before, checked)
+  local old = generation(engine, before.pid)
+  if not exec_ok(engine.service .. " reload >/dev/null 2>&1") then return "stuck" end
+  if old == "" or engine.id == "mihomo" and generation(engine, before.pid) == "" then
+    exec_ok("sleep " .. 3 + 2 * checked)
+    return service_pid(engine) == before.pid and "same" or "another"
+  end
+  for _ = 1, RELOAD_TIMEOUT do
+    exec_ok("sleep 1")
+    if service_pid(engine) ~= before.pid then return "another" end
+    local new = generation(engine, before.pid)
+    if new ~= "" and new ~= old then
+      -- The API of Mihomo is up a moment before its listeners, and sing-box that cannot
+      -- open a port ends a moment after it opened the others.
+      exec_ok("sleep 2")
+      return service_pid(engine) == before.pid and "same" or "another"
+    end
+  end
+  return "stuck"
+end
+
+-- Makes a running engine use the config on disk: without a restart when it can, else by a
+-- restart. Returns ok and "code: detail"; the page translates the codes.
+function M.apply_config(engine)
+  local before = M.state(engine)
+  if not before then
+    -- One that keeps falling over is started again, on what was corrected in its config.
+    if not select(2, service_pid(engine)) then return false, "not_running" end
+    before = { listens = true }
+  end
+  local checked = os.time()
+  local wrong = rejected(engine, before.pid)
+  checked = os.time() - checked
+  if wrong then return false, "config_rejected: " .. wrong end
+
+  local ports = before.pid and used_ports(before.pid) or {}
+  local mark = "applying the config of " .. engine.label .. " " .. os.time()
+  exec_ok("logger -t tproxy-manager " .. shellescape(mark))
+  local at, code, ok, why = os.time(), "restarted", true, nil
+  local took = engine.reload and before.pid and reload(engine, before, checked)
+  if took == "same" then
+    code = "reloaded"
+    local fh = io.open(RELOADED .. "-" .. engine.service:match("([^/]+)$"), "w")
+    if fh then fh:write(before.pid .. " " .. at .. "\n"); fh:close() end
+  else
+    if took then code = "restarted_instead" end
+    -- procd starts the next process by itself; one more restart would only end that.
+    if took == "another" then ok, why = wait_running(engine, before, START_TIMEOUT)
+    else ok, why = M.restart(engine, before) end
+  end
+  local pid = service_pid(engine)
+  if not ok or not pid then return false, "not_started: " .. (last_error(mark) or why or "") end
+
+  -- The list of servers of sing-box: the choice follows the file, as after an apply.
+  if engine.id == "singbox" then
+    local file = setting("singbox_profile_managed_file")
+    if file ~= "" and read_file(file):find('"selector"', 1, true) then
+      exec_ok("/usr/libexec/tproxy-manager/hot-switch singbox-ensure " .. shellescape(file) .. " >/dev/null 2>&1")
+    end
+  end
+  local lost = {}
+  for _, proto in ipairs({ "tcp", "udp" }) do
+    local open = listeners(pid, proto)
+    for _, port in ipairs(ports[proto] or {}) do
+      if not has(open, port) then lost[#lost + 1] = port .. " (" .. proto:upper() .. ")" end
+    end
+  end
+  if #lost > 0 then
+    local said = last_error(mark)
+    return false, "port_lost: " .. table.concat(lost, ", ") .. (said and " (" .. said .. ")" or "")
+  end
+  -- Mihomo goes on without a port it could not open.
+  local said = last_error(mark)
+  if said and (said:find("bind: ", 1, true) or said:find("already in use", 1, true)) then return false, "port_busy: " .. said end
+  return true, code
 end
 
 return M

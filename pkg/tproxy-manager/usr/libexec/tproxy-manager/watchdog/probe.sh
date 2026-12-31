@@ -79,6 +79,7 @@ start_test_instance() {
         return 1
     fi
 
+    reserve_ports
     log_msg "команда запуска проверочного ядра: $cmd"
     sh -c "$cmd" > "$log_file" 2>&1 &
     TEST_PID="$!"
@@ -219,6 +220,7 @@ $probe_result
 EOF
     read_country "$COUNTRY_OUT"
     note_link_probe "$code" "$PROBE_URLS" "$PROBE_FAILED" "$COUNTRY"
+    quality_note "$hash" "$code" "$request_ms" "$PROBE_URLS" "${LANE_PID:+$strategy}"
     # The next check of the working proxy does not ask for the country.
     COUNTRY_OUT=""
     [ -z "$COUNTRY" ] || set_country "$hash" "$COUNTRY"

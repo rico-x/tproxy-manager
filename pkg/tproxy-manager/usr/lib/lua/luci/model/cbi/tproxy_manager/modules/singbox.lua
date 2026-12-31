@@ -162,6 +162,7 @@ local function render(ctx)
   local edit_dir = profile_stat and (profile_stat.type == "dir" or profile_stat.type == "directory")
     and profile_dir or SINGBOX_DIR
 
+  if http.formvalue("_engine_apply") == "singbox" then ctx.apply_engine_config("singbox"); redirect_here("singbox"); return m end
   if http.formvalue("_refreshlog_singbox") then set_err(nil); redirect_here("singbox"); return m end
   if http.formvalue("_clearlog_singbox") then
     -- Restarting `log` is what actually drops the ring buffer. Clearing
@@ -233,7 +234,7 @@ local function render(ctx)
 
   do
     local ss = m:section(SimpleSection, _("sing-box service status and controls"))
-    service_block(ss, "tproxy-manager-sing-box", "sing-box", "singbox")
+    service_block(ss, "tproxy-manager-sing-box", "sing-box", "singbox", "singbox")
   end
 
   do

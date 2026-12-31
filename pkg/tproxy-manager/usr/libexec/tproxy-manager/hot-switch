@@ -3,13 +3,18 @@
 --
 --   hot-switch apply <engine> <live> <candidate> <config dir> <service> [drop]
 --       0: the engine uses the candidate and <live> holds it
---       1: nothing was changed on disk; the caller restarts the engine instead
+--       1: neither the engine nor <live> was changed; the caller restarts the engine instead
+--       3: the change failed halfway and was undone: both have the previous server
+--       4: the same, but it could not be undone: the engine and <live> may differ, and
+--          the caller puts the previous file back and restarts the engine
 --   hot-switch xray-api <candidate> <live> <config dir>
 --       add the API section to a candidate; 1 when this Xray must go without it
 --   hot-switch singbox-wrap <outbounds> <live> <config dir> <controller>
 --       print the managed fragment with the API section
 --   hot-switch singbox-ensure <live>
 --       after a restart: make the selector follow the file, not its own cache
+--   hot-switch current singbox <live>
+--       print the server the running engine uses; 1 when it has no list of them
 --
 -- "drop" also closes the connections that went through the previous server: after
 -- a failure they would hang until their own timeouts.
@@ -28,9 +33,27 @@ local MIHOMO_SOCKET = os.getenv("TPM_MIHOMO_SOCKET") or "/var/run/tproxy-manager
 local MIHOMO_PROVIDER = "/providers/proxies/tproxy-manager"
 local SELECTOR = "/proxies/proxy"
 
-local function fail(why)
+local UNDONE, BROKEN = 3, 4
+local staged, work_dir -- what is removed on the way out
+local touched = false  -- the engine was asked to change
+
+local function cleanup()
+  if staged then os.remove(staged) end
+  if work_dir then os.execute("rm -rf '" .. work_dir .. "'") end
+  staged, work_dir = nil, nil
+end
+
+local function fail(why, code)
+  cleanup()
   io.stderr:write("смена без перезапуска: " .. tostring(why) .. "\n")
-  os.exit(1)
+  -- Once the engine was asked to change, nothing may be reported as "not changed".
+  os.exit(code or (touched and BROKEN or 1))
+end
+
+-- After the engine has begun to change: undo() says whether it has the old server again.
+local function fail_undone(why, undo)
+  if undo() then fail(why .. "; ядру возвращён прежний сервер", UNDONE) end
+  fail(why .. "; вернуть ядру прежний сервер через API не удалось", BROKEN)
 end
 
 local function q(value) return "'" .. tostring(value):gsub("'", "'\\''") .. "'" end
@@ -47,13 +70,31 @@ local function parse(path)
   return ok and type(value) == "table" and value or nil
 end
 
-local function write(path, text)
+-- The new file is written in full before the engine is asked for anything: without space
+-- or with a read-only disk nothing has changed yet. Only the rename is left for later.
+local function stage(path, text)
   local tmp = path .. ".hot-tmp"
   local fh = io.open(tmp, "wb")
   local ok = fh and fh:write(text)
   if fh then ok = fh:close() and ok end
-  ok = ok and fs.chmod(tmp, fs.stat(path, "modestr") or "rw-------") and os.rename(tmp, path)
-  if not ok then os.remove(tmp) end
+  ok = ok and fs.chmod(tmp, fs.stat(path, "modestr") or "rw-------")
+  if not ok then os.remove(tmp); return false end
+  staged = tmp
+  return true
+end
+
+local function commit(path)
+  if not os.rename(staged, path) then return false end
+  staged = nil
+  return true
+end
+
+local function write(path, text) return stage(path, text) and commit(path) end
+
+local function put(path, text)
+  local fh = io.open(path, "wb")
+  local ok = fh and fh:write(text)
+  if fh then ok = fh:close() and ok end
   return ok
 end
 
@@ -138,6 +179,9 @@ local function require_unchanged_config(service, dir, live)
   for field in rest:gmatch("%S+") do fields[#fields + 1] = field end
   local uptime = tonumber(read("/proc/uptime"):match("^%S+"))
   local started = os.time() - uptime + tonumber(fields[20]) / 100
+  -- One that has read its config again since, see engine_service.apply_config.
+  local reloaded, at = read((os.getenv("TPM_RELOADED") or "/var/run/tproxy-manager-reloaded") .. "-" .. name):match("^(%d+) (%d+)")
+  if reloaded == tostring(pid) then started = math.max(started, tonumber(at)) end
   for file in fs.dir(dir) or function() end do
     local path = dir .. "/" .. file
     local stat = file:match("%.[jy][sa][om][nl]$") and path ~= live and fs.stat(path)
@@ -173,44 +217,58 @@ local function xray_api(candidate, live, dir)
   end
 end
 
--- The only outbound that differs between two files; everything else must match.
+-- The only outbound that differs between two files, new and old; everything else must match.
 local function changed_outbound(old, new)
   old.remarks, new.remarks = nil, nil
   local before, after = old.outbounds, new.outbounds
   old.outbounds, new.outbounds = nil, nil
   if type(before) ~= "table" or type(after) ~= "table" or #before ~= #after or not same(old, new) then return nil end
-  local found
+  local found, previous
   for i, outbound in ipairs(after) do
     if not same(before[i], outbound) then
       if found or not outbound.tag or outbound.tag == "" or outbound.tag ~= before[i].tag then return nil end
-      found = outbound
+      found, previous = outbound, before[i]
     end
   end
-  return found
+  return found, previous
 end
 
 local function apply_xray(live, candidate, drop)
   local old, new = parse(live), parse(candidate)
   if not old or not new or not same(old.api, XRAY_API) then fail("у запущенного Xray ещё нет API") end
-  local outbound = changed_outbound(old, new)
+  local outbound, previous = changed_outbound(old, new)
   if not outbound then fail("изменился не только сервер") end
   if drop and not xray_outbound.removal_closes(xray_version()) then
     fail("этот Xray не закрывает соединения удалённого сервера")
   end
 
-  local dir = command("mktemp -d /tmp/tproxy-manager-hot.XXXXXX"):gsub("%s+$", "")
-  if dir == "" then fail("нет временного каталога") end
-  local fh = io.open(dir .. "/new.json", "wb")
-  if fh then fh:write(jsonc.stringify({ outbounds = { outbound } })); fh:close() end
+  work_dir = command("mktemp -d /tmp/tproxy-manager-hot.XXXXXX"):match("^(/tmp/[%w.-]+)%s*$")
+  if not work_dir then fail("нет временного каталога") end
+  if not put(work_dir .. "/new.json", jsonc.stringify({ outbounds = { outbound } }))
+    or not put(work_dir .. "/old.json", jsonc.stringify({ outbounds = { previous } })) then
+    fail("нет места для временных файлов")
+  end
+  if os.execute("mkfifo " .. q(work_dir .. "/out")) ~= 0 then fail("нет места для временных файлов") end
+  if not stage(live, read(candidate)) then fail("не удалось записать " .. live) end
+
+  local server = "--server=unix-abstract:" .. XRAY_API.listen:sub(2)
+  if os.execute("xray api lso " .. server .. " >/dev/null 2>&1") ~= 0 then fail("API Xray не отвечает") end
+
   -- There is no "replace" call. The adding process is started first and waits on its
   -- stdin, so the time without the outbound does not include starting a process.
-  local server = "--server=unix-abstract:" .. XRAY_API.listen:sub(2)
-  local rc = os.execute("cd " .. q(dir) .. " && mkfifo out && { " ..
-    "read -r -t 10 _ <&3; xray api rmo " .. server .. " " .. q(outbound.tag) .. " >&2 && cat new.json; " ..
-    "exec >&-; cat <&3 >&2; } 3<out | xray api ado " .. server .. " >out")
-  command("rm -rf " .. q(dir))
-  if rc ~= 0 then fail("API Xray не принял сервер") end
-  if not write(live, read(candidate)) then fail("не удалось записать " .. live) end
+  -- Whatever has the tag now, one of the servers or nothing, gives way; if it stays, the
+  -- adding fails, and its result is the only one that counts. From here on no file is
+  -- created and none has to be written, not even the log.
+  local function replace(file)
+    return os.execute("cd " .. q(work_dir) .. " && { read -r -t 10 _ <&3; xray api rmo " .. server .. " " ..
+      q(outbound.tag) .. " >&2; cat " .. file .. "; exec >&-; { cat >&2 || cat >/dev/null; } <&3; } 3<out | " ..
+      "xray api ado " .. server .. " >out") == 0
+  end
+  local function undo() return replace("old.json") end
+
+  touched = true
+  if not replace("new.json") then fail_undone("API Xray не принял сервер", undo) end
+  if not commit(live) then fail_undone("не удалось записать " .. live, undo) end
 end
 
 ---------------------------------------------------------------- Mihomo
@@ -222,9 +280,11 @@ local function apply_mihomo(live, candidate, drop)
   local ids = drop and connections(api, "providerChains", "tproxy-manager") or {}
   if not write(live, read(candidate)) then fail("не удалось записать " .. live) end
   -- Mihomo also watches the file; this call returns when the new one is in use.
+  touched = true
   if request(api, "PUT", MIHOMO_PROVIDER) ~= 204 then
-    write(live, previous)
-    fail("Mihomo не принял сервер")
+    fail_undone("Mihomo не принял сервер", function()
+      return write(live, previous) and request(api, "PUT", MIHOMO_PROVIDER) == 204
+    end)
   end
   close_connections(api, ids)
 end
@@ -288,13 +348,18 @@ local function apply_singbox(live, candidate, drop)
     or not same(old.experimental, new.experimental) then
     fail("запущенный sing-box не знает этого сервера")
   end
-  local ids = drop and connections(target, "chains", current.default) or {}
-  if not singbox_select(target, tag) then fail("API sing-box не принял сервер") end
-  close_connections(target, ids)
   -- The file keeps describing what is running; only the choice changes.
   local text, count = read(live):gsub('("default"%s*:%s*")' .. current.default:gsub("%-", "%%-") .. '"',
     "%1" .. tag .. '"', 1)
-  if count ~= 1 or not write(live, text) then fail("не удалось записать " .. live) end
+  if count ~= 1 or not stage(live, text) then fail("не удалось записать " .. live) end
+  if not get(target, SELECTOR) then fail("API sing-box не отвечает") end
+  local ids = drop and connections(target, "chains", current.default) or {}
+
+  local function undo() return singbox_select(target, current.default) end
+  touched = true
+  if not singbox_select(target, tag) then fail_undone("API sing-box не принял сервер", undo) end
+  if not commit(live) then fail_undone("не удалось записать " .. live, undo) end
+  close_connections(target, ids)
 end
 
 local function singbox_ensure(live)
@@ -308,6 +373,14 @@ local function singbox_ensure(live)
   fail("API sing-box не отвечает")
 end
 
+local function singbox_current(live)
+  local config = parse(live)
+  local target = selector_of(config) and singbox_target(config)
+  local answer = target and get(target, SELECTOR)
+  if not answer or type(answer.now) ~= "string" then os.exit(1) end
+  print(answer.now)
+end
+
 ----------------------------------------------------------------
 
 local action = arg[1]
@@ -316,14 +389,18 @@ if action == "apply" and #arg >= 6 then
   local run = ({ xray = apply_xray, mihomo = apply_mihomo, singbox = apply_singbox })[engine]
   if not run then fail("неизвестное ядро " .. engine) end
   require_unchanged_config(service, dir, live)
-  run(live, candidate, arg[7] == "drop")
+  local ok, why = pcall(run, live, candidate, arg[7] == "drop")
+  if not ok then fail(why) end
+  cleanup()
 elseif action == "xray-api" and #arg == 4 then
   xray_api(arg[2], arg[3], arg[4])
 elseif action == "singbox-wrap" and #arg == 5 then
   singbox_wrap(arg[2], arg[3], arg[4], arg[5])
 elseif action == "singbox-ensure" and #arg == 2 then
   singbox_ensure(arg[2])
+elseif action == "current" and arg[2] == "singbox" and #arg == 3 then
+  singbox_current(arg[3])
 else
-  io.stderr:write("usage: hot-switch apply|xray-api|singbox-wrap|singbox-ensure ...\n")
+  io.stderr:write("usage: hot-switch apply|xray-api|singbox-wrap|singbox-ensure|current ...\n")
   os.exit(2)
 end
