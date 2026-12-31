@@ -596,6 +596,7 @@ do
     out[#out+1] = link("xray",   "XRAY",   ENABLE_XRAY)
     out[#out+1] = link("mihomo", "MIHOMO", ENABLE_MIHOMO)
     out[#out+1] = link("singbox", "SING-BOX", ENABLE_SINGBOX)
+    out[#out+1] = link("resources", _("Resource routing"), true)
     out[#out+1] = link("updates", _("GEO updates"), ENABLE_UPDATES)
     out[#out+1] = link("watchdog","WATCHDOG", ENABLE_WATCHDOG)
     out[#out+1] = link("journal", _("Connection journal"), true)
@@ -700,6 +701,8 @@ elseif cur_tab == "updates" and ENABLE_UPDATES then
   require("luci.model.cbi.tproxy_manager.modules.updates").render(ctx)
 elseif cur_tab == "watchdog" and ENABLE_WATCHDOG then
   require("luci.model.cbi.tproxy_manager.modules.watchdog").render(ctx)
+elseif cur_tab == "resources" then
+  require("luci.model.cbi.tproxy_manager.modules.resources").render(ctx)
 elseif cur_tab == "journal" then
   require("luci.model.cbi.tproxy_manager.modules.journal").render(ctx)
 else

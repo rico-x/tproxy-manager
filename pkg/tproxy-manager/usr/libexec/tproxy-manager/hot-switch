@@ -189,10 +189,11 @@ local function require_unchanged_config(service, dir, live)
   end
 end
 
+-- What resource routing adds repeats the API of the other files.
 local function other_fragment_has(dir, live, key)
   for file in fs.dir(dir) or function() end do
     local path = dir .. "/" .. file
-    if file:match("%.json$") and path ~= live and read(path):find('"' .. key .. '"%s*:') then return true end
+    if file:match("%.json$") and path ~= live and file ~= "zy-tproxy-manager-resources_tail.json" and read(path):find('"' .. key .. '"%s*:') then return true end
   end
   return false
 end

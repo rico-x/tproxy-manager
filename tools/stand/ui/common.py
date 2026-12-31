@@ -30,8 +30,8 @@ def guest(cmd, data=None):
     return subprocess.run(ssh + ["root@" + HOST.split("//")[1], cmd], input=data, capture_output=True, timeout=60).stdout
 
 
-def finish():
-    print(f"\n{passed} passed, {failed} failed")
+def finish(note=""):
+    print(f"\n{passed} passed, {failed} failed{note}")
     sys.exit(1 if failed else 0)
 
 

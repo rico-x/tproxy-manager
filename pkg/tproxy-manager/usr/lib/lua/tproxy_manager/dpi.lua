@@ -130,6 +130,7 @@ local MARK_BITS = {
 -- connection tracking off and is not in the list above.
 local ZAPRET_MARK = 0x40000000
 local QUEUE_FIRST, QUEUE_LAST = 61000, 61063
+M.MARK_BITS, M.ZAPRET_MARK = MARK_BITS, ZAPRET_MARK
 
 -- Whether "443", "{ 80, 443 }" or "1000-2000" has the port; nil when unknown.
 local function port_in(text, port)
@@ -162,6 +163,17 @@ local function spares(line, ports)
   return false
 end
 
+-- The values of a rule whose bits it looks at or changes. "mark set mark & X | Y" leaves
+-- the bits of X as they are, so those it clears count.
+function M.marks_in(line)
+  local out = {}
+  local kept = line:match("mark set %a+ mark & (0x%x+)")
+  for value in line:gmatch("0x%x+") do
+    if value == kept then out[#out + 1] = 0xffffffff - tonumber(value); kept = nil else out[#out + 1] = tonumber(value) end
+  end
+  return out
+end
+
 -- Looks for three mark bits and a queue nobody uses. ruleset: `nft list ruleset`, and
 -- iptables-save where legacy tables exist; rules: `ip rule` of both families; queues:
 -- /proc/net/netfilter/nfnetlink_queue. port: of the server, or a list. Returns
@@ -189,7 +201,7 @@ function M.network(ruleset, rules, queues, port, reserved, last)
     if line:find("mark", 1, true) then
       -- A rule for unmarked packets would treat the test client differently.
       if line:find("meta mark 0x0+%f[%X]") or line:find("meta mark != 0x0+%f[%X]") then return nil, "mark_conflict" end
-      for value in line:gmatch("0x%x+") do use(tonumber(value)) end
+      for _, value in ipairs(M.marks_in(line)) do use(value) end
     end
     if raw:find('xt %w+ "[%u]*MARK"') or raw:find('xt match "c?o?n?n?mark"') then return nil, "mark_conflict" end
     if raw:find("NFQUEUE", 1, true) then return nil, "foreign_queue" end

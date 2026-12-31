@@ -2,7 +2,7 @@
 # series.sh <tag> <base.qcow2> <candidate.qcow2> <MiB> <out.jsonl>
 # Server side of the comparison for one system and one size of memory (1 vCPU): both
 # revisions run side by side in guests of their own and are asked in turn, three series.
-# SETS="20 500" takes only these numbers of links.
+# SETS="20 500" takes only these numbers of links, N=100 asks each page so many times (30).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; s="$HERE/stand.sh"
 tag="$1"; mem="$4"; out="$5"
@@ -34,9 +34,9 @@ for set in ${SETS:-0 20 100 500 1000 log list}; do
     order=(base cand); [ "$i" = 2 ] && order=(cand base)
     for r in "${order[@]}"; do
       case "$set" in
-        20|500) bench "$r" "$set" "$i" 30 "${main[@]}" engine=?tab=xray journal=?tab=journal updates=?tab=updates ;;
-        log|list) bench "$r" "$set" "$i" 30 tproxy=?tab=tproxy ;;
-        *) bench "$r" "$set" "$i" 30 "${main[@]}" ;;
+        20|500) bench "$r" "$set" "$i" "${N:-30}" "${main[@]}" engine=?tab=xray journal=?tab=journal updates=?tab=updates ;;
+        log|list) bench "$r" "$set" "$i" "${N:-30}" tproxy=?tab=tproxy ;;
+        *) bench "$r" "$set" "$i" "${N:-30}" "${main[@]}" ;;
       esac
     done
   done

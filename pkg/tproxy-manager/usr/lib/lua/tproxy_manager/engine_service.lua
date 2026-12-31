@@ -472,6 +472,13 @@ function M.apply_config(engine)
     if not select(2, service_pid(engine)) then return false, "not_running" end
     before = { listens = true }
   end
+  -- What resource routing adds to Xray repeats the user's rules.
+  if engine.id == "xray" and file_exists("/etc/tproxy-manager/resources/applied.json") then
+    local all = require("uci").cursor():get_all("tproxy-manager", "main") or {}
+    local build = require "tproxy_manager.resource_build"
+    local fits, why = build.refresh(function(k) return all[k] end)
+    if not fits then return false, "config_rejected: " .. build.refused(why) end
+  end
   local checked = os.time()
   local wrong = rejected(engine, before.pid)
   checked = os.time() - checked
@@ -493,6 +500,10 @@ function M.apply_config(engine)
     else ok, why = M.restart(engine, before) end
   end
   local pid = service_pid(engine)
+  if ok and pid and engine.id == "xray" and file_exists("/etc/tproxy-manager/resources/applied.json") then
+    local all = require("uci").cursor():get_all("tproxy-manager", "main") or {}
+    require("tproxy_manager.resource_build").note_core(function(k) return all[k] end)
+  end
   if not ok or not pid then return false, "not_started: " .. (last_error(mark) or why or "") end
 
   -- The list of servers of sing-box: the choice follows the file, as after an apply.

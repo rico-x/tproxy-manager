@@ -590,6 +590,52 @@ end
 
 -- One page of the link list for the Watchdog tab, or the text of the links file for its
 -- editor. Read-only; under "admin", so it requires a LuCI session.
+-- The page of resource routing. GET: its state. POST: a button; the settings come as a file
+-- of the form, which LuCI does not keep in memory together with everything else.
+function action_resources()
+    local jsonc = require "luci.jsonc"
+    local view = require "tproxy_manager.resource_view"
+    local limit = require("tproxy_manager.resource_model").LIMITS.file
+    if http.header then http.header("Cache-Control", "no-store") end
+    local function answer(value)
+        http.prepare_content("application/json")
+        http.write(jsonc.stringify(value))
+    end
+    if http.getenv("REQUEST_METHOD") ~= "POST" then return answer(view.state(_)) end
+    local size = tonumber((trim(http.getenv("CONTENT_LENGTH")):match("^%d+$")))
+    if not size or size > limit + 65536 then
+        http.status(413, "Payload Too Large")
+        return answer({ errors = { _("the settings file is too large") } })
+    end
+    local parts = {}
+    http.setfilehandler(function(field, chunk)
+        if field and field.name and chunk and #chunk > 0 then
+            parts[field.name] = parts[field.name] or {}
+            table.insert(parts[field.name], chunk)
+        end
+    end)
+    local function value(name)
+        local v = http.formvalue(name)
+        if type(v) == "table" then v = v[1] end
+        return v and tostring(v) or ""
+    end
+    local token = csrf_token()
+    if token == "" or not const_time_eq(value("token"), token) then
+        http.status(403, "Forbidden")
+        return answer({ errors = { _("The page is out of date. Reload it.") } })
+    end
+    local raw = parts.config and jsonc.parse(table.concat(parts.config)) or nil
+    local text = parts.text and table.concat(parts.text) or ""
+    local ok, said = pcall(view.act, value("act"), raw, { text = text, source = value("source"), address = value("address"),
+        name = value("name"), proto = value("proto"), way = value("way"), url = value("url"), status = value("status"), marker = value("marker"),
+        family = value("family"), direct = value("direct"), agreed = value("agreed") }, _)
+    if not ok then
+        sys.exec("logger -t tproxy-manager -p daemon.err " .. utils.shellescape("resource routing page: " .. tostring(said)))
+        said = { errors = { _("The request could not be handled, see the system log.") } }
+    end
+    answer(said)
+end
+
 function action_links()
     local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
     local get = utils.main_options(uci, PKG)
@@ -645,6 +691,7 @@ function index()
     entry({"admin","network","tproxy_manager_links"}, call("action_links"), nil).leaf = true
     entry({"admin","network","tproxy_manager_syslog"}, call("action_syslog"), nil).leaf = true
     entry({"admin","network","tproxy_manager_trial"}, call("action_trial"), nil).leaf = true
+    entry({"admin","network","tproxy_manager_resources"}, call("action_resources"), nil).leaf = true
     entry({"admin","network","tproxy_manager_dpi"}, call("action_dpi"), nil).leaf = true
     entry({"admin","network","tproxy_manager_quality"}, call("action_quality"), nil).leaf = true
     entry({"tproxy-manager","happ-capture"}, call("action_happ_capture"), nil).leaf = true

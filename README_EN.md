@@ -27,6 +27,7 @@ Main features:
 - Router-side subscription sharing for v2RayTun, Happ, Shadowrocket, v2Box, and V2rayNG clients.
 - Happ subscriptions with regular `https://` URLs, encrypted `happ://crypt*` URLs, and Xray-like JSON responses.
 - Batch proxy checks through one test instance with separate outbound tags and SOCKS ports.
+- routing of single resources: directly, through zapret2, through the proxy, or through zapret2 with the proxy in reserve, with a forecast, a trial and traffic counted by ways;
 - DPI bypass for single Xray links: a search for a strategy of `nfqws2` from zapret2, a list of strategies that worked, and a strategy bound to a link, for its checks and the working traffic.
 - Active-link selection modes: ordered, random, fastest, and the most stable. The last one keeps a history of checks and, when allowed, leaves a server that got worse and returns to the preferred one.
 - Transactional saves: an operation that touches several files copies them to persistent storage first, and on failure either puts the previous state back or says plainly that it could not.
@@ -195,6 +196,7 @@ Available tabs:
 - `GEO updates`
 - `WATCHDOG`
 - `Connection journal`
+- `Resource routing`
 
 The default active engine is Xray. The Watchdog service is not started by default until the user enables it explicitly.
 
@@ -273,6 +275,8 @@ The `Restart` button applies the saved settings at once, without a trial. So doe
 
 When the IPv6 prefix changes or a new LAN interface appears, the rules are re-applied automatically (`/etc/hotplug.d/iface/95-tproxy-manager`). This never turns on interception that is off.
 
+While the proxy engine is stopped or restarting, intercepted traffic does not go past the proxy: IPv6 connections are refused at once, IPv4 connections wait for an answer.
+
 The `Active proxy engine` block shows the state of all three daemons: installed/not installed, running/stopped, and autostart enabled/disabled. If an engine (Mihomo or sing-box) is not installed yet, an `Install` button appears next to its name; it downloads the latest GitHub release and installs the binary without leaving the tab. The release is downloaded and extracted in a temporary `/tmp` directory - only the binary itself is copied to the router's disk, the rest of the archive (GEO databases, licenses, etc.) is discarded. Activating an engine saves the current engine profile, applies the selected profile to TPROXY and Watchdog, stops the two inactive proxy daemons, starts the selected daemon if its binary exists, and restarts `tproxy-manager` / `tproxy-manager-watchdog`.
 
 ## Backup / Restore
@@ -289,6 +293,7 @@ The `Export backup` button downloads a single `.tar.gz` archive containing:
 - the role fragments from `/etc/mihomo/tproxy-manager.d` and `/etc/sing-box/tproxy-manager.d`, including your own proxies and rules;
 - the Watchdog subscription database, `watchdog.links`, the sharing profile, and the Watchdog templates;
 - GEO source definitions and the GEO update cron line.
+- the settings of resource routing. After a restore they have to be applied on the tab.
 
 Archives made by 26.8.13 and older contain no fragments or templates: make a new backup after upgrading. A restore never deletes files that are missing from the archive.
 
@@ -883,6 +888,94 @@ The default converter is:
 
 Template placeholders are documented in [docs/en/vless2json.md](docs/en/vless2json.md).
 
+## Resource Routing
+
+The tab decides for single sites and networks which way they go: directly, through zapret2, through the proxy, or through zapret2 with the proxy in reserve. A rule works for all devices behind TPROXY or for chosen ones.
+
+It is off by default. While the router has no such rules, the package adds no `nft` rules, processes or requests, and the engine config stays the same.
+
+### Requirements
+
+- TPROXY switched on. The rules work only for the traffic it intercepts.
+- Rules by name need Xray. Mihomo and sing-box support only the rules `Directly` and `Only through zapret2` by address, with `Decide before TPROXY`. The page refuses the others with an explanation and does not put a simpler rule in their place.
+- The ways through zapret2 need zapret2 in `/opt/zapret2` and the `nft` queue modules, as for the [DPI bypass](#dpi-bypass). The package does not install them and does not change the settings of the zapret2 service.
+- About 16 MiB of free memory and 6 MiB more for every profile in use. With less memory the settings are not applied. Routers with 128 MiB usually do not have enough.
+
+### Ways
+
+| What to do | How the traffic goes | If the way does not work |
+| --- | --- | --- |
+| `Directly` | through the provider, unchanged | the connection fails |
+| `Only through zapret2` | through the provider, the profile changes the first packets | the connection is refused. Nothing goes unprocessed or through the proxy |
+| `Zapret2, the proxy in reserve` | with the profile while it works | new connections go through the proxy, open ones are not moved |
+| `Only through the proxy` | through the proxy | the connection is refused |
+
+On the first two ways, and on the third while it is not in reserve, the resource sees the address of your provider.
+
+The first rule from the top that matches decides. There are two exceptions: `Only through the proxy` always goes before the others, and what your Xray config blocks stays blocked. Traffic without a rule goes as before.
+
+`Decide before TPROXY, by address` keeps the traffic out of the engine altogether. Such a rule sees only addresses, so it suits only networks that belong to this one resource: on shared CDN addresses it would also match other sites. The networks have to be marked as dedicated in the list, and the rule asks you to confirm that.
+
+### Lists, devices and profiles
+
+A list has one entry per line: `example.com` is that name alone, `domain:example.com` is the name with its subdomains. `keyword:`, `regexp:`, `geosite:NAME`, `geoip:NAME`, addresses and networks are accepted too. `!` in front excludes an entry. Before anything is added the page shows how many lines were accepted and the numbers of the wrong ones.
+
+The addresses of the names can be taken from the DNS of the router for decisions before TPROXY, but only inside the dedicated networks. This needs the package `ucode-mod-socket`; the settings of dnsmasq stay as they are, its answers are only read.
+
+- An address counts for as long as the DNS answer is valid, an hour at most. An answer with a TTL of zero is not used. When the address changes or the name is gone, the old address is taken out at once, and a shorter time counts at once. After a restart of the service the addresses come back with the next DNS answer; until then the engine decides.
+- `example.com` gives the address to that name alone, `domain:example.com` to its subdomains too. An address that the DNS gave out for a foreign name as well is left to the engine, which sees the name of every connection.
+- When a rule by names comes first (`Only through the proxy`, for example) or your Xray config blocks something by more than addresses, addresses from the DNS are not used before TPROXY: the engine decides by the name. The preview says so.
+- The first connection right after a DNS answer may still go through the engine. A client with a DNS of its own, or with DNS over TCP, goes the usual way through the engine. A foreign name at a dedicated address that the DNS of the router was never asked about, or was asked about while the service was not running, cannot be recognised, so name only networks that belong to the resource.
+
+A device is given by addresses or MAC. A MAC is more reliable: it does not change with the lease and covers the IPv6 addresses.
+
+A profile is a set of `nfqws2` parameters: `--payload`, `--out-range`, `--lua-desync` and `--blob`. Whether it handles TCP and UDP (QUIC) is marked separately. No more than four profiles work at once. A strategy that already helped a Watchdog link can be taken over.
+
+### Applying
+
+1. `Check` reads the settings, checks the rules with `nft` and the config with Xray. Nothing changes.
+2. `Prepare a trial` shows the changes and starts a [trial with an automatic rollback](#trial-with-an-automatic-rollback), the same as for the TPROXY settings.
+3. Without a confirmation everything goes back by itself, also after a reboot of the router.
+
+Xray is restarted when its part of the rules changes, so open connections break. Your config files are not changed: the package adds a file of its own, `zy-tproxy-manager-resources_tail.json`. After you edit the Xray config, `Apply config` builds this file anew by itself. If the rules cannot work with the new config, another engine or an updated GEO file, the change is refused with an explanation.
+
+`Why this way?` shows a forecast for a client, an address and a name: which rule would decide. It is computed from the settings and sends no requests.
+
+### Checks and return
+
+When the zapret2 handler stops, a rule with a reserve goes over to the proxy by itself. For it to notice that the resource itself stopped answering, set a check address and allow regular checks. The rule goes to the reserve after two failures in a row if the resource answers through the proxy at that time.
+
+The return to the profile is a separate setting. It happens after two successful checks and not earlier than after five minutes. Without it the page only says that the profile works again. If a failure follows two returns, the rule has to be returned by hand.
+
+The whole router sends no more than 12 requests in 15 minutes.
+
+`Check variants` looks for a way for one address: the proxy first for comparison, then the variants you allowed, up to the first that worked twice. It starts only after you agree that the resource may see the address of your provider. It keeps within 12 requests, a minute and 2 MiB, and changes no rules. Resources with the rule `Only through the proxy` get no direct checks. Addresses of the router and private addresses are refused.
+
+### Traffic and recommendations
+
+`Count the traffic` shows for the last hour and for up to 24 hours how much went each way and to which resources. The data is kept in memory only and is not sent anywhere.
+
+- Bytes of packets between the clients and the router are counted, every connection once.
+- The tunnel to the server is shown apart. It carries the same data encrypted and must not be added to the rest.
+- Names are visible only with `Show the names of resources`: Xray then writes the names of visited sites to the system log of the router.
+- With Mihomo and sing-box the way of what entered the engine is marked as unknown.
+- `nf_conntrack_acct=1` is needed. If it is off, the page says so and does not switch it on.
+
+`Worth checking` lists resources that received at least 50 MiB through the proxy in three connections or more. A recommendation checks and changes nothing.
+
+### Limits
+
+- Up to 256 rules and lists, 20,000 entries in a list and 40,000 in total.
+- A site without a name in its first packet (ECH, a protocol of its own) cannot be told by name. It follows the rule for its address or goes through the proxy.
+- zapret2 works through a queue of the kernel, so flow offloading does not apply to the first packets of these connections. The offloading settings are not changed.
+- The test stand has no real DPI. Only a check on your own line shows which profile helps with your provider.
+
+### Switching off
+
+Clear `Resource routing is on` and apply: the rules, the handlers and the Xray file are removed, the settings stay. From the console: `/usr/libexec/tproxy-manager/resources remove`.
+
+The rules keep working over a package upgrade. Removing the package and `opkg install --force-reinstall` take them away and leave the settings file: after a new installation apply it on the tab again.
+
 ## Connection Journal
 
 A debugging tab: it shows what the router and the proxy engine did with every connection of a chosen client or to a chosen address.
@@ -943,6 +1036,11 @@ While the journal is off, its `nft` table, its processes and its changes to the 
 | DPI bypass: results of checks (RAM) | `/tmp/tproxy-manager-dpi` |
 | DPI bypass: working strategies and bindings | `/etc/tproxy-manager/dpi-strategies` |
 | DPI bypass: the strategy of the working link | `/etc/tproxy-manager/dpi-live` |
+| Resource routing: settings | `/etc/tproxy-manager/resources.json` |
+| Resource routing: what is applied | `/etc/tproxy-manager/resources` |
+| Resource routing: successful checks and hidden recommendations | `/etc/tproxy-manager/resources-notes.json` |
+| Resource routing: commands and service | `/usr/libexec/tproxy-manager/resources`, `/etc/init.d/tproxy-manager-resources` |
+| Resource routing: state and traffic (RAM) | `/var/run/tproxy-manager-resources` |
 | Connection journal | `/usr/libexec/tproxy-manager/journal`, `/etc/init.d/tproxy-manager-journal` |
 | Journal records (RAM) | `/var/run/tproxy-manager-journal` |
 | Link converter | `/usr/bin/vless2json.sh` |
@@ -1075,6 +1173,9 @@ Suites in `tests/`:
 | `watchdog-long-commands.lua` | a long Watchdog command does not hold the page and finishes in the background |
 | `dpi-job.sh` | DPI bypass with stand-ins: the decisions of the comparison and of the search, the list of strategies, refusals, the life of a job and its cleaning |
 | `dpi-outbound.sh` | DPI bypass: which links qualify, the test config on real Xray versions, the choice of marks and queue |
+| `resource-routing.lua` | resource routing: the model and the lists, priorities, the rules of the router and of Xray, building, applying and rollback. Decisions are compared with a model written separately |
+| `resource-stats.lua` | counting of traffic: every connection once, ways, the tunnel, windows of time, limits |
+| `resource-recovery.lua` | going to the reserve and back: thresholds, pauses, clock changes, the limit of requests |
 | `dpi-stand.sh` | DPI bypass with the real `nfqws2`, Xray and NFQUEUE: checks and the working traffic. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:

@@ -15,6 +15,8 @@ ENGINES="${TPM_ENGINES:-/engines}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BASE="${TPM_TEST_BASE:-/tmp/tpm-test-run}/hot-switch"
 rm -rf "$BASE"; mkdir -p "$BASE/bin"
+# The settings, the list and the files of the engines are replaced below; the next suite needs them back.
+tar -cf "$BASE/before.tar" -C / $(cd / && ls -d etc/config/tproxy-manager etc/tproxy-manager etc/xray etc/mihomo etc/sing-box 2>/dev/null)
 WD=/usr/bin/tproxy-manager-watchdog.sh
 LOG=/tmp/tproxy-manager-watchdog.log
 ip link set lo up
@@ -412,6 +414,15 @@ EOF
 
   # Back to an API-capable config, then look at what listens.
   apply "$HASH_A" >/dev/null; wait_up
+  if [ "$ENGINE" = xray ] && grep -q '"api"' $LIVE; then
+    # Resource routing repeats the API in a file of its own.
+    tail=$DIR/zy-tproxy-manager-resources_tail.json
+    echo '{"api":{"services":["HandlerService","RoutingService"],"listen":"@tproxy-manager-xray","tag":"tproxy-manager-api"}}' > $tail
+    sleep 1; "$BASE/engine" restart; wait_up; p="$(pid)"
+    check "applied beside resource routing" "$(apply "$HASH_B")" 0; wait_up
+    check "without a restart, the API stays" "$(restarted "$p") $(exit_of) $(grep -c '"api"' $LIVE)" "no B 1"
+    rm -f $tail; sleep 1; "$BASE/engine" restart; wait_up; apply "$HASH_A" >/dev/null; wait_up
+  fi
   listeners="$(awk -v ours=" $(ls -l "/proc/$(pid)/fd" | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | tr '\n' ' ')" \
     '$4 == "0A" && index(ours, " " $10 " ") { print $2 }' /proc/net/tcp /proc/net/tcp6 | sort | tr '\n' ' ')"
   case "$variant" in
@@ -427,6 +438,8 @@ done
 
 "$BASE/engine" stop
 kill -CONT "$SERVER2" 2>/dev/null; kill "$ORIGIN" "$SERVER1" "$SERVER2" "$OTHERS" "$ANYTLS" 2>/dev/null
-rm -f /usr/sbin/ubus; rm -rf "$BASE"
+rm -rf /etc/xray /etc/mihomo /etc/sing-box /etc/tproxy-manager; tar -xf "$BASE/before.tar" -C /
+[ ! -f "$ENGINES/xray" ] || cp "$ENGINES/xray" /usr/bin/xray
+rm -f /tmp/tproxy-manager-watchdog.state /usr/sbin/ubus; rm -rf "$BASE"
 printf '\n%d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"
 [ "$fail" -eq 0 ]

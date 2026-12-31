@@ -74,6 +74,7 @@ local function ui_texts()
     clear = _("Show all resources"),
     period = _("Connections: %d, from %s to %s"),
     hosts = _("hosts:"),
+    add_to_list = _("Add to a list"),
     rest = _("Other resources:"),
     kinds = { proxy = _("Through proxy"), direct = _("Direct"), blocked = _("Blocked"), other = _("No decision") },
   }
@@ -517,6 +518,9 @@ local function render(ctx)
         d.appendChild(el('span', addrClass(r.dst), addr(r.dst, r.dport)));
         d.appendChild(el('span', 'jr-sub', ' ' + r.proto));
       }
+      var add = el('a', 'jr-sub', T.add_to_list);
+      add.href = '?tab=resources&add=' + encodeURIComponent(r.host || r.dst);
+      d.appendChild(document.createTextNode(' ')); d.appendChild(add);
       tr.appendChild(d);
       tr.appendChild(routerCell(r));
       tr.appendChild(engineCell(r));

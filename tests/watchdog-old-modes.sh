@@ -14,9 +14,11 @@ check() {
   else fail=$((fail + 1)); printf "  FAIL %s  <- got '%s', want '%s'\n" "$1" "$2" "$3"; fi
 }
 group() { printf '\n== %s ==\n' "$1"; }
-files() { (cd / && ls -d tmp/tproxy-manager* var/run/tproxy-manager* 2>/dev/null) | tr '\n' ' '; }
+# What the suites before this one have left, TPROXY for one, is not of the Watchdog.
+files() { (cd / && ls -d tmp/tproxy-manager* var/run/tproxy-manager* 2>/dev/null) | grep -vxF "${LEFT:--}" | tr '\n' ' '; }
 
-fake_start
+fake_start; fake_forget
+LEFT="$(files | tr ' ' '\n' | sed '/^$/d')"
 for mode in "" random ordered fastest nonsense; do
   group "MODE '${mode:-not set}'"
   fake_uci "watchdog_selection_mode=$mode"

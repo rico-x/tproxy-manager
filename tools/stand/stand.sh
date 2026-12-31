@@ -16,6 +16,10 @@
 #   stand.sh cable <name> off|on                   pull the router's WAN cable | plug it in
 #   stand.sh down <name>                           remove everything, the overlay too
 #   stand.sh crash <name> | boot <name>            power cut | power on again
+#   stand.sh lan2 <name> <command...>              the second client, 192.168.1.101
+#
+# STAND_INTERNET=resource_net.py gives the internet of the resource routing scenarios: more
+# addresses, TLS, a second LAN client.
 #
 # Needs: docker, /dev/kvm, qemu-system-x86, passwordless sudo.
 set -euo pipefail
@@ -26,7 +30,7 @@ IMAGE="${STAND_IMAGE:-mcr.microsoft.com/playwright:v1.56.0-noble}"
 cmd="${1:?see the header}"; name="${2:?name}"; shift 2
 case "$name" in *[!a-z0-9-]*) echo "bad name" >&2; exit 2 ;; esac
 D="$RUN/$name"
-LAN="tpm-stand-lan-$name"; WAN="tpm-stand-wan-$name"
+LAN="tpm-stand-lan-$name"; LAN2="tpm-stand-lan2-$name"; WAN="tpm-stand-wan-$name"
 SSH=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes)
 
 pid() { docker inspect -f '{{.State.Pid}}' "$1"; }
@@ -86,20 +90,33 @@ case "$cmd" in
       ip addr add 192.168.1.100/24 dev eth0
       ip -6 addr add 2001:db8:1::100/64 dev eth0 nodad
       ip route add default via 192.168.1.1; ip -6 route add default via 2001:db8:1::1"
-    docker exec -d "$WAN" python3 -I /stand/internet.py
+    if [ -n "${STAND_INTERNET:-}" ]; then
+      docker run -d --rm --name "$LAN2" --network none -v "$HERE:/stand:ro" "$IMAGE" sleep infinity >/dev/null
+      lp="$(pid "$LAN2")"
+      inns "$WAN" sh -ec "
+        ip link add vlan1 type veth peer name eth0 netns $lp; ip link set vlan1 master brlan; ip link set vlan1 up
+        for a in \$(seq 60 99); do ip addr add 203.0.113.\$a/32 dev lo; ip -6 addr add 2001:db8:f:1::\$(printf %x \$a)/128 dev lo nodad; done"
+      inns "$LAN2" sh -ec "
+        echo 0 > /proc/sys/net/ipv6/conf/eth0/accept_ra
+        ip link set lo up; ip link set eth0 up
+        ip addr add 192.168.1.101/24 dev eth0; ip -6 addr add 2001:db8:1::101/64 dev eth0 nodad
+        ip route add default via 192.168.1.1; ip -6 route add default via 2001:db8:1::1"
+    fi
+    docker exec -d "$WAN" python3 -I "/stand/${STAND_INTERNET:-internet.py}"
     boot ;;
   boot)  boot ;;
   crash) stop_vm ;;
   ssh)   gssh "$@" ;;
   put)   gssh "cat > '$2'" < "$1" ;;
   lan)   docker exec "$LAN" "$@" ;;
+  lan2)  docker exec "$LAN2" "$@" ;;
   wan)   docker exec "$WAN" "$@" ;;
   wand)  docker exec -d "$WAN" "$@" ;;
   inlan) inns "$LAN" "$@" ;;
   cable) case "$1" in off) inns "$WAN" ip link set twan nomaster ;; on) inns "$WAN" ip link set twan master brwan ;; esac ;;
   down)
     stop_vm
-    docker rm -f "$LAN" "$WAN" >/dev/null 2>&1 || true
+    docker rm -f "$LAN" "$LAN2" "$WAN" >/dev/null 2>&1 || true
     sudo rm -rf "$D" ;;
   *) echo "unknown command: $cmd" >&2; exit 2 ;;
 esac

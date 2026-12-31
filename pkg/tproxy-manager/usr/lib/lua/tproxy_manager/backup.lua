@@ -233,7 +233,9 @@ function M.list_files(uci_map)
 
   for _, p in ipairs(list_dir_matching(XRAY_DIR, ".json")) do
     -- The connection journal's temporary log fragment is not configuration.
-    if p ~= XRAY_DIR .. "/zz-tproxy-manager-journal.json" then add("xray", p) end
+    -- Nor is what resource routing adds: it is made from the settings.
+    local own = p:match("([^/]+)$")
+    if own ~= "zz-tproxy-manager-journal.json" and own ~= "zy-tproxy-manager-resources_tail.json" then add("xray", p) end
   end
   for _, p in ipairs(list_dir_matching(MIHOMO_DIR, ".yaml")) do add("mihomo", p) end
   for _, p in ipairs(list_dir_matching(SINGBOX_DIR, ".json")) do add("singbox", p) end
@@ -248,6 +250,8 @@ function M.list_files(uci_map)
   local share_file = trim(uci_map.watchdog_share_file or "")
   if share_file == "" then share_file = DEFAULT_SHARE_FILE end
   add("watchdog", share_file)
+
+  add("core", BASE_DIR .. "/resources.json")
 
   add("watchdog", DEFAULT_SUBS_FILE)
   add("watchdog", DPI_FILE)
@@ -329,7 +333,7 @@ function M.is_allowed_path(module_id, rel, current_uci)
 
   if module_id == "xray" then
     local name = flat_name("etc/xray/")
-    return name ~= nil and name:match("%.json$") ~= nil
+    return name ~= nil and name:match("%.json$") ~= nil and name ~= "zy-tproxy-manager-resources_tail.json"
   elseif module_id == "mihomo" then
     local name = flat_name("etc/mihomo/")
     return (name ~= nil and name:match("%.yaml$") ~= nil) or fragment_name()
@@ -353,7 +357,8 @@ function M.is_allowed_path(module_id, rel, current_uci)
     -- entirely would mean refusing to restore custom paths at all, which
     -- breaks export->import round-trip on any router that uses them.
     if rel == rel_path(DEFAULT_LINKS_FILE) or rel == rel_path(DEFAULT_SHARE_FILE)
-      or rel == rel_path(DEFAULT_SUBS_FILE) or rel == rel_path(DPI_FILE) then
+      or rel == rel_path(DEFAULT_SUBS_FILE) or rel == rel_path(DPI_FILE)
+      or module_id == "core" and rel == rel_path(BASE_DIR .. "/resources.json") then
       return true
     end
     local template = flat_name(rel_path(BASE_DIR) .. "/")
@@ -1090,6 +1095,10 @@ function M.restart_services(touched, known)
   end
   add(touched.core, "/etc/init.d/tproxy-manager", "TPROXY")
   add(touched.watchdog, "/etc/init.d/tproxy-manager-watchdog", "Watchdog")
+  -- What resource routing adds to Xray follows the restored config, or is reported.
+  if (touched.xray or touched.core) and file_exists(BASE_DIR .. "/resources/applied.json") then
+    if not require("tproxy_manager.resource_build").refresh(function(k) return uci:get(PKG, "main", k) end) then failed[#failed + 1] = "Resource routing" end
+  end
   for _, engine in ipairs(ENGINE_LABELS) do
     local path, allowed = engines.restart_target(uci, PKG, engine[1], known and known[engine[1]])
     add(touched[engine[1]], path, engine[2], allowed)

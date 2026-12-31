@@ -129,6 +129,12 @@ printf 'udp:1-65535\n' > /etc/tproxy-manager/tproxy-manager.ports
 is "all of UDP goes past the engine" "$(needs tproxy_port=100 port_mode=bypass ipv6_enabled=0)" "tcp 4 100;"
 printf 'udp:123\n' > /etc/tproxy-manager/tproxy-manager.ports; $S -q start; printf 'udp:100-200\n' > /etc/tproxy-manager/tproxy-manager.ports; $S -q start && nft list table inet tp_mgr | grep -q 100-200
 ok "a set that gets its first range replaces the one without" $?
+refused(){ u port_mode $1; u ipv6_enabled $2; $S -q start >/dev/null; nft list table inet tp_mgr | sed -n 's/.*nexthdr \([a-z]*\) meta mark 0x[0-9a-f]* reject.*/\1/p' | tr '\n' ' '; }
+printf '443\n' > /etc/tproxy-manager/tproxy-manager.ports
+is "IPv6 without an engine is refused and not left to the router" "$(refused bypass 1)" "tcp udp "
+is "in the mode of listed ports as well" "$(refused only 1)" "tcp udp "
+is "no such rule without IPv6" "$(refused only 0)" ""
+u port_mode bypass; u ipv6_enabled 1
 cp $T/ports /etc/tproxy-manager/tproxy-manager.ports; $S -q start; ok "and back" $?
 
 group "tables, rules and routes of somebody else"

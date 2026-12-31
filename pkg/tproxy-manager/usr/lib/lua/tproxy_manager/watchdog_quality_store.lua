@@ -481,7 +481,8 @@ end
 
 -- The hash, or nil when it is not certain, and what tells whether the way has changed. The
 -- answer for Xray and Mihomo comes from comparing configurations, which takes processes, so
--- it is kept until one of the files changes.
+-- it is kept until one of the files changes. "None of the list" is an answer as well; when
+-- there was no way to find out, as with a full RAM disk, it is asked again next time.
 -- applied: the link to look at first, else the last applied one.
 local function working(cfg, extra, applied)
   local way = facts(cfg.working_file)
@@ -494,8 +495,9 @@ local function working(cfg, extra, applied)
   local key = table.concat({ way, facts("/etc/config/tproxy-manager"), facts(cfg.links_file), facts(STRATEGIES), applied,
     facts(cfg.templates[1]) }, ",")
   if extra.who_key ~= key then
-    local hash = output(WATCHDOG .. " quality-active " .. applied):match("^(%x+)%s*$")
-    extra.who_key, extra.who = key, is_hash(hash) and hash or "-"
+    local hash, code = output("{ " .. WATCHDOG .. " quality-active " .. applied .. "; echo rc=$?; }"):match("^(%x*)%s*rc=(%d+)%s*$")
+    extra.who = is_hash(hash) and hash or "-"
+    extra.who_key = (is_hash(hash) or code == "1") and key or nil
   end
   return is_hash(extra.who) and extra.who or nil, way .. " " .. extra.who
 end

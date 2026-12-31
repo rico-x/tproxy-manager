@@ -118,15 +118,17 @@ quality_order() { # <candidates> <ordered>
 quality_order_run() { "$QUALITY" order "$2" < "$1.base" > "$1"; }
 
 # Whether the working configuration was made from this link: it is turned into a configuration
-# again and compared. 0: yes, 2: the same connection under another name, 1: no.
+# again and compared. 0: yes, 2: the same connection under another name, 1: no, 3: there was
+# no way to find out, as with a full RAM disk.
 quality_is_link() { # <hash>
-    working_dir="$(mktemp -d /tmp/tproxy-manager-working.XXXXXX)" || return 1
-    ( umask 077; dpi_find_link "$1" > "$working_dir/link" )
-    working_rc=1
-    if [ -s "$working_dir/link" ]; then
+    working_link="$(dpi_find_link "$1")" || return 3
+    [ -n "$working_link" ] || return 1
+    working_dir="$(mktemp -d /tmp/tproxy-manager-working.XXXXXX)" || return 3
+    working_rc=3
+    if ( umask 077; printf '%s\n' "$working_link" > "$working_dir/link" ) 2>/dev/null; then
+        working_rc=1
         case "$PROXY_ENGINE" in
             xray)
-                working_link="$(cat "$working_dir/link")"
                 XRAY_VERSION="${XRAY_VERSION:=$(xray version 2>/dev/null | head -n 1)}" "$VLESS2JSON" -r "$working_dir/link" \
                     -t "$(outbound_template_for_link "$working_link")" > "$working_dir/config" 2>/dev/null
                 case "$(lua_dpi same "$working_dir/config" "$OUTBOUND_FILE")" in
@@ -147,25 +149,28 @@ quality_is_link() { # <hash>
                 ;;
         esac
     fi
+    # A "no" counts only when there was room for the whole configuration.
+    [ "$working_rc" -ne 1 ] || dd if=/dev/zero of="$working_dir/room" bs=65536 count=1 2>/dev/null || working_rc=3
     rm -rf "${working_dir:?}"
     return "$working_rc"
 }
 
 # Which link of the list the working configuration was made from. The last applied one is
 # the first guess, but it is kept in memory and gone after a reboot, and the file may have
-# been changed since. Then every link to the same server and account is tried; nothing is
-# said when several of them fit.
+# been changed since. Then every link to the same server and account is tried. Nothing is
+# said and the code is 1 when none or several of them fit, 3 when there was no way to find out.
 quality_working_link() { # <hash of the last applied link>
     guess_rc=1
     case "$1" in
         ''|*[!0-9a-f]*) ;;
         *) guess_rc=0; quality_is_link "$1" || guess_rc=$? ;;
     esac
-    [ "$guess_rc" -ne 0 ] || { printf '%s\n' "$1"; return 0; }
+    case "$guess_rc" in 0) printf '%s\n' "$1"; return 0 ;; 3) return 3 ;; esac
+    candidates="$("$QUALITY" candidates 2>/dev/null)" || return 3
     named=""; alike=""
-    for candidate in $("$QUALITY" candidates 2>/dev/null); do
+    for candidate in $candidates; do
         candidate_rc=0; quality_is_link "$candidate" || candidate_rc=$?
-        case "$candidate_rc" in 0) named="$named $candidate" ;; 2) alike="$alike $candidate" ;; esac
+        case "$candidate_rc" in 0) named="$named $candidate" ;; 2) alike="$alike $candidate" ;; 3) return 3 ;; esac
     done
     # shellcheck disable=SC2086
     set -- "$1" $named
@@ -175,7 +180,8 @@ quality_working_link() { # <hash of the last applied link>
     [ "$guess_rc" -ne 2 ] || { printf '%s\n' "$1"; return 0; }
     # shellcheck disable=SC2086
     set -- $alike
-    [ $# -eq 1 ] && printf '%s\n' "$1"
+    [ $# -eq 1 ] || return 1
+    printf '%s\n' "$1"
 }
 
 #------------------------------------------------------------------------------

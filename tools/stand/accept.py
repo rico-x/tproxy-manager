@@ -411,8 +411,12 @@ def package(ui, flow):
     check(16, "links, profiles, engines' files and lists are as before", sh(keep) == before and int(links) > 0, links)
     check(16, "no setting is lost or changed", settings <= set(sh("uci show tproxy-manager").split("\n")), settings - set(sh("uci show tproxy-manager").split("\n")))
     # 26.12.27 and older did not mark what they made; the marks are the only thing to change.
-    plain = lambda s: [l.replace(" proto 221", "").rstrip() for l in s.split("\n") if "TPROXY rules of tproxy-manager" not in l]
-    now = net(); check(16, "the same rules, on and at boot", plain(now) == plain(old_net) and sh("/etc/init.d/tproxy-manager enabled; echo $?") == "0", [l for l in plain(now) + plain(old_net) if (l in plain(now)) != (l in plain(old_net))][:6])
+    # Versions with resource routing also refuse IPv6 while the engine is down, by two rules at the end of the chain.
+    refuse6 = lambda s: re.findall(r"^\s*ip6 nexthdr (?:tcp|udp) meta mark \S+ reject with .*$", s, re.M)
+    plain = lambda s: [l.replace(" proto 221", "").rstrip() for l in s.split("\n") if "TPROXY rules of tproxy-manager" not in l and not refuse6(l)]
+    now = net()
+    if refuse6(now) != refuse6(old_net): check(16, "new are only the two rules that refuse IPv6 while the engine is down", len(refuse6(now)) == 2 and not refuse6(old_net), refuse6(now))
+    check(16, "the same rules, on and at boot", plain(now) == plain(old_net) and sh("/etc/init.d/tproxy-manager enabled; echo $?") == "0", [l for l in plain(now) + plain(old_net) if (l in plain(now)) != (l in plain(old_net))][:6])
     check(16, "and all of them are marked as ours", "TPROXY rules of tproxy-manager" in now and all("proto 221" in l for l in now.split("\n") if "lookup 100" in l or "lookup 101" in l or "local default dev lo" in l), [l for l in now.split("\n") if "lookup" in l or "local default" in l])
     check(16, "the recovery at boot is on, before the network", sh("ls /etc/rc.d | grep tproxy-manager-recover") == "S12tproxy-manager-recover" and "S20network" in sh("ls /etc/rc.d"), sh("ls /etc/rc.d"))
     ui = Luci(); ident, s = ui.trial(C); check(16, "a trial works right after the upgrade", s and s.get("stage") == "pending", (ident, s))

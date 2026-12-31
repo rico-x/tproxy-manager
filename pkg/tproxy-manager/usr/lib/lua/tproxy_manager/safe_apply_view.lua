@@ -5,7 +5,7 @@ local trial = require "tproxy_manager.safe_apply"
 
 -- code of safe_apply -> text. %s takes the detail, if there is one.
 function M.error_text(code, why, _)
-  why = why and why ~= "" and tostring(why) or nil
+  why = why and why ~= "" and (type(why) == "table" and why or tostring(why)) or nil
   local texts = {
     active = _("A trial of TPROXY settings is not finished yet. Confirm it or roll it back first."),
     others = _("A version change or a backup restore is running. Nothing was changed; try again when it is over."),
@@ -27,7 +27,9 @@ function M.error_text(code, why, _)
     gone = _("This trial is already over."), expired = _("The time to confirm is over: the previous settings are being restored."),
     applying = _("The settings are still being applied. Wait a few seconds."),
     damaged = _("The record of the trial is damaged."),
+    resources = _("The rules of resource routing cannot work with these settings. Nothing was changed."),
   }
+  if type(why) == "table" then why = require("tproxy_manager.resource_build").refused(why) end
   return (texts[code] or _("Failed to save settings.")) .. (why and "\n" .. trial.readable(why, _) or "")
 end
 
@@ -39,6 +41,7 @@ local function reason_text(code, _)
     engine_lost = _("the proxy engine stopped"),
     timeout_apply = _("applying took too long"), write = _("the files could not be written"), crash = _("applying was interrupted"),
     boot = _("the router was restarted before they were confirmed"), record = _("the trial could not be recorded"),
+    resources = _("resource routing did not start or stopped working"),
     others = _("another operation was running"), damaged = _("the record of the trial is damaged"),
   }
   return texts[code] or code or ""
@@ -67,6 +70,11 @@ local function changes(t, _, pc)
     end
   end
   for __, path in ipairs(t.lists) do rows[#rows + 1] = string.format("<li>%s: <code>%s</code></li>", pc(_("List file")), pc(path)) end
+  local SIGN = { ["+"] = "+", ["-"] = "−", ["~"] = "≠" }
+  for __, line in ipairs(t.copy and require("tproxy_manager.resource_view").trial_lines(t.copy, _) or {}) do
+    rows[#rows + 1] = "<li>" .. SIGN[line[1]] .. " " .. pc(line[2]) .. "</li>"
+  end
+  if t.resources and not t.copy then rows[#rows + 1] = "<li>" .. pc(_("The rules of resource routing are made anew for these settings")) .. "</li>" end
   local shown, earlier = {}, {}
   for __, o in ipairs(t.options) do shown[o.name] = true end
   for __, k in ipairs(t.pending or {}) do if not shown[k] then earlier[#earlier + 1] = k end end

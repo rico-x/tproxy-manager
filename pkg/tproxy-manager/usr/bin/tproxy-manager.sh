@@ -479,6 +479,8 @@ load_uci(){
 # Каталог с файлом params и копиями списков: всё, от чего зависят правила. start
 # сначала делает копию и строит правила из неё, поэтому сохранённая модель точно
 # соответствует работающим правилам, даже если список в это время меняли.
+RESOURCES_FILE="/etc/tproxy-manager/resources/prerouting.nft"
+RESOURCES_TABLE="tproxy_mgr_res"
 MODEL_VARS="NFT_TABLE LAN_IFACES FWMARK_TCP FWMARK_UDP RTTAB_TCP RTTAB_UDP RULE_PRIO_TCP RULE_PRIO_UDP TPORT_TCP TPORT_UDP IPV6_ENABLED SRC_MODE PORT_MODE_DEFAULT LOG_ENABLED"
 MODEL_LISTS="BYPASS_PORTS_FILE BYPASS_V4_FILE BYPASS_V6_FILE SRC_ONLY_V4_FILE SRC_ONLY_V6_FILE SRC_BYPASS_V4_FILE SRC_BYPASS_V6_FILE"
 
@@ -497,6 +499,9 @@ model_build(){
       [ -f "$_x" ] || continue
       cat "$_x" > "$1/$_v" || exit 1
     done
+    # Правила маршрутизации ресурсов собраны заранее, см. resource_build.lua.
+    _x="${TPM_RESOURCES:-$RESOURCES_FILE}"
+    if [ -s "$_x" ]; then cat "$_x" > "$1/RESOURCES" || exit 1; fi
     echo "COMPLETE=1" >> "$1/params" || exit 1
   ) 2>/dev/null
 }
@@ -530,6 +535,30 @@ model_take(){
     model_build "$RUNDIR/model"
   fi || { say "error: could not copy the settings to $RUNDIR"; return 1; }
   model_use "$RUNDIR/model"
+}
+
+# emit_resources WHERE: строки правил маршрутизации ресурсов, предназначенные для этого места
+# (h — начало цепочки, - — рядом с ней). Без этой функции файла нет, и правила прежние.
+emit_resources(){
+  [ -s "$RUNDIR/model/RESOURCES" ] || return 0
+  _er="^$1[-]"; [ "$IPV6_ENABLED" -ne 1 ] || _er="^$1[-6]"
+  sed -n -e "s/@TCP@/$FWMARK_TCP/g; s/@UDP@/$FWMARK_UDP/g; s/$_er/    /p" "$RUNDIR/model/RESOURCES"
+}
+# emit_refuse6: слушателя нет (ядро остановлено или перезапускается), и правило TPROXY
+# оставило пакету только метку. Дальше таблица маршрутов отдала бы его самому роутеру, и на
+# чужой адрес IPv6 ответили бы LuCI или SSH роутера. IPv4 ядро системы так не отвечает.
+emit_refuse6(){
+  echo "    ip6 nexthdr tcp meta mark $FWMARK_TCP reject with tcp reset"
+  echo "    ip6 nexthdr udp meta mark $FWMARK_UDP reject"
+}
+# resources_guard on|off: отказ защищённым ресурсам, пока правил перехвата нет. Отдельная
+# таблица переживает их пересборку; остановка пользователем этот отказ снимает.
+resources_guard(){
+  nft list set inet "$RESOURCES_TABLE" guarded >/dev/null 2>&1 || return 0
+  if [ "$1" = off ]; then nft flush set inet "$RESOURCES_TABLE" guarded 2>/dev/null || true; return 0; fi
+  _rg=""
+  for _i in $LAN_IFACES; do _rg="${_rg:+$_rg, }\"$_i\""; done
+  nft add element inet "$RESOURCES_TABLE" guarded "{ $_rg }" 2>/dev/null || true
 }
 
 # ===== ПРОБНОЕ ПРИМЕНЕНИЕ =====
@@ -1478,6 +1507,7 @@ apply_nft(){
     emit_set_block "src_bypass4"   "ipv4_addr" "flags interval;" "$SRC_BYP4_SET"
     [ "$IPV6_ENABLED" -eq 1 ] && emit_set_block "src_bypass6"   "ipv6_addr" "flags interval;" "$SRC_BYP6_SET"
 
+    emit_resources -
     echo "  chain prerouting {"
     # ВАЖНО: приоритет не меняем (как вы просили), оставляем alias 'filter'
     echo "    type filter hook prerouting priority filter; policy accept;"
@@ -1491,6 +1521,7 @@ apply_nft(){
       if [ -z "$_ifl" ]; then _ifl="\"$_i\""; else _ifl="$_ifl, \"$_i\""; fi
     done
     [ -n "$_ifl" ] && echo "    iifname != { $_ifl } return"
+    emit_resources h
 
     # (п.3) Ранний отсев не-TCP/UDP
     echo "    meta l4proto != { tcp, udp } return"
@@ -1557,20 +1588,27 @@ apply_nft(){
       # В режиме bypass перечисленные порты пропускаются мимо прокси
       [ -n "$PORTS_TCP_SET" ] && echo "    tcp dport @ports_tcp return"
       [ -n "$PORTS_UDP_SET" ] && echo "    udp dport @ports_udp return"
+      [ ! -s "$RUNDIR/model/RESOURCES" ] || echo "    jump resources"
       # Всё остальное — в TPROXY (v4/v6)
       echo "    meta l4proto tcp meta mark set $FWMARK_TCP tproxy ip  to 127.0.0.1:$TPORT_TCP accept"
       echo "    meta l4proto udp meta mark set $FWMARK_UDP tproxy ip  to 127.0.0.1:$TPORT_UDP accept"
       if [ "$IPV6_ENABLED" -eq 1 ]; then
         echo "    ip6 nexthdr tcp meta mark set $FWMARK_TCP tproxy ip6 to :$TPORT_TCP accept"
         echo "    ip6 nexthdr udp meta mark set $FWMARK_UDP tproxy ip6 to :$TPORT_UDP accept"
+        emit_refuse6
       fi
     else
+      if [ -s "$RUNDIR/model/RESOURCES" ]; then
+        [ -n "$PORTS_TCP_SET" ] && echo "    meta l4proto tcp tcp dport @ports_tcp jump resources"
+        [ -n "$PORTS_UDP_SET" ] && echo "    meta l4proto udp udp dport @ports_udp jump resources"
+      fi
       # В режиме only — проксируем ТОЛЬКО перечисленные порты
       [ -n "$PORTS_TCP_SET" ] && echo "    meta l4proto tcp tcp dport @ports_tcp meta mark set $FWMARK_TCP tproxy ip  to 127.0.0.1:$TPORT_TCP accept"
       [ -n "$PORTS_UDP_SET" ] && echo "    meta l4proto udp udp dport @ports_udp meta mark set $FWMARK_UDP tproxy ip  to 127.0.0.1:$TPORT_UDP accept"
       if [ "$IPV6_ENABLED" -eq 1 ]; then
         [ -n "$PORTS_TCP_SET" ] && echo "    ip6 nexthdr tcp tcp dport @ports_tcp meta mark set $FWMARK_TCP tproxy ip6 to :$TPORT_TCP accept"
         [ -n "$PORTS_UDP_SET" ] && echo "    ip6 nexthdr udp udp dport @ports_udp meta mark set $FWMARK_UDP tproxy ip6 to :$TPORT_UDP accept"
+        emit_refuse6
       fi
       echo "    return"
     fi
@@ -1832,6 +1870,7 @@ start(){
     exit 1
   fi
   remove_iprules_delta
+  resources_guard on
   # Что действительно нужно от ядра прокси этим правилам.
   tproxy_rules "$NFT_CONFIG" need > "$RUNDIR/model/needs" || true
   rm -f "$PENDING_FILE" 2>/dev/null || true
@@ -1886,6 +1925,7 @@ stop(){
   # Записи нет, а таблица работала: правила и маршруты с нашим номером протокола могут быть
   # и нашими, но это уже не доказать.
   [ -n "$OWN_KNOWN" ] || [ -z "$(own_tables)" ] || say "warning: there is no record of what TPROXY has created; policy rules and routes with protocol $OWNER_PROTO are left as they are"
+  resources_guard off
   remove_nft
   while read -r fam mk tb pr; do
     rule_del_one "$fam" "$mk" "$tb" "$pr" || { rule_left "$fam" "$mk" "$tb" "$pr"; _left=1; }

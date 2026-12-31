@@ -724,6 +724,13 @@ function M.activate(uci, pkg, target_id)
   if not st.installed then
     return false, "not_installed", { binary = M.def(target_id).binary }
   end
+  -- Rules of resource routing may need the engine that works now.
+  local resources = target_id ~= current and utils.read_file("/etc/tproxy-manager/resources/applied.json") ~= "" and require("tproxy_manager.resource_build")
+  local function option(k) return uci:get(pkg, "main", k) end
+  if resources then
+    local fits, wrong = resources.fits_engine(option, target_id)
+    if not fits then return false, "resources", { why = resources.refused(wrong) } end
+  end
   -- Both halves must be staged in full before anything is committed: saving
   -- the outgoing engine's profile is what makes the switch reversible, and
   -- committing a partial one would lose the settings we are about to
@@ -783,6 +790,8 @@ function M.activate(uci, pkg, target_id)
       return false, code, params
     end
   end
+
+  if resources then resources.refresh(option) end
 
   -- Autostart follows the switch, and only once the target is verified up: doing
   -- it before the start check meant a failed switch rolled back UCI and the

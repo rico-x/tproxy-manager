@@ -191,6 +191,24 @@ fake_links a b; fake_ticks 2; rm -f /tmp/tproxy-manager-watchdog.state; rm -rf "
 # The first check only shows what the traffic goes through; the next ones count.
 t "Q08: after a reboot the checks of the link at work go on" "$(state_of a QUALITY_SAMPLES) $(explain QUALITY_REASON)" "2 COLD_START"
 
+# No room in the RAM disk. The programs that write there are replaced for a moment, the
+# stand fills a real disk. "No way to find out" is not kept as "none of the list".
+no_room() { # <name in /tmp> <command>: every file of that name fails
+  for program in cat dd mktemp; do
+    printf '#!/bin/sh\ncase "$(readlink /proc/$$/fd/1) $*" in *%s*) exit 1 ;; esac\nexec /usr/bin/env PATH=/bin:/usr/bin %s "$@"\n' "$1" "$program" > "/usr/sbin/$program"
+    chmod +x "/usr/sbin/$program"
+  done
+  shift; "$@"; rm -f /usr/sbin/cat /usr/sbin/dd /usr/sbin/mktemp
+}
+fake_links a b; fake_ticks 3; rm -f "$D/state"; sed -i '/^LAST_APPLIED_HASH=/d' /tmp/tproxy-manager-watchdog.state
+no_room tproxy-manager-working fake_ticks 1
+t "Q07: no room to compare the configurations: it is not known who is at work" "$(explain QUALITY_REASON)" UNCERTAIN_ACTIVE
+fake_ticks 3
+t "Q07: and it is known as soon as there is room" "$(explain QUALITY_REASON | grep -c UNCERTAIN) $("$STORE" active)" "0 $(fake_hash a)"
+fake_links a b; fake_ticks 2
+no_room tproxy-manager-watchdog.state.tmp fake_ticks 2
+t "Q07: no room for a second copy of the state: the state goes on" "$(fake_state LAST_APPLIED_HASH) $(fake_state LAST_STATUS) $(ls /tmp/tproxy-manager-watchdog.state.tmp.* 2>/dev/null)" "$(fake_hash a) OK "
+
 #--- damaged files -----------------------------------------------------------------
 order_after() { fake_answers a.live "000 0"; fake_answers a "000 0"; : > "$CALLS"; fake_ticks 3; grep -vE '^(live|tick|direct|ping)' "$CALLS" | head -n 1; }
 damage() { # <what> <command>: the history is broken this way, the rotation works

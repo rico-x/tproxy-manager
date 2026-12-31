@@ -171,13 +171,17 @@ class Flow(accept_flow.Flow):
         return out
 
     def refused(self, t0, t1=None):
-        """The new connections that failed: when, of what kind, and how long after the last change."""
-        out, via, moved = [], None, None
-        for t, kind, x in list(self.rows):
+        """The new connections that failed: when, of what kind, how long after the last change of
+        the way and how long before the next one. A failure is noted when it ends."""
+        out, via, moves, rows = [], None, [], list(self.rows)
+        for t, kind, x in rows:
             if x in "ABC" and kind == "tcp":
-                if via and x != via: moved = t
+                if via and x != via: moves.append(t)
                 via = x
-            if x == "blocked" and t0 <= t <= (t1 or now()): out.append([round(t - t0, 2), kind, moved and round(t - moved, 2)])
+        for t, kind, x in rows:
+            if x == "blocked" and t0 <= t <= (t1 or now()):
+                last, coming = [m for m in moves if m <= t], [m for m in moves if m > t]
+                out.append([round(t - t0, 2), kind, round(t - last[-1], 2) if last else None, round(coming[0] - t, 2) if coming else None])
         return out
 
     def first(self, via, t0, limit, kind="tcp"):
@@ -293,7 +297,7 @@ def quality(flow):
     check("R06", "the traffic moved to the fast reserve C before any failure", t, (journal()[-3:], status().get("QUALITY_REASON")))
     if t: note("ms from the slowdown to the first connection through C", round((t - t0) * 1000))
     clean("R06", "nothing went direct or through B", flow, t0, None, "AC"); s = flow.seen(t0)
-    check("R06", "no new connection was refused and the pause is short", s.get("blocked", 0) == 0 and s["pause_ms"] < 1000, s)
+    check("R06", "no new connection was refused and the pause is short", s.get("blocked", 0) == 0 and s["pause_ms"] < 1000, (s, flow.refused(t0)))
     closes = o.engine == "xray" and [int(n) for n in re.findall(r"\d+", sh("xray version"))[:3]] >= [26, 12, 22]
     check("R18", "the engine was not restarted and " + ("closed the held connection itself, as this version does" if closes else "the held connection lived on"),
           pid() == before and (len(flow.long_errors) > errors) == closes, (before, pid(), flow.long_errors[errors:]))
@@ -700,7 +704,7 @@ def swap(flow):
         time.sleep(0.5)
     t1 = now(); s = clean("R18", "a hundred changes by hand: nothing went direct or through B", flow, t0, t1, "AC"); lost = flow.refused(t0, t1)
     check("R18", "without one restart", pid() == before, (before, pid())); note("changes seen in the traffic", len(moves(flow, t0, None, t1)))
-    note("new connections, all and failed", (sum(t0 <= r[0] <= t1 for r in list(flow.rows)), len(lost))); note("the failed ones: s, kind, s after a change", lost[:40]); note("traffic", s)
+    note("new connections, all and failed", (sum(t0 <= r[0] <= t1 for r in list(flow.rows)), len(lost))); note("the failed ones: s, kind, s after a change, s before the next", lost[:40]); note("traffic", s)
 
 
 def race(flow):

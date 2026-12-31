@@ -40,6 +40,9 @@ if [ -x /etc/init.d/tproxy-manager ]; then
   TPM_TXN="$(cat "$TRIAL/id" 2>/dev/null)" /etc/init.d/tproxy-manager stop
   /etc/init.d/tproxy-manager disable
 fi
+if [ -d /etc/tproxy-manager/resources ] && [ -x /usr/libexec/tproxy-manager/resources ]; then
+  /usr/libexec/tproxy-manager/resources remove
+fi
 [ ! -x /etc/init.d/tproxy-manager-recover ] || /etc/init.d/tproxy-manager-recover disable
 if [ -x /etc/init.d/tproxy-manager-watchdog ]; then
   /etc/init.d/tproxy-manager-watchdog stop

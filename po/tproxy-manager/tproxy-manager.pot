@@ -3410,3 +3410,1014 @@ msgstr ""
 
 msgid "The history of checks is not available, nothing is changed."
 msgstr ""
+
+msgid "the settings file is too large"
+msgstr ""
+
+msgid "The page is out of date. Reload it."
+msgstr ""
+
+msgid "The request could not be handled, see the system log."
+msgstr ""
+
+msgid "Resource routing"
+msgstr ""
+
+msgid "Add to a list"
+msgstr ""
+
+msgid "Works"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Does not work completely"
+msgstr ""
+
+msgid "Rules"
+msgstr ""
+
+msgid "Lists"
+msgstr ""
+
+msgid "Devices"
+msgstr ""
+
+msgid "Profiles of zapret2"
+msgstr ""
+
+msgid "The first rule that matches decides. A rule \"only through the proxy\" always goes before the others, and what your engine config blocks stays blocked. What no rule matches goes as before."
+msgstr ""
+
+msgid "Names, addresses and GEO categories. One list can be used by several rules."
+msgstr ""
+
+msgid "Without devices a rule works for everyone behind TPROXY."
+msgstr ""
+
+msgid "How zapret2 changes the first packets of a connection. The program is the zapret2 installed on the router."
+msgstr ""
+
+msgid "Add a rule"
+msgstr ""
+
+msgid "Add a list"
+msgstr ""
+
+msgid "Add a device"
+msgstr ""
+
+msgid "Add a profile"
+msgstr ""
+
+msgid "Move up"
+msgstr ""
+
+msgid "Move down"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "What to do"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "Where decided"
+msgstr ""
+
+msgid "Only for"
+msgstr ""
+
+msgid "all devices"
+msgstr ""
+
+msgid "Entries"
+msgstr ""
+
+msgid "Used by"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Directly"
+msgstr ""
+
+msgid "Only through zapret2"
+msgstr ""
+
+msgid "Zapret2, the proxy in reserve"
+msgstr ""
+
+msgid "Only through the proxy"
+msgstr ""
+
+msgid "Out through the provider, unchanged. If that does not work, the connection fails."
+msgstr ""
+
+msgid "Out through the provider with the profile. Without the handler the connection is refused: nothing goes unprocessed or through the proxy."
+msgstr ""
+
+msgid "With the profile while it works, otherwise new connections go through the proxy."
+msgstr ""
+
+msgid "Always through the proxy. Without it the connection is refused."
+msgstr ""
+
+msgid "The resource will see the address of your provider."
+msgstr ""
+
+msgid "Address family"
+msgstr ""
+
+msgid "any"
+msgstr ""
+
+msgid "Decide before TPROXY, by address"
+msgstr ""
+
+msgid "The traffic does not enter the local engine at all. Only for networks that belong to this resource alone: name them in the list as dedicated."
+msgstr ""
+
+msgid "I confirm that these addresses carry nothing that must be blocked or go through the proxy"
+msgstr ""
+
+msgid "before TPROXY"
+msgstr ""
+
+msgid "before TPROXY or in the engine"
+msgstr ""
+
+msgid "in the engine"
+msgstr ""
+
+msgid "One entry in a line"
+msgstr ""
+
+msgid "example.com is this name only; domain:example.com adds its subdomains; also keyword:, regexp:, geosite:NAME, geoip:NAME, addresses and networks. ! in front takes an entry out of the list."
+msgstr ""
+
+msgid "Dedicated networks"
+msgstr ""
+
+msgid "Networks that carry only this resource, needed for decisions before TPROXY. * means that every address of the list is dedicated."
+msgstr ""
+
+msgid "Also take addresses of these names from the DNS of this router"
+msgstr ""
+
+msgid "For decisions before TPROXY, only within the dedicated networks and only while the answer is valid. When a rule above goes by names or the config of Xray blocks something, the engine decides by the name instead. A client with a DNS of its own goes the usual way through the engine. Needs the package ucode-mod-socket."
+msgstr ""
+
+msgid "Check the text"
+msgstr ""
+
+msgid "Accepted: %a. Repeated: %r. Not supported: %u. Wrong: %w."
+msgstr ""
+
+msgid "Line"
+msgstr ""
+
+msgid "Leave out the lines that were not accepted"
+msgstr ""
+
+msgid "Take from a file"
+msgstr ""
+
+msgid "MAC addresses"
+msgstr ""
+
+msgid "A MAC address stays with the device when its lease changes and covers its IPv6 addresses too. Some phones change it for each network."
+msgstr ""
+
+msgid "Devices the router knows"
+msgstr ""
+
+msgid "lease"
+msgstr ""
+
+msgid "until"
+msgstr ""
+
+msgid "Addresses now"
+msgstr ""
+
+msgid "Options of nfqws2"
+msgstr ""
+
+msgid "Only --payload, --out-range, --blob and --lua-desync."
+msgstr ""
+
+msgid "Strategies that helped links of the Watchdog"
+msgstr ""
+
+msgid "TCP (TLS and HTTP)"
+msgstr ""
+
+msgid "UDP (QUIC)"
+msgstr ""
+
+msgid "Handles"
+msgstr ""
+
+msgid "It is used by: %s. Choose something else there first."
+msgstr ""
+
+msgid "Add a list first."
+msgstr ""
+
+msgid "Add a profile first."
+msgstr ""
+
+msgid "Nothing here yet."
+msgstr ""
+
+msgid "Choose"
+msgstr ""
+
+msgid "Enter a name."
+msgstr ""
+
+msgid "Resource routing is on"
+msgstr ""
+
+msgid "Prepare a trial"
+msgstr ""
+
+msgid "Discard the changes"
+msgstr ""
+
+msgid "There are changes that the router does not have yet."
+msgstr ""
+
+msgid "Changes of this page that were not applied are shown again."
+msgstr ""
+
+msgid "These settings can be applied. Nothing is changed yet."
+msgstr ""
+
+msgid "Changes"
+msgstr ""
+
+msgid "Please note"
+msgstr ""
+
+msgid "networks"
+msgstr ""
+
+msgid "names"
+msgstr ""
+
+msgid "One moment…"
+msgstr ""
+
+msgid "The router did not answer. Nothing was changed."
+msgstr ""
+
+msgid "Why this way?"
+msgstr ""
+
+msgid "A forecast by the settings on this page. Nothing is sent."
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Name, if it is known"
+msgstr ""
+
+msgid "Delete \"%s\"?"
+msgstr ""
+
+msgid "zapret2 is not installed in /opt/zapret2: profiles cannot work."
+msgstr ""
+
+msgid "Checks and return"
+msgstr ""
+
+msgid "For rules with a reserve. Without a check a rule still uses its reserve when the handler stops."
+msgstr ""
+
+msgid "Address to check"
+msgstr ""
+
+msgid "An address of this resource that answers without signing in, without parameters. It is asked through zapret2 and, when that fails, through the proxy."
+msgstr ""
+
+msgid "Expected status"
+msgstr ""
+
+msgid "Text in the right answer"
+msgstr ""
+
+msgid "Check this rule regularly"
+msgstr ""
+
+msgid "Return to the profile by itself"
+msgstr ""
+
+msgid "Allow regular checks"
+msgstr ""
+
+msgid "At most 12 requests in 15 minutes for the whole router, and only for rules with a check. Off: nothing is asked in the background."
+msgstr ""
+
+msgid "Allow rules to return to their profile by themselves"
+msgstr ""
+
+msgid "After two successful checks and five minutes on the reserve. Off: the page only says that the profile works again."
+msgstr ""
+
+msgid "Count the traffic"
+msgstr ""
+
+msgid "In memory only, for a day at most, gone after a restart. Nothing is sent anywhere."
+msgstr ""
+
+msgid "Show the names of resources"
+msgstr ""
+
+msgid "Xray then writes the names of visited sites to the system log of the router. Without this there are addresses only and no recommendations."
+msgstr ""
+
+msgid "Now"
+msgstr ""
+
+msgid "through the profile"
+msgstr ""
+
+msgid "on the reserve"
+msgstr ""
+
+msgid "refused: no handler"
+msgstr ""
+
+msgid "the resource failed twice"
+msgstr ""
+
+msgid "the handler does not run"
+msgstr ""
+
+msgid "your choice"
+msgstr ""
+
+msgid "the profile works again"
+msgstr ""
+
+msgid "it failed again after returning twice: return it by hand"
+msgstr ""
+
+msgid "no return for %s min"
+msgstr ""
+
+msgid "next check in %s min"
+msgstr ""
+
+msgid "Use the reserve"
+msgstr ""
+
+msgid "Return to the profile"
+msgstr ""
+
+msgid "Traffic"
+msgstr ""
+
+msgid "Last hour"
+msgstr ""
+
+msgid "Up to 24 hours"
+msgstr ""
+
+msgid "Way"
+msgstr ""
+
+msgid "Received"
+msgstr ""
+
+msgid "Sent"
+msgstr ""
+
+msgid "Rule"
+msgstr ""
+
+msgid "Bytes of packets between the clients and the router, headers included. Every connection is counted once, by the way it really went."
+msgstr ""
+
+msgid "Directly by a rule"
+msgstr ""
+
+msgid "Through zapret2"
+msgstr ""
+
+msgid "Through the proxy"
+msgstr ""
+
+msgid "Directly by the engine config"
+msgstr ""
+
+msgid "Past TPROXY"
+msgstr ""
+
+msgid "Way not known"
+msgstr ""
+
+msgid "Tunnel to the server, outside"
+msgstr ""
+
+msgid "The tunnel is measured on the other side of the router. It holds the same data once more, encrypted: do not add it to the rest."
+msgstr ""
+
+msgid "The server is given by name, so its connections are told by the port alone."
+msgstr ""
+
+msgid "Counted for %s min only."
+msgstr ""
+
+msgid "There were more connections than can be counted: some are missing."
+msgstr ""
+
+msgid "The kernel does not count bytes (nf_conntrack_acct is 0). This setting is not changed from here."
+msgstr ""
+
+msgid "The traffic is not counted because of an error, see the system log."
+msgstr ""
+
+msgid "Names are off: resources are shown by address."
+msgstr ""
+
+msgid "No data yet."
+msgstr ""
+
+msgid "others together"
+msgstr ""
+
+msgid "and %s more"
+msgstr ""
+
+msgid "Clear the history"
+msgstr ""
+
+msgid "Worth checking"
+msgstr ""
+
+msgid "Resources that took at least 50 MiB through the proxy in three connections or more and have no rule that demands it. This is a reason to check, not a promise."
+msgstr ""
+
+msgid "Check variants"
+msgstr ""
+
+msgid "Hide"
+msgstr ""
+
+msgid "Hidden: %s"
+msgstr ""
+
+msgid "Show again"
+msgstr ""
+
+msgid "The profile \"%s\" was proved by a check of this resource on this line."
+msgstr ""
+
+msgid "Make a rule"
+msgstr ""
+
+msgid "Check variants for a resource"
+msgstr ""
+
+msgid "Asks one address through the proxy, then in the ways you allow, and stops at the first that works twice. At most 12 requests, a minute and 2 MiB. No rule is changed."
+msgstr ""
+
+msgid "Also try directly, without zapret2"
+msgstr ""
+
+msgid "The resource may see the address of my provider"
+msgstr ""
+
+msgid "Start the check"
+msgstr ""
+
+msgid "A check is running…"
+msgstr ""
+
+msgid "It works directly, zapret2 is not needed."
+msgstr ""
+
+msgid "The profile \"%s\" works: two new connections in a row."
+msgstr ""
+
+msgid "None of the tried ways works; through the proxy it does."
+msgstr ""
+
+msgid "The resource does not give the expected answer through the proxy either: nothing can be said about the rest."
+msgstr ""
+
+msgid "Not enough data."
+msgstr ""
+
+msgid "Stopped."
+msgstr ""
+
+msgid "the limit of requests or time is used up"
+msgstr ""
+
+msgid "a rule demands the proxy for this resource"
+msgstr ""
+
+msgid "the name leads to a private address or to the router"
+msgstr ""
+
+msgid "the name has no address"
+msgstr ""
+
+msgid "a trial of settings is going on"
+msgstr ""
+
+msgid "the Watchdog is working"
+msgstr ""
+
+msgid "too little free memory"
+msgstr ""
+
+msgid "there are no profiles for TCP"
+msgstr ""
+
+msgid "there is no way through the proxy to compare with"
+msgstr ""
+
+msgid "another answer than expected"
+msgstr ""
+
+msgid "the resource limits the number of requests"
+msgstr ""
+
+msgid "the resource wants a sign-in"
+msgstr ""
+
+msgid "the packets were not seen on the way"
+msgstr ""
+
+msgid "Add %s to the list"
+msgstr ""
+
+msgid "a new list"
+msgstr ""
+
+msgid "The rules work for clients of these interfaces: %s"
+msgstr ""
+
+msgid "This page needs JavaScript. From a console: /usr/libexec/tproxy-manager/resources"
+msgstr ""
+
+msgid "The engine was not changed, the applied rules need it: %s"
+msgstr ""
+
+msgid "write domain:example.com for a name with everything under it"
+msgstr ""
+
+msgid "not a valid name"
+msgstr ""
+
+msgid "not a valid address"
+msgstr ""
+
+msgid "not a valid mask"
+msgstr ""
+
+msgid "the address has bits outside its mask"
+msgstr ""
+
+msgid "this would match every address"
+msgstr ""
+
+msgid "too long"
+msgstr ""
+
+msgid "not a valid GEO category"
+msgstr ""
+
+msgid "a keyword needs at least three letters or digits"
+msgstr ""
+
+msgid "this expression is too general or too long"
+msgstr ""
+
+msgid "not a valid list id"
+msgstr ""
+
+msgid "this form is not supported"
+msgstr ""
+
+msgid "only names, addresses and categories can be excluded"
+msgstr ""
+
+msgid "the text is too large"
+msgstr ""
+
+msgid "the list has too many entries"
+msgstr ""
+
+msgid "the lists have more than %s entries together"
+msgstr ""
+
+msgid "the file is damaged or was made by another version"
+msgstr ""
+
+msgid "too many items, the limit is %s"
+msgstr ""
+
+msgid "a wrong or repeated id"
+msgstr ""
+
+msgid "wrong entry: %s"
+msgstr ""
+
+msgid "wrong dedicated network: %s"
+msgstr ""
+
+msgid "the list is empty"
+msgstr ""
+
+msgid "wrong address of the device: %s"
+msgstr ""
+
+msgid "wrong MAC address of the device: %s"
+msgstr ""
+
+msgid "the device has too many addresses"
+msgstr ""
+
+msgid "the device has no address"
+msgstr ""
+
+msgid "the options of the profile are not accepted (%s)"
+msgstr ""
+
+msgid "choose TCP, UDP or both for the profile"
+msgstr ""
+
+msgid "unknown mode"
+msgstr ""
+
+msgid "the list does not exist"
+msgstr ""
+
+msgid "the device does not exist"
+msgstr ""
+
+msgid "the profile does not exist"
+msgstr ""
+
+msgid "the control address is not valid; parameters are not allowed"
+msgstr ""
+
+msgid "the expected status is not valid"
+msgstr ""
+
+msgid "give a text the right answer contains: a status alone proves nothing"
+msgstr ""
+
+msgid "the list includes itself"
+msgstr ""
+
+msgid "an included list has exclusions of its own"
+msgstr ""
+
+msgid "names cannot be excluded from keywords and expressions exactly"
+msgstr ""
+
+msgid "too many excluded names"
+msgstr ""
+
+msgid "names and addresses exclude each other in one list; split it into a list of names and a list of addresses"
+msgstr ""
+
+msgid "nothing is left of the list after the exclusions"
+msgstr ""
+
+msgid "the GEO file is missing (%s)"
+msgstr ""
+
+msgid "the GEO file is damaged (%s)"
+msgstr ""
+
+msgid "the GEO file has no category %s"
+msgstr ""
+
+msgid "the category %s is too large"
+msgstr ""
+
+msgid "the category %s means everything except its networks"
+msgstr ""
+
+msgid "the category %s is empty"
+msgstr ""
+
+msgid "no rule is switched on"
+msgstr ""
+
+msgid "the profile does not handle %s"
+msgstr ""
+
+msgid "the active engine cannot do this (%s); such rules need Xray, the others work with addresses before TPROXY only"
+msgstr ""
+
+msgid "IPv6 does not go through TPROXY, so the resource would be reached directly; switch IPv6 on in TPROXY or limit the rule to IPv4"
+msgstr ""
+
+msgid "IPv6 does not go through TPROXY, so the rule would never work"
+msgstr ""
+
+msgid "%s is excluded from TPROXY and would go out directly; remove the exclusion first"
+msgstr ""
+
+msgid "all addresses of the rule are excluded from TPROXY (%s)"
+msgstr ""
+
+msgid "flow offloading is on: packets would go past the handler. Switch it off or let the rule work in the engine"
+msgstr ""
+
+msgid "a decision before TPROXY needs addresses in the list"
+msgstr ""
+
+msgid "%s is not among the dedicated networks of the list; a shared address would let other resources out as well"
+msgstr ""
+
+msgid "%s belongs to the addresses a DNS of an engine may give out instead of the real ones"
+msgstr ""
+
+msgid "a list that must use the proxy (%s) is told by names, which are not seen before TPROXY; confirm that these addresses carry nothing protected or blocked"
+msgstr ""
+
+msgid "the config of Xray blocks some resources, which is not seen before TPROXY; confirm that these addresses carry nothing protected or blocked"
+msgstr ""
+
+msgid "the config of Xray blocks %s"
+msgstr ""
+
+msgid "answers of the DNS cannot be read: the package ucode-mod-socket is not installed"
+msgstr ""
+
+msgid "a list with exclusions of names cannot take addresses from the DNS"
+msgstr ""
+
+msgid "the list has no names to take addresses for: patterns do not count"
+msgstr ""
+
+msgid "patterns of the list are not used for addresses from the DNS, such names are decided in the engine"
+msgstr ""
+
+msgid "answers of the DNS are used only within dedicated networks, name them"
+msgstr ""
+
+msgid "no more than %s profiles can work at once"
+msgstr ""
+
+msgid "too many combinations of devices, families and addresses (%s)"
+msgstr ""
+
+msgid "the config of Xray could not be read: %s"
+msgstr ""
+
+msgid "Xray has no TPROXY input for %s on the port from the settings"
+msgstr ""
+
+msgid "the TPROXY input of Xray for %s has no tag"
+msgstr ""
+
+msgid "names are not recognised for %s: switch sniffing on in the TPROXY input of Xray (http and tls for TCP, quic for UDP)"
+msgstr ""
+
+msgid "the config of Xray already uses the name %s"
+msgstr ""
+
+msgid "the first output of Xray has no tag"
+msgstr ""
+
+msgid "Xray has no output named proxy that leads to a server"
+msgstr ""
+
+msgid "switching to the reserve needs the management socket of Xray, which the config does not have"
+msgstr ""
+
+msgid "in the rules of Xray a blocking rule comes after an allowing one (rules %s); move the blocking rules to the beginning"
+msgstr ""
+
+msgid "domainStrategy IPIfNonMatch does not go together with a list of names that must use the proxy; use AsIs or IPOnDemand"
+msgstr ""
+
+msgid "Xray does not accept the result: %s"
+msgstr ""
+
+msgid "nft does not accept the rules: %s"
+msgstr ""
+
+msgid "zapret2 is not installed in /opt/zapret2"
+msgstr ""
+
+msgid "the kernel module for packet queues is not loaded (kmod-nft-queue)"
+msgstr ""
+
+msgid "too little free memory (%s KB)"
+msgstr ""
+
+msgid "nfqws2 does not accept the options of the profile"
+msgstr ""
+
+msgid "another program changes the marks of connections: %s"
+msgstr ""
+
+msgid "not enough free bits in packet marks (%s)"
+msgstr ""
+
+msgid "another program sends these packets to its own queue: %s"
+msgstr ""
+
+msgid "no free packet queue"
+msgstr ""
+
+msgid "no free port"
+msgstr ""
+
+msgid "TPROXY is stopped; start it first"
+msgstr ""
+
+msgid "not a valid client or address"
+msgstr ""
+
+msgid "the settings were changed elsewhere since this page was opened; reload it and repeat your changes"
+msgstr ""
+
+msgid "the record of what is applied is damaged; apply the settings again"
+msgstr ""
+
+msgid "the rules for the router would change as well; open Resource routing and apply them there"
+msgstr ""
+
+msgid "resource routing does not work now; apply the settings first"
+msgstr ""
+
+msgid "confirm that the resource may see the address of your provider"
+msgstr ""
+
+msgid "%s could not be written"
+msgstr ""
+
+msgid "a category that goes out directly has grown a lot (%s); switch its rule off, update, and look at the rule again"
+msgstr ""
+
+msgid "the profile does not handle TCP: such connections use the reserve, or are refused without one"
+msgstr ""
+
+msgid "the profile does not handle UDP: such connections use the reserve, or are refused without one"
+msgstr ""
+
+msgid "%s is excluded from TPROXY, the rule does not reach it"
+msgstr ""
+
+msgid "the rule does not cover IPv%s, there everything is as before"
+msgstr ""
+
+msgid "ports excluded in TPROXY go out directly, also to this resource"
+msgstr ""
+
+msgid "devices that TPROXY leaves out reach this resource directly"
+msgstr ""
+
+msgid "addresses are decided before TPROXY, earlier than the names of the rule %s"
+msgstr ""
+
+msgid "its addresses from the DNS are not used before TPROXY: the rule %s goes by names and comes first, the engine decides by the name of each connection"
+msgstr ""
+
+msgid "its addresses from the DNS are not used before TPROXY: the config of Xray blocks %s, the engine decides by the name of each connection"
+msgstr ""
+
+msgid "the resource will see the address of your provider"
+msgstr ""
+
+msgid "the device %s is known by its address only; if the router gives that address to another device, the permission goes with it. A MAC address is safer"
+msgstr ""
+
+msgid "a connection that does not tell its name cannot be told from a protected one: it goes to the proxy, also where the config of Xray would let it out directly"
+msgstr ""
+
+msgid "directly"
+msgstr ""
+
+msgid "directly through zapret2"
+msgstr ""
+
+msgid "through the proxy"
+msgstr ""
+
+msgid "refused"
+msgstr ""
+
+msgid "as without resource routing"
+msgstr ""
+
+msgid "Reserve"
+msgstr ""
+
+msgid "none, the connection is refused"
+msgstr ""
+
+msgid "Decided"
+msgstr ""
+
+msgid "on the router, before TPROXY"
+msgstr ""
+
+msgid "in the engine, after its blocking rules"
+msgstr ""
+
+msgid "by nobody"
+msgstr ""
+
+msgid "Protected"
+msgstr ""
+
+msgid "the name is unknown and may belong to the rule %s"
+msgstr ""
+
+msgid "Excluded from"
+msgstr ""
+
+msgid "Cannot be told"
+msgstr ""
+
+msgid "This is"
+msgstr ""
+
+msgid "a forecast from the settings, not an observation"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Resource routing is switched on"
+msgstr ""
+
+msgid "Resource routing is switched off"
+msgstr ""
+
+msgid "Counting of traffic"
+msgstr ""
+
+msgid "Names of resources in the log of Xray"
+msgstr ""
+
+msgid "Regular checks"
+msgstr ""
+
+msgid "used by"
+msgstr ""
+
+msgid "The order of the rules"
+msgstr ""
+
+msgid "The saved settings cannot be read:"
+msgstr ""
+
+msgid "Not everything works. What must not go directly is refused."
+msgstr ""
+
+msgid "The saved settings differ from those that work. Apply them."
+msgstr ""
+
+msgid "The config of Xray has changed since. Press \"Apply config\" on its page: until then its rules here are the earlier ones."
+msgstr ""
+
+msgid "The settings of TPROXY have changed since. Apply the rules again."
+msgstr ""
+
+msgid "The GEO files have been updated since. Addresses decided before TPROXY are the earlier ones until the rules are applied again."
+msgstr ""
+
+msgid "The settings are saved and do not work yet. Apply them."
+msgstr ""
+
+msgid "The rules of resource routing cannot work with these settings. Nothing was changed."
+msgstr ""
+
+msgid "resource routing did not start or stopped working"
+msgstr ""
+
+msgid "The rules of resource routing are made anew for these settings"
+msgstr ""
+
+msgid "not switched yet, trying again"
+msgstr ""
+
+msgid "another check is still going on"
+msgstr ""
+
+msgid "Only Xray tells which way it has chosen. With another engine the way of what went into the engine is not known."
+msgstr ""

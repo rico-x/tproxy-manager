@@ -626,9 +626,8 @@ state_snapshot() {
     validate_number "$OVERALL_LAST_LINK_SCAN_TOTAL" || OVERALL_LAST_LINK_SCAN_TOTAL=0
 }
 
-state_write() {
-    state_tmp="$STATE_FILE.tmp.$$"
-    cat > "$state_tmp" <<EOF
+state_text() {
+    cat <<EOF
 FAILCOUNT=$OVERALL_FAILCOUNT
 ROTATE_FAILS=$OVERALL_ROTATE_FAILS
 NEXT_ROTATE_TS=$OVERALL_NEXT_ROTATE_TS
@@ -644,8 +643,15 @@ LAST_LINK_SCAN_STATUS=$OVERALL_LAST_LINK_SCAN_STATUS
 LAST_LINK_SCAN_ALIVE=$OVERALL_LAST_LINK_SCAN_ALIVE
 LAST_LINK_SCAN_TOTAL=$OVERALL_LAST_LINK_SCAN_TOTAL
 EOF
-    # Renamed into place so a reader never sees a half-written file.
-    mv -f "$state_tmp" "$STATE_FILE"
+}
+
+state_write() {
+    state_tmp="$STATE_FILE.tmp.$$"
+    # Renamed into place so a reader never sees a half-written file. When the RAM disk has no
+    # room for a second one, the state takes the place of the old: an empty file would lose the
+    # count of failures and the link at work.
+    if state_text > "$state_tmp" 2>/dev/null; then mv -f "$state_tmp" "$STATE_FILE"
+    else rm -f "$state_tmp"; state_text 2>/dev/null > "$STATE_FILE"; fi
 }
 
 set_failcount() {

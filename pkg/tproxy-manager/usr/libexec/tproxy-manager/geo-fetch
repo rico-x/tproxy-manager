@@ -40,5 +40,11 @@ if fetch "$URL.sha256sum" "$SUM" 60 2>/dev/null; then
   fi
 fi
 
+# Rules of resource routing name categories of this file.
+RESOURCES="${TPM_RESOURCES_CLI:-/usr/libexec/tproxy-manager/resources}"
+if [ -e /etc/tproxy-manager/resources/applied.json ] && [ -x "$RESOURCES" ]; then
+  said="$("$RESOURCES" geo-check "$TMP" "$DEST" 2>&1)" || fail "resource routing cannot use this file: $said"
+fi
+
 chmod 0644 "$TMP"
 mv "$TMP" "$DEST" || fail "cannot replace $DEST"

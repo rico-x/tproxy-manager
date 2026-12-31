@@ -109,6 +109,8 @@ local function render(ctx)
     p = p or {}
     if code == "not_installed" then
       return string.format(_("Binary is not installed: %s"), p.binary or "")
+    elseif code == "resources" then
+      return string.format(_("The engine was not changed, the applied rules need it: %s"), p.why or "")
     elseif code == "stage_failed" then
       return _("Failed to stage the engine switch - nothing was changed.")
     elseif code == "commit_failed" then

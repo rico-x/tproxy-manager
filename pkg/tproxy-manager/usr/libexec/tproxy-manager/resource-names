@@ -1,0 +1,167 @@
+#!/usr/bin/ucode
+// Reads the answers the DNS of this router sends and keeps the sets of allowed addresses, see
+// names.uc. It only listens: no question is asked, no answer is held back or changed, and the
+// settings of the DNS server stay as they are. When it is not there the addresses run out by
+// themselves and the engine decides by names.
+
+'use strict';
+
+import { readfile, writefile, rename, stat, mkdir, popen } from 'fs';
+import * as socket from 'socket';
+import { now, load, parse, create, stays } from 'tproxy_manager.names';
+
+const FILE = ARGV[0], STATE = '/var/run/tproxy-manager-resources/names';
+const mark = () => { let s = stat(FILE); return s ? `${s.inode} ${s.mtime} ${s.size}` : ''; };
+
+let made_from = mark(), text = readfile(FILE) ?? '', conf = load(text);
+if (!conf.table || !length(conf.lists)) exit(1);
+let state = create(conf), written = {};
+
+function show(fam, hex) {
+	return arrtoip(map(split(hexdec(hex), ''), (c) => ord(c)));
+}
+
+// The rules this process was made for may be on their way out: procd starts another one.
+function current() {
+	let m = mark();
+	if (m == made_from) return;
+	if (readfile(FILE) != text) exit(0);
+	made_from = m;
+}
+
+function nft(lines) {
+	current();
+	let p = popen('nft -f - 2>/dev/null', 'w');
+	if (!p) return false;
+	p.write(lines);
+	return p.close() == 0;
+}
+
+function flush() {
+	let out = '';
+	for (let l in conf.lists) for (let fam in [ '4', '6' ]) if (length(l.pool[fam])) out += `flush set inet ${conf.table} res_${l.id}_dns${fam}\n`;
+	written = {};
+	return nft(out);
+}
+
+function update(touched) {
+	let out = '', t = now(), done = {}, next = {};
+	for (let a in touched) {
+		if (done[a[0] + a[1]]) continue;
+		done[a[0] + a[1]] = true;
+		for (let d in state.decide(a[0], a[1], t)) {
+			let key = `res_${d[0]}_dns${a[0]} { ${show(a[0], a[1])}`, was = written[key];
+			let left = int((d[1] - t) * 1000);
+			if (left < 10) left = 0;
+			// The table may have been built anew since: written again but not for every packet.
+			if (!left && !was || left && was && stays(was, d[1], t)) continue;
+			let set = `element inet ${conf.table} ${key}`;
+			out += `add ${set} }\ndelete ${set} }\n` + (left ? `add ${set} timeout ${left}ms }\n` : '');
+			next[key] = left ? [ d[1], t ] : null;
+		}
+	}
+	if (out == '') return true;
+	if (!nft(out)) return false;
+	for (let key, w in next) if (w) written[key] = w; else delete written[key];
+	return true;
+}
+
+// UDP from port 53 that leaves by the interface, whole or its first part: the kernel drops
+// everything else.
+const LEAVES = [
+	[ 0x30, 0, 0, 0xfffff004 ], [ 0x15, 0, 15, 4 ],
+	[ 0x30, 0, 0, 0 ], [ 0x54, 0, 0, 0xf0 ], [ 0x15, 0, 7, 0x40 ],
+	[ 0x30, 0, 0, 9 ], [ 0x15, 0, 10, 17 ], [ 0x28, 0, 0, 6 ], [ 0x45, 8, 0, 0x1fff ], [ 0xb1, 0, 0, 0 ], [ 0x48, 0, 0, 0 ], [ 0x05, 0, 0, 4 ],
+	[ 0x15, 0, 4, 0x60 ], [ 0x30, 0, 0, 6 ], [ 0x15, 0, 2, 17 ], [ 0x28, 0, 0, 40 ],
+	[ 0x15, 1, 0, 53 ],
+	[ 0x06, 0, 0, 0 ], [ 0x06, 0, 0, 0x40000 ]
+];
+const SIZE = 8192;
+let socks = {}, own = {}, own_at = -100, looked_at = -100;
+
+function listen(name, index) {
+	let s = socket.create(socket.AF_PACKET, socket.SOCK_DGRAM, 0);
+	if (s && s.setopt(socket.SOL_SOCKET, socket.SO_ATTACH_FILTER, { filter: LEAVES }) &&
+	    s.bind({ family: socket.AF_PACKET, protocol: 3, address: '00:00:00:00:00:00', interface: name })) return { index, s };
+	warn(`resource routing: cannot listen on ${name}: ${socket.error()}\n`);
+	s?.close();
+}
+
+function look_at_links() {
+	for (let name in [ ...conf.ifaces, 'lo' ]) {
+		let index = trim(readfile(`/sys/class/net/${name}/ifindex`) ?? '');
+		if (socks[name]?.index == index) continue;
+		socks[name]?.s?.close();
+		delete socks[name];
+		let s = index != '' ? listen(name, index) : null;
+		if (s) socks[name] = s;
+	}
+}
+
+// The addresses of the router: an answer of somebody else's DNS that only passes by is not ours.
+function look_at_addresses() {
+	let last;
+	own = {};
+	for (let line in split(readfile('/proc/net/fib_trie') ?? '', '\n')) {
+		let m = match(line, /-- ([0-9.]+)$/);
+		if (m) last = m[1];
+		else if (last && index(line, '/32 host LOCAL') >= 0) own[hexenc(join('', map(split(last, '.'), (b) => chr(+b))))] = true;
+	}
+	for (let line in split(readfile('/proc/net/if_inet6') ?? '', '\n')) if (length(line) > 32) own[substr(line, 0, 32)] = true;
+}
+
+function answer(s) {
+	let v6 = (ord(s) >> 4) == 6, at = v6 ? 40 : (ord(s) & 15) * 4;
+	let size = ord(s, at + 4) * 256 + ord(s, at + 5) - 8;
+	if (!own[v6 ? hexenc(substr(s, 8, 16)) : hexenc(substr(s, 12, 4))]) return null;
+	let message = substr(s, at + 8, size);
+	return parse(message, length(message) < size || !v6 && (ord(s, 6) & 0x20) != 0);
+}
+
+let wait = {}, tries = 0, ready = false, dirty = true, saved_at = -100;
+function save(t) {
+	mkdir('/var/run/tproxy-manager-resources', 0700);
+	let pid = split(readfile('/proc/self/stat') ?? '', ' ')[0];
+	writefile(STATE + '.new', `pid ${pid}\n` + state.dump());
+	rename(STATE + '.new', STATE);
+	dirty = state.news = false; saved_at = t;
+}
+function add(list) { for (let a in list) wait[a[0] + ' ' + a[1]] = a; }
+
+state.restore(readfile(STATE) ?? '', now());
+look_at_links(); look_at_addresses(); own_at = looked_at = now();
+ready = flush();
+save(now());
+
+while (true) {
+	let polled = socket.poll(length(wait) ? 1000 : 5000, ...map(values(socks), (l) => l.s));
+	let t = now(), full = false;
+	if (t - looked_at >= 5) {
+		looked_at = t;
+		current();
+		look_at_links();
+	}
+	for (let p in polled ?? []) {
+		if (!p[1]) continue;
+		for (let i = 0; i < 64; i++) {
+			let s = p[0].recv(SIZE, socket.MSG_DONTWAIT);
+			if (!length(s)) break;
+			if (t - own_at >= 10) { look_at_addresses(); own_at = t; }
+			let a = answer(s), touched = a && state.take(a, t);
+			if (a && touched == null) full = true;
+			else if (length(touched)) { add(touched); dirty = true; }
+		}
+	}
+	if (full) {
+		warn('resource routing: too many names of the dedicated networks, the engine decides for an hour\n');
+		wait = {}; ready = flush(); dirty = true;
+	}
+	// A name that is new at an address is on record before anything is let out.
+	if (dirty && t - saved_at >= (state.news ? 0 : 2) + state.count / 500) { state.prune(t); save(t); }
+	if (length(wait)) {
+		ready ||= flush();
+		// No table: TPROXY is off or being built. What is still valid comes with the next answer.
+		if (ready && update(values(wait)) || ++tries > 10) { wait = {}; tries = 0; }
+		else ready = false;
+	}
+}

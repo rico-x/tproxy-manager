@@ -110,6 +110,7 @@ check "a bit in ip rule"             "$(network '' '100: from all fwmark 0x80000
 check "a bit in a rule"              "$(network 'meta mark & 0x04000000 != 0x00000000 accept')" "134217728 33554432 16777216 61000 1073741824"
 check "the first queue is busy"      "$(network '' '' '61000 77 0 2 65531 0 0 1 1')" "134217728 67108864 33554432 61001 1073741824"
 check "all bits taken"               "$(network 'meta mark & 0xffffffff == 0x00000005 accept')" mark_conflict
+check "bits a rule keeps are free"   "$(network 'ct mark set ct mark & 0xf2ffffff | 0x02800000 accept')" "$(network 'ct mark set ct mark | 0x0f800000 accept' | sed 's/^mark_conflict$/none/')"
 check "rules for unmarked packets"   "$(network 'meta mark != 0x00000000 return')" mark_conflict
 check "iptables MARK"                "$(network 'xt target "MARK"')" mark_conflict
 check "zapret2 on our port"          "$(network 'tcp dport { 80, 443 } meta mark & 0x40000000 == 0x00000000 ct original packets 1-6 queue flags bypass to 300')" "$FREE"

@@ -1,0 +1,89 @@
+#!/usr/bin/lua
+-- Resource routing from a console. The page does the same through the same modules.
+local build = require "tproxy_manager.resource_build"
+local model = require "tproxy_manager.resource_model"
+local view = require "tproxy_manager.resource_text"
+local command = arg[1] or ""
+
+local function fail(errors)
+  for _, e in ipairs(errors) do io.stderr:write("error: " .. view.reason(e) .. "\n") end
+  os.exit(1)
+end
+local function reader()
+  local all = require("uci").cursor():get_all("tproxy-manager", "main") or {}
+  return function(k) return all[k] end
+end
+
+if command == "status" then
+  local a, damaged = build.applied()
+  if damaged then print("damaged"); os.exit(1) end
+  if not a then print("off"); os.exit(0) end
+  local gone = build.missing()
+  print("on")
+  print("generation=" .. a.numbers.gen)
+  print("policies=" .. #a.config.policies)
+  print("missing=" .. gone)
+  os.exit(gone == "" and 0 or 1)
+elseif command == "check" or command == "apply" then
+  local config, bad = build.load(arg[2])
+  if bad then fail(bad) end
+  if command == "check" then
+    local made, wrong = build.generate(config, reader())
+    if not made then fail(wrong) end
+    for _, w in ipairs(made.warnings) do print("note: " .. view.reason(w)) end
+    print("ok")
+    os.exit(0)
+  end
+  local safe = require "tproxy_manager.safe_apply"
+  config.rev = build.load().rev + 1
+  local t, code, why = safe.prepare({ resources = config })
+  if not t then
+    if type(why) == "table" then fail(why) end
+    io.stderr:write("error: " .. tostring(code) .. (why and why ~= "" and ": " .. safe.readable(why) or "") .. "\n")
+    os.exit(1)
+  end
+  for _, w in ipairs(t.warnings or {}) do print("note: " .. view.reason(w)) end
+  local ok
+  ok, code, why = safe.start(t.id)
+  if not ok then io.stderr:write("error: " .. tostring(code) .. "\n"); os.exit(1) end
+  print("id=" .. t.id)
+  print("The trial has started. Confirm it: /usr/libexec/tproxy-manager/safe-apply confirm " .. t.id)
+elseif command == "why" then
+  -- why <client> <address> [name] [tcp|udp] [mac]
+  local a = build.applied()
+  local config = a and a.config or build.load()
+  local out, bad = view.explain(config, build.geo(), { source = arg[2], address = arg[3], name = arg[4], proto = arg[5], mac = arg[6] })
+  if not out then fail(bad) end
+  print(out)
+elseif command == "geo-check" then
+  -- geo-check <new file> <its place>: only the files the rules are made from matter.
+  local dir, name = (arg[3] or ""):match("^(.*)/([^/]+)$")
+  if dir ~= build.assets() then os.exit(0) end
+  local ok, bad = build.geo_fits(arg[2], name)
+  if not ok then fail(bad) end
+elseif command == "remove" then
+  local ok, why = build.remove(reader())
+  if not ok then io.stderr:write("error: " .. tostring(why) .. "\n"); os.exit(1) end
+elseif command == "watch" then
+  os.exit(require("tproxy_manager.resource_watch").run())
+elseif command == "clean" then
+  require("tproxy_manager.resource_watch").clean()
+elseif command == "job" then
+  os.exit(require("tproxy_manager.resource_watch").job())
+elseif command == "import" then
+  local fh = arg[2] and io.open(arg[2], "rb")
+  local r, why = model.import(fh and fh:read("*a") or "")
+  if not r then fail({ { why } }) end
+  print(string.format("accepted %d, repeated %d, not supported %d, wrong %d", r.accepted, r.repeated, r.unsupported, #r.bad - r.unsupported))
+  for _, b in ipairs(r.bad) do print(string.format("line %d: %s: %s", b[1], b[2], view.reason({ b[3] }))) end
+else
+  io.stderr:write([[
+Usage: resources status                 whether everything of resource routing works
+       resources check [file]           whether the settings can be applied, changes nothing
+       resources apply [file]           starts a trial of the settings
+       resources why <client> <address> [name] [tcp|udp] [mac]
+                                        what would be done with a connection
+       resources import <file>          what a text list would become
+]])
+  os.exit(2)
+end

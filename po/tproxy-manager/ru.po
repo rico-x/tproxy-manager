@@ -3431,3 +3431,1014 @@ msgstr "Последняя смена"
 
 msgid "The history of checks is not available, nothing is changed."
 msgstr "История проверок недоступна, сервер не меняется."
+
+msgid "the settings file is too large"
+msgstr "файл настроек слишком большой"
+
+msgid "The page is out of date. Reload it."
+msgstr "Страница устарела. Обновите её."
+
+msgid "The request could not be handled, see the system log."
+msgstr "Запрос не удалось обработать, см. системный журнал."
+
+msgid "Resource routing"
+msgstr "Маршрутизация ресурсов"
+
+msgid "Add to a list"
+msgstr "Добавить в список"
+
+msgid "Works"
+msgstr "Работает"
+
+msgid "Off"
+msgstr "Выключено"
+
+msgid "Does not work completely"
+msgstr "Работает не полностью"
+
+msgid "Rules"
+msgstr "Правила"
+
+msgid "Lists"
+msgstr "Списки"
+
+msgid "Devices"
+msgstr "Устройства"
+
+msgid "Profiles of zapret2"
+msgstr "Профили zapret2"
+
+msgid "The first rule that matches decides. A rule \"only through the proxy\" always goes before the others, and what your engine config blocks stays blocked. What no rule matches goes as before."
+msgstr "Решает первое подходящее правило. Правило «только через прокси» всегда идёт раньше остальных, а то, что запрещено в конфиге ядра, остаётся запрещённым. Всё, что не попало ни в одно правило, идёт как раньше."
+
+msgid "Names, addresses and GEO categories. One list can be used by several rules."
+msgstr "Имена, адреса и категории GEO. Один список можно использовать в нескольких правилах."
+
+msgid "Without devices a rule works for everyone behind TPROXY."
+msgstr "Без устройств правило действует для всех за TPROXY."
+
+msgid "How zapret2 changes the first packets of a connection. The program is the zapret2 installed on the router."
+msgstr "Как zapret2 изменяет первые пакеты соединения. Используется программа zapret2, установленная на роутере."
+
+msgid "Add a rule"
+msgstr "Добавить правило"
+
+msgid "Add a list"
+msgstr "Добавить список"
+
+msgid "Add a device"
+msgstr "Добавить устройство"
+
+msgid "Add a profile"
+msgstr "Добавить профиль"
+
+msgid "Move up"
+msgstr "Выше"
+
+msgid "Move down"
+msgstr "Ниже"
+
+msgid "OK"
+msgstr "ОК"
+
+msgid "List"
+msgstr "Список"
+
+msgid "What to do"
+msgstr "Что делать"
+
+msgid "Profile"
+msgstr "Профиль"
+
+msgid "Where decided"
+msgstr "Где решается"
+
+msgid "Only for"
+msgstr "Только для"
+
+msgid "all devices"
+msgstr "все устройства"
+
+msgid "Entries"
+msgstr "Записи"
+
+msgid "Used by"
+msgstr "Где используется"
+
+msgid "On"
+msgstr "Вкл."
+
+msgid "Directly"
+msgstr "Напрямую"
+
+msgid "Only through zapret2"
+msgstr "Только через zapret2"
+
+msgid "Zapret2, the proxy in reserve"
+msgstr "Zapret2, прокси в резерве"
+
+msgid "Only through the proxy"
+msgstr "Только через прокси"
+
+msgid "Out through the provider, unchanged. If that does not work, the connection fails."
+msgstr "Через провайдера без изменений. Если так не работает, соединение не установится."
+
+msgid "Out through the provider with the profile. Without the handler the connection is refused: nothing goes unprocessed or through the proxy."
+msgstr "Через провайдера с профилем. Без обработчика в соединении отказано: ничего не уходит без обработки или через прокси."
+
+msgid "With the profile while it works, otherwise new connections go through the proxy."
+msgstr "С профилем, пока он работает, иначе новые соединения идут через прокси."
+
+msgid "Always through the proxy. Without it the connection is refused."
+msgstr "Всегда через прокси. Без него в соединении отказано."
+
+msgid "The resource will see the address of your provider."
+msgstr "Ресурс увидит адрес вашего провайдера."
+
+msgid "Address family"
+msgstr "Семейство адресов"
+
+msgid "any"
+msgstr "любое"
+
+msgid "Decide before TPROXY, by address"
+msgstr "Решать до TPROXY, по адресу"
+
+msgid "The traffic does not enter the local engine at all. Only for networks that belong to this resource alone: name them in the list as dedicated."
+msgstr "Трафик совсем не попадает в локальное ядро. Только для сетей, которые принадлежат одному этому ресурсу: укажите их в списке как выделенные."
+
+msgid "I confirm that these addresses carry nothing that must be blocked or go through the proxy"
+msgstr "Подтверждаю, что на этих адресах нет ничего, что должно быть запрещено или идти через прокси"
+
+msgid "before TPROXY"
+msgstr "до TPROXY"
+
+msgid "before TPROXY or in the engine"
+msgstr "до TPROXY или в ядре"
+
+msgid "in the engine"
+msgstr "в ядре"
+
+msgid "One entry in a line"
+msgstr "Одна запись в строке"
+
+msgid "example.com is this name only; domain:example.com adds its subdomains; also keyword:, regexp:, geosite:NAME, geoip:NAME, addresses and networks. ! in front takes an entry out of the list."
+msgstr "example.com — только это имя; domain:example.com — вместе с поддоменами; также keyword:, regexp:, geosite:ИМЯ, geoip:ИМЯ, адреса и сети. ! в начале исключает запись из списка."
+
+msgid "Dedicated networks"
+msgstr "Выделенные сети"
+
+msgid "Networks that carry only this resource, needed for decisions before TPROXY. * means that every address of the list is dedicated."
+msgstr "Сети, в которых находится только этот ресурс; нужны для решений до TPROXY. * означает, что все адреса списка выделенные."
+
+msgid "Also take addresses of these names from the DNS of this router"
+msgstr "Брать также адреса этих имён из DNS этого роутера"
+
+msgid "For decisions before TPROXY, only within the dedicated networks and only while the answer is valid. When a rule above goes by names or the config of Xray blocks something, the engine decides by the name instead. A client with a DNS of its own goes the usual way through the engine. Needs the package ucode-mod-socket."
+msgstr "Для решений до TPROXY, только внутри выделенных сетей и только пока действует ответ. Если правило выше работает по именам или конфиг Xray что-то запрещает, вместо этого решает ядро по имени. Клиент со своим DNS идёт обычным путём через ядро. Нужен пакет ucode-mod-socket."
+
+msgid "Check the text"
+msgstr "Проверить текст"
+
+msgid "Accepted: %a. Repeated: %r. Not supported: %u. Wrong: %w."
+msgstr "Принято: %a. Повторов: %r. Не поддерживается: %u. Ошибок: %w."
+
+msgid "Line"
+msgstr "Строка"
+
+msgid "Leave out the lines that were not accepted"
+msgstr "Пропустить непринятые строки"
+
+msgid "Take from a file"
+msgstr "Взять из файла"
+
+msgid "MAC addresses"
+msgstr "MAC-адреса"
+
+msgid "A MAC address stays with the device when its lease changes and covers its IPv6 addresses too. Some phones change it for each network."
+msgstr "MAC-адрес остаётся у устройства при смене аренды и охватывает и его адреса IPv6. Некоторые телефоны меняют его для каждой сети."
+
+msgid "Devices the router knows"
+msgstr "Устройства, известные роутеру"
+
+msgid "lease"
+msgstr "аренда"
+
+msgid "until"
+msgstr "до"
+
+msgid "Addresses now"
+msgstr "Адреса сейчас"
+
+msgid "Options of nfqws2"
+msgstr "Параметры nfqws2"
+
+msgid "Only --payload, --out-range, --blob and --lua-desync."
+msgstr "Только --payload, --out-range, --blob и --lua-desync."
+
+msgid "Strategies that helped links of the Watchdog"
+msgstr "Стратегии, которые помогли ссылкам Watchdog"
+
+msgid "TCP (TLS and HTTP)"
+msgstr "TCP (TLS и HTTP)"
+
+msgid "UDP (QUIC)"
+msgstr "UDP (QUIC)"
+
+msgid "Handles"
+msgstr "Обрабатывает"
+
+msgid "It is used by: %s. Choose something else there first."
+msgstr "Используется в: %s. Сначала выберите там другое."
+
+msgid "Add a list first."
+msgstr "Сначала добавьте список."
+
+msgid "Add a profile first."
+msgstr "Сначала добавьте профиль."
+
+msgid "Nothing here yet."
+msgstr "Пока ничего нет."
+
+msgid "Choose"
+msgstr "Выберите"
+
+msgid "Enter a name."
+msgstr "Введите имя."
+
+msgid "Resource routing is on"
+msgstr "Маршрутизация ресурсов включена"
+
+msgid "Prepare a trial"
+msgstr "Подготовить пробу"
+
+msgid "Discard the changes"
+msgstr "Отменить изменения"
+
+msgid "There are changes that the router does not have yet."
+msgstr "Есть изменения, которых ещё нет на роутере."
+
+msgid "Changes of this page that were not applied are shown again."
+msgstr "Показаны изменения этой страницы, которые не были применены."
+
+msgid "These settings can be applied. Nothing is changed yet."
+msgstr "Эти настройки можно применить. Пока ничего не изменено."
+
+msgid "Changes"
+msgstr "Изменения"
+
+msgid "Please note"
+msgstr "Обратите внимание"
+
+msgid "networks"
+msgstr "сетей"
+
+msgid "names"
+msgstr "имён"
+
+msgid "One moment…"
+msgstr "Секунду…"
+
+msgid "The router did not answer. Nothing was changed."
+msgstr "Роутер не ответил. Ничего не изменено."
+
+msgid "Why this way?"
+msgstr "Почему такой путь?"
+
+msgid "A forecast by the settings on this page. Nothing is sent."
+msgstr "Прогноз по настройкам на этой странице. Ничего не отправляется."
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "Name, if it is known"
+msgstr "Имя, если известно"
+
+msgid "Delete \"%s\"?"
+msgstr "Удалить «%s»?"
+
+msgid "zapret2 is not installed in /opt/zapret2: profiles cannot work."
+msgstr "zapret2 не установлен в /opt/zapret2: профили не могут работать."
+
+msgid "Checks and return"
+msgstr "Проверки и возврат"
+
+msgid "For rules with a reserve. Without a check a rule still uses its reserve when the handler stops."
+msgstr "Для правил с резервом. Без проверки правило всё равно переходит на резерв, когда обработчик остановился."
+
+msgid "Address to check"
+msgstr "Адрес проверки"
+
+msgid "An address of this resource that answers without signing in, without parameters. It is asked through zapret2 and, when that fails, through the proxy."
+msgstr "Адрес этого ресурса, который отвечает без входа, без параметров. Запрашивается через zapret2, а если не получилось — через прокси."
+
+msgid "Expected status"
+msgstr "Ожидаемый код ответа"
+
+msgid "Text in the right answer"
+msgstr "Текст в правильном ответе"
+
+msgid "Check this rule regularly"
+msgstr "Проверять это правило регулярно"
+
+msgid "Return to the profile by itself"
+msgstr "Возвращаться к профилю автоматически"
+
+msgid "Allow regular checks"
+msgstr "Разрешить регулярные проверки"
+
+msgid "At most 12 requests in 15 minutes for the whole router, and only for rules with a check. Off: nothing is asked in the background."
+msgstr "Не больше 12 запросов за 15 минут на весь роутер и только для правил с проверкой. Выключено: в фоне ничего не запрашивается."
+
+msgid "Allow rules to return to their profile by themselves"
+msgstr "Разрешить правилам автоматически возвращаться к профилю"
+
+msgid "After two successful checks and five minutes on the reserve. Off: the page only says that the profile works again."
+msgstr "После двух успешных проверок и пяти минут на резерве. Выключено: страница только сообщает, что профиль снова работает."
+
+msgid "Count the traffic"
+msgstr "Считать трафик"
+
+msgid "In memory only, for a day at most, gone after a restart. Nothing is sent anywhere."
+msgstr "Только в памяти, не дольше суток, пропадает после перезапуска. Никуда не отправляется."
+
+msgid "Show the names of resources"
+msgstr "Показывать имена ресурсов"
+
+msgid "Xray then writes the names of visited sites to the system log of the router. Without this there are addresses only and no recommendations."
+msgstr "Xray тогда пишет имена посещённых сайтов в системный журнал роутера. Без этого видны только адреса и нет рекомендаций."
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "through the profile"
+msgstr "через профиль"
+
+msgid "on the reserve"
+msgstr "на резерве"
+
+msgid "refused: no handler"
+msgstr "отказ: нет обработчика"
+
+msgid "the resource failed twice"
+msgstr "ресурс дважды не ответил"
+
+msgid "the handler does not run"
+msgstr "обработчик не работает"
+
+msgid "your choice"
+msgstr "ваш выбор"
+
+msgid "the profile works again"
+msgstr "профиль снова работает"
+
+msgid "it failed again after returning twice: return it by hand"
+msgstr "после двух возвратов снова сбой: верните вручную"
+
+msgid "no return for %s min"
+msgstr "без возврата ещё %s мин"
+
+msgid "next check in %s min"
+msgstr "следующая проверка через %s мин"
+
+msgid "Use the reserve"
+msgstr "Перейти на резерв"
+
+msgid "Return to the profile"
+msgstr "Вернуться к профилю"
+
+msgid "Traffic"
+msgstr "Трафик"
+
+msgid "Last hour"
+msgstr "Последний час"
+
+msgid "Up to 24 hours"
+msgstr "До 24 часов"
+
+msgid "Way"
+msgstr "Путь"
+
+msgid "Received"
+msgstr "Получено"
+
+msgid "Sent"
+msgstr "Отправлено"
+
+msgid "Rule"
+msgstr "Правило"
+
+msgid "Bytes of packets between the clients and the router, headers included. Every connection is counted once, by the way it really went."
+msgstr "Байты пакетов между клиентами и роутером вместе с заголовками. Каждое соединение учтено один раз, по пути, которым оно действительно прошло."
+
+msgid "Directly by a rule"
+msgstr "Напрямую по правилу"
+
+msgid "Through zapret2"
+msgstr "Через zapret2"
+
+msgid "Through the proxy"
+msgstr "Через прокси"
+
+msgid "Directly by the engine config"
+msgstr "Напрямую по конфигу ядра"
+
+msgid "Past TPROXY"
+msgstr "Мимо TPROXY"
+
+msgid "Way not known"
+msgstr "Путь неизвестен"
+
+msgid "Tunnel to the server, outside"
+msgstr "Туннель до сервера, снаружи"
+
+msgid "The tunnel is measured on the other side of the router. It holds the same data once more, encrypted: do not add it to the rest."
+msgstr "Туннель измеряется с другой стороны роутера. В нём те же данные ещё раз, в зашифрованном виде: не складывайте его с остальным."
+
+msgid "The server is given by name, so its connections are told by the port alone."
+msgstr "Сервер задан именем, поэтому его соединения определяются только по порту."
+
+msgid "Counted for %s min only."
+msgstr "Учтено только %s мин."
+
+msgid "There were more connections than can be counted: some are missing."
+msgstr "Соединений было больше, чем можно учесть: часть пропущена."
+
+msgid "The kernel does not count bytes (nf_conntrack_acct is 0). This setting is not changed from here."
+msgstr "Ядро системы не считает байты (nf_conntrack_acct равен 0). Отсюда эта настройка не меняется."
+
+msgid "The traffic is not counted because of an error, see the system log."
+msgstr "Трафик не считается из-за ошибки, см. системный журнал."
+
+msgid "Names are off: resources are shown by address."
+msgstr "Имена выключены: ресурсы показаны по адресам."
+
+msgid "No data yet."
+msgstr "Данных пока нет."
+
+msgid "others together"
+msgstr "остальные вместе"
+
+msgid "and %s more"
+msgstr "и ещё %s"
+
+msgid "Clear the history"
+msgstr "Очистить историю"
+
+msgid "Worth checking"
+msgstr "Стоит проверить"
+
+msgid "Resources that took at least 50 MiB through the proxy in three connections or more and have no rule that demands it. This is a reason to check, not a promise."
+msgstr "Ресурсы, которые получили через прокси не меньше 50 МиБ за три соединения или больше и для которых нет правила, требующего прокси. Это повод проверить, а не обещание."
+
+msgid "Check variants"
+msgstr "Проверить варианты"
+
+msgid "Hide"
+msgstr "Скрыть"
+
+msgid "Hidden: %s"
+msgstr "Скрыто: %s"
+
+msgid "Show again"
+msgstr "Показывать снова"
+
+msgid "The profile \"%s\" was proved by a check of this resource on this line."
+msgstr "Профиль «%s» подтверждён проверкой этого ресурса на этой линии."
+
+msgid "Make a rule"
+msgstr "Создать правило"
+
+msgid "Check variants for a resource"
+msgstr "Проверить варианты для ресурса"
+
+msgid "Asks one address through the proxy, then in the ways you allow, and stops at the first that works twice. At most 12 requests, a minute and 2 MiB. No rule is changed."
+msgstr "Запрашивает один адрес через прокси, затем разрешёнными вами путями и останавливается на первом, который сработал дважды. Не больше 12 запросов, минуты и 2 МиБ. Правила не меняются."
+
+msgid "Also try directly, without zapret2"
+msgstr "Попробовать также напрямую, без zapret2"
+
+msgid "The resource may see the address of my provider"
+msgstr "Ресурс может увидеть адрес моего провайдера"
+
+msgid "Start the check"
+msgstr "Начать проверку"
+
+msgid "A check is running…"
+msgstr "Идёт проверка…"
+
+msgid "It works directly, zapret2 is not needed."
+msgstr "Работает напрямую, zapret2 не нужен."
+
+msgid "The profile \"%s\" works: two new connections in a row."
+msgstr "Профиль «%s» работает: два новых соединения подряд."
+
+msgid "None of the tried ways works; through the proxy it does."
+msgstr "Ни один из проверенных путей не работает, через прокси работает."
+
+msgid "The resource does not give the expected answer through the proxy either: nothing can be said about the rest."
+msgstr "Ресурс и через прокси не даёт ожидаемого ответа: об остальных путях ничего сказать нельзя."
+
+msgid "Not enough data."
+msgstr "Недостаточно данных."
+
+msgid "Stopped."
+msgstr "Остановлено."
+
+msgid "the limit of requests or time is used up"
+msgstr "исчерпан предел запросов или времени"
+
+msgid "a rule demands the proxy for this resource"
+msgstr "правило требует прокси для этого ресурса"
+
+msgid "the name leads to a private address or to the router"
+msgstr "имя ведёт на частный адрес или на роутер"
+
+msgid "the name has no address"
+msgstr "у имени нет адреса"
+
+msgid "a trial of settings is going on"
+msgstr "идёт проба настроек"
+
+msgid "the Watchdog is working"
+msgstr "работает Watchdog"
+
+msgid "too little free memory"
+msgstr "слишком мало свободной памяти"
+
+msgid "there are no profiles for TCP"
+msgstr "нет профилей для TCP"
+
+msgid "there is no way through the proxy to compare with"
+msgstr "нет пути через прокси для сравнения"
+
+msgid "another answer than expected"
+msgstr "ответ не такой, как ожидался"
+
+msgid "the resource limits the number of requests"
+msgstr "ресурс ограничивает число запросов"
+
+msgid "the resource wants a sign-in"
+msgstr "ресурс требует входа"
+
+msgid "the packets were not seen on the way"
+msgstr "пакеты не замечены на этом пути"
+
+msgid "Add %s to the list"
+msgstr "Добавить %s в список"
+
+msgid "a new list"
+msgstr "новый список"
+
+msgid "The rules work for clients of these interfaces: %s"
+msgstr "Правила действуют для клиентов этих интерфейсов: %s"
+
+msgid "This page needs JavaScript. From a console: /usr/libexec/tproxy-manager/resources"
+msgstr "Для этой страницы нужен JavaScript. Из консоли: /usr/libexec/tproxy-manager/resources"
+
+msgid "The engine was not changed, the applied rules need it: %s"
+msgstr "Ядро не изменено, оно нужно применённым правилам: %s"
+
+msgid "write domain:example.com for a name with everything under it"
+msgstr "для имени со всеми поддоменами пишите domain:example.com"
+
+msgid "not a valid name"
+msgstr "неверное имя"
+
+msgid "not a valid address"
+msgstr "неверный адрес"
+
+msgid "not a valid mask"
+msgstr "неверная маска"
+
+msgid "the address has bits outside its mask"
+msgstr "в адресе есть биты за пределами маски"
+
+msgid "this would match every address"
+msgstr "сюда попали бы все адреса"
+
+msgid "too long"
+msgstr "слишком длинно"
+
+msgid "not a valid GEO category"
+msgstr "неверная категория GEO"
+
+msgid "a keyword needs at least three letters or digits"
+msgstr "для ключевого слова нужно не меньше трёх букв или цифр"
+
+msgid "this expression is too general or too long"
+msgstr "это выражение слишком общее или слишком длинное"
+
+msgid "not a valid list id"
+msgstr "неверный идентификатор списка"
+
+msgid "this form is not supported"
+msgstr "такая форма не поддерживается"
+
+msgid "only names, addresses and categories can be excluded"
+msgstr "исключать можно только имена, адреса и категории"
+
+msgid "the text is too large"
+msgstr "текст слишком большой"
+
+msgid "the list has too many entries"
+msgstr "в списке слишком много записей"
+
+msgid "the lists have more than %s entries together"
+msgstr "в списках вместе больше %s записей"
+
+msgid "the file is damaged or was made by another version"
+msgstr "файл повреждён или создан другой версией"
+
+msgid "too many items, the limit is %s"
+msgstr "слишком много элементов, предел %s"
+
+msgid "a wrong or repeated id"
+msgstr "неверный или повторяющийся идентификатор"
+
+msgid "wrong entry: %s"
+msgstr "неверная запись: %s"
+
+msgid "wrong dedicated network: %s"
+msgstr "неверная выделенная сеть: %s"
+
+msgid "the list is empty"
+msgstr "список пуст"
+
+msgid "wrong address of the device: %s"
+msgstr "неверный адрес устройства: %s"
+
+msgid "wrong MAC address of the device: %s"
+msgstr "неверный MAC-адрес устройства: %s"
+
+msgid "the device has too many addresses"
+msgstr "у устройства слишком много адресов"
+
+msgid "the device has no address"
+msgstr "у устройства нет адреса"
+
+msgid "the options of the profile are not accepted (%s)"
+msgstr "параметры профиля не приняты (%s)"
+
+msgid "choose TCP, UDP or both for the profile"
+msgstr "выберите для профиля TCP, UDP или оба"
+
+msgid "unknown mode"
+msgstr "неизвестный режим"
+
+msgid "the list does not exist"
+msgstr "список не существует"
+
+msgid "the device does not exist"
+msgstr "устройство не существует"
+
+msgid "the profile does not exist"
+msgstr "профиль не существует"
+
+msgid "the control address is not valid; parameters are not allowed"
+msgstr "неверный адрес проверки; параметры не допускаются"
+
+msgid "the expected status is not valid"
+msgstr "неверный ожидаемый код ответа"
+
+msgid "give a text the right answer contains: a status alone proves nothing"
+msgstr "укажите текст, который есть в правильном ответе: один код ничего не доказывает"
+
+msgid "the list includes itself"
+msgstr "список включает сам себя"
+
+msgid "an included list has exclusions of its own"
+msgstr "у вложенного списка есть свои исключения"
+
+msgid "names cannot be excluded from keywords and expressions exactly"
+msgstr "имена нельзя точно исключить из ключевых слов и выражений"
+
+msgid "too many excluded names"
+msgstr "слишком много исключённых имён"
+
+msgid "names and addresses exclude each other in one list; split it into a list of names and a list of addresses"
+msgstr "имена и адреса в одном списке исключают друг друга; разделите его на список имён и список адресов"
+
+msgid "nothing is left of the list after the exclusions"
+msgstr "после исключений в списке ничего не осталось"
+
+msgid "the GEO file is missing (%s)"
+msgstr "нет файла GEO (%s)"
+
+msgid "the GEO file is damaged (%s)"
+msgstr "файл GEO повреждён (%s)"
+
+msgid "the GEO file has no category %s"
+msgstr "в файле GEO нет категории %s"
+
+msgid "the category %s is too large"
+msgstr "категория %s слишком большая"
+
+msgid "the category %s means everything except its networks"
+msgstr "категория %s означает всё, кроме её сетей"
+
+msgid "the category %s is empty"
+msgstr "категория %s пуста"
+
+msgid "no rule is switched on"
+msgstr "не включено ни одно правило"
+
+msgid "the profile does not handle %s"
+msgstr "профиль не обрабатывает %s"
+
+msgid "the active engine cannot do this (%s); such rules need Xray, the others work with addresses before TPROXY only"
+msgstr "активное ядро этого не умеет (%s); для таких правил нужен Xray, с остальными ядрами работают только адреса до TPROXY"
+
+msgid "IPv6 does not go through TPROXY, so the resource would be reached directly; switch IPv6 on in TPROXY or limit the rule to IPv4"
+msgstr "IPv6 не идёт через TPROXY, поэтому ресурс был бы доступен напрямую; включите IPv6 в TPROXY или ограничьте правило IPv4"
+
+msgid "IPv6 does not go through TPROXY, so the rule would never work"
+msgstr "IPv6 не идёт через TPROXY, поэтому правило никогда не сработает"
+
+msgid "%s is excluded from TPROXY and would go out directly; remove the exclusion first"
+msgstr "%s исключён из TPROXY и ушёл бы напрямую; сначала уберите исключение"
+
+msgid "all addresses of the rule are excluded from TPROXY (%s)"
+msgstr "все адреса правила исключены из TPROXY (%s)"
+
+msgid "flow offloading is on: packets would go past the handler. Switch it off or let the rule work in the engine"
+msgstr "включено ускорение потоков: пакеты пройдут мимо обработчика. Выключите его или пусть правило работает в ядре"
+
+msgid "a decision before TPROXY needs addresses in the list"
+msgstr "для решения до TPROXY в списке нужны адреса"
+
+msgid "%s is not among the dedicated networks of the list; a shared address would let other resources out as well"
+msgstr "%s нет среди выделенных сетей списка; через общий адрес напрямую вышли бы и другие ресурсы"
+
+msgid "%s belongs to the addresses a DNS of an engine may give out instead of the real ones"
+msgstr "%s относится к адресам, которые DNS ядра может выдавать вместо настоящих"
+
+msgid "a list that must use the proxy (%s) is told by names, which are not seen before TPROXY; confirm that these addresses carry nothing protected or blocked"
+msgstr "список, которому нужен прокси (%s), определяется по именам, а до TPROXY они не видны; подтвердите, что на этих адресах нет ничего защищённого или запрещённого"
+
+msgid "the config of Xray blocks some resources, which is not seen before TPROXY; confirm that these addresses carry nothing protected or blocked"
+msgstr "конфиг Xray запрещает некоторые ресурсы, а до TPROXY этого не видно; подтвердите, что на этих адресах нет ничего защищённого или запрещённого"
+
+msgid "the config of Xray blocks %s"
+msgstr "конфиг Xray запрещает %s"
+
+msgid "answers of the DNS cannot be read: the package ucode-mod-socket is not installed"
+msgstr "ответы DNS нельзя прочитать: не установлен пакет ucode-mod-socket"
+
+msgid "a list with exclusions of names cannot take addresses from the DNS"
+msgstr "список с исключёнными именами не может брать адреса из DNS"
+
+msgid "the list has no names to take addresses for: patterns do not count"
+msgstr "в списке нет имён, для которых можно брать адреса: шаблоны не считаются"
+
+msgid "patterns of the list are not used for addresses from the DNS, such names are decided in the engine"
+msgstr "шаблоны списка не используются для адресов из DNS, такие имена решаются в ядре"
+
+msgid "answers of the DNS are used only within dedicated networks, name them"
+msgstr "ответы DNS используются только внутри выделенных сетей, укажите их"
+
+msgid "no more than %s profiles can work at once"
+msgstr "одновременно может работать не больше %s профилей"
+
+msgid "too many combinations of devices, families and addresses (%s)"
+msgstr "слишком много сочетаний устройств, семейств и адресов (%s)"
+
+msgid "the config of Xray could not be read: %s"
+msgstr "не удалось прочитать конфиг Xray: %s"
+
+msgid "Xray has no TPROXY input for %s on the port from the settings"
+msgstr "в Xray нет входа TPROXY для %s на порту из настроек"
+
+msgid "the TPROXY input of Xray for %s has no tag"
+msgstr "у входа TPROXY в Xray для %s нет тега"
+
+msgid "names are not recognised for %s: switch sniffing on in the TPROXY input of Xray (http and tls for TCP, quic for UDP)"
+msgstr "имена не распознаются для %s: включите sniffing на входе TPROXY в Xray (http и tls для TCP, quic для UDP)"
+
+msgid "the config of Xray already uses the name %s"
+msgstr "в конфиге Xray уже используется имя %s"
+
+msgid "the first output of Xray has no tag"
+msgstr "у первого выхода Xray нет тега"
+
+msgid "Xray has no output named proxy that leads to a server"
+msgstr "в Xray нет выхода с именем proxy, ведущего на сервер"
+
+msgid "switching to the reserve needs the management socket of Xray, which the config does not have"
+msgstr "для перехода на резерв нужен управляющий сокет Xray, а его нет в конфиге"
+
+msgid "in the rules of Xray a blocking rule comes after an allowing one (rules %s); move the blocking rules to the beginning"
+msgstr "в правилах Xray запрещающее правило стоит после разрешающего (правила %s); перенесите запрещающие правила в начало"
+
+msgid "domainStrategy IPIfNonMatch does not go together with a list of names that must use the proxy; use AsIs or IPOnDemand"
+msgstr "domainStrategy IPIfNonMatch несовместим со списком имён, которым нужен прокси; используйте AsIs или IPOnDemand"
+
+msgid "Xray does not accept the result: %s"
+msgstr "Xray не принимает результат: %s"
+
+msgid "nft does not accept the rules: %s"
+msgstr "nft не принимает правила: %s"
+
+msgid "zapret2 is not installed in /opt/zapret2"
+msgstr "zapret2 не установлен в /opt/zapret2"
+
+msgid "the kernel module for packet queues is not loaded (kmod-nft-queue)"
+msgstr "не загружен модуль ядра системы для очередей пакетов (kmod-nft-queue)"
+
+msgid "too little free memory (%s KB)"
+msgstr "слишком мало свободной памяти (%s КБ)"
+
+msgid "nfqws2 does not accept the options of the profile"
+msgstr "nfqws2 не принимает параметры профиля"
+
+msgid "another program changes the marks of connections: %s"
+msgstr "другая программа меняет метки соединений: %s"
+
+msgid "not enough free bits in packet marks (%s)"
+msgstr "не хватает свободных битов в метках пакетов (%s)"
+
+msgid "another program sends these packets to its own queue: %s"
+msgstr "другая программа отправляет эти пакеты в свою очередь: %s"
+
+msgid "no free packet queue"
+msgstr "нет свободной очереди пакетов"
+
+msgid "no free port"
+msgstr "нет свободного порта"
+
+msgid "TPROXY is stopped; start it first"
+msgstr "TPROXY остановлен; сначала запустите его"
+
+msgid "not a valid client or address"
+msgstr "неверный клиент или адрес"
+
+msgid "the settings were changed elsewhere since this page was opened; reload it and repeat your changes"
+msgstr "настройки изменены в другом месте после открытия этой страницы; обновите её и повторите свои изменения"
+
+msgid "the record of what is applied is damaged; apply the settings again"
+msgstr "запись о применённых настройках повреждена; примените настройки заново"
+
+msgid "the rules for the router would change as well; open Resource routing and apply them there"
+msgstr "изменились бы и правила роутера; откройте «Маршрутизация ресурсов» и примените их там"
+
+msgid "resource routing does not work now; apply the settings first"
+msgstr "маршрутизация ресурсов сейчас не работает; сначала примените настройки"
+
+msgid "confirm that the resource may see the address of your provider"
+msgstr "подтвердите, что ресурс может увидеть адрес вашего провайдера"
+
+msgid "%s could not be written"
+msgstr "не удалось записать %s"
+
+msgid "a category that goes out directly has grown a lot (%s); switch its rule off, update, and look at the rule again"
+msgstr "категория, которая идёт напрямую, сильно выросла (%s); выключите её правило, обновите файл и проверьте правило ещё раз"
+
+msgid "the profile does not handle TCP: such connections use the reserve, or are refused without one"
+msgstr "профиль не обрабатывает TCP: такие соединения идут на резерв, а без него получают отказ"
+
+msgid "the profile does not handle UDP: such connections use the reserve, or are refused without one"
+msgstr "профиль не обрабатывает UDP: такие соединения идут на резерв, а без него получают отказ"
+
+msgid "%s is excluded from TPROXY, the rule does not reach it"
+msgstr "%s исключён из TPROXY, правило до него не доходит"
+
+msgid "the rule does not cover IPv%s, there everything is as before"
+msgstr "правило не охватывает IPv%s, там всё как раньше"
+
+msgid "ports excluded in TPROXY go out directly, also to this resource"
+msgstr "порты, исключённые в TPROXY, идут напрямую, в том числе к этому ресурсу"
+
+msgid "devices that TPROXY leaves out reach this resource directly"
+msgstr "устройства, которые TPROXY не обрабатывает, обращаются к этому ресурсу напрямую"
+
+msgid "addresses are decided before TPROXY, earlier than the names of the rule %s"
+msgstr "адреса решаются до TPROXY, раньше имён правила %s"
+
+msgid "its addresses from the DNS are not used before TPROXY: the rule %s goes by names and comes first, the engine decides by the name of each connection"
+msgstr "адреса из DNS не используются до TPROXY: правило %s работает по именам и идёт раньше, решает ядро по имени каждого соединения"
+
+msgid "its addresses from the DNS are not used before TPROXY: the config of Xray blocks %s, the engine decides by the name of each connection"
+msgstr "адреса из DNS не используются до TPROXY: конфиг Xray запрещает %s, решает ядро по имени каждого соединения"
+
+msgid "the resource will see the address of your provider"
+msgstr "ресурс увидит адрес вашего провайдера"
+
+msgid "the device %s is known by its address only; if the router gives that address to another device, the permission goes with it. A MAC address is safer"
+msgstr "устройство %s известно только по адресу; если роутер отдаст этот адрес другому устройству, разрешение перейдёт к нему. MAC-адрес надёжнее"
+
+msgid "a connection that does not tell its name cannot be told from a protected one: it goes to the proxy, also where the config of Xray would let it out directly"
+msgstr "соединение, которое не сообщает имя, нельзя отличить от защищённого: оно идёт через прокси, даже если конфиг Xray выпустил бы его напрямую"
+
+msgid "directly"
+msgstr "напрямую"
+
+msgid "directly through zapret2"
+msgstr "напрямую через zapret2"
+
+msgid "through the proxy"
+msgstr "через прокси"
+
+msgid "refused"
+msgstr "отказ"
+
+msgid "as without resource routing"
+msgstr "как без маршрутизации ресурсов"
+
+msgid "Reserve"
+msgstr "Резерв"
+
+msgid "none, the connection is refused"
+msgstr "нет, в соединении отказано"
+
+msgid "Decided"
+msgstr "Где решено"
+
+msgid "on the router, before TPROXY"
+msgstr "на роутере, до TPROXY"
+
+msgid "in the engine, after its blocking rules"
+msgstr "в ядре, после его запрещающих правил"
+
+msgid "by nobody"
+msgstr "никем"
+
+msgid "Protected"
+msgstr "Защита"
+
+msgid "the name is unknown and may belong to the rule %s"
+msgstr "имя неизвестно и может относиться к правилу %s"
+
+msgid "Excluded from"
+msgstr "Исключено из"
+
+msgid "Cannot be told"
+msgstr "Нельзя определить"
+
+msgid "This is"
+msgstr "Это"
+
+msgid "a forecast from the settings, not an observation"
+msgstr "прогноз по настройкам, а не наблюдение"
+
+msgid "Device"
+msgstr "Устройство"
+
+msgid "Resource routing is switched on"
+msgstr "Маршрутизация ресурсов включена"
+
+msgid "Resource routing is switched off"
+msgstr "Маршрутизация ресурсов выключена"
+
+msgid "Counting of traffic"
+msgstr "Подсчёт трафика"
+
+msgid "Names of resources in the log of Xray"
+msgstr "Имена ресурсов в журнале Xray"
+
+msgid "Regular checks"
+msgstr "Регулярные проверки"
+
+msgid "used by"
+msgstr "используется в"
+
+msgid "The order of the rules"
+msgstr "Порядок правил"
+
+msgid "The saved settings cannot be read:"
+msgstr "Сохранённые настройки не читаются:"
+
+msgid "Not everything works. What must not go directly is refused."
+msgstr "Работает не всё. Тому, что не должно идти напрямую, отказано."
+
+msgid "The saved settings differ from those that work. Apply them."
+msgstr "Сохранённые настройки отличаются от работающих. Примените их."
+
+msgid "The config of Xray has changed since. Press \"Apply config\" on its page: until then its rules here are the earlier ones."
+msgstr "Конфиг Xray с тех пор изменился. Нажмите «Применить конфиг» на его странице: до этого в нём действуют прежние правила."
+
+msgid "The settings of TPROXY have changed since. Apply the rules again."
+msgstr "Настройки TPROXY с тех пор изменились. Примените правила заново."
+
+msgid "The GEO files have been updated since. Addresses decided before TPROXY are the earlier ones until the rules are applied again."
+msgstr "Файлы GEO с тех пор обновились. Для решений до TPROXY используются прежние адреса, пока правила не применены заново."
+
+msgid "The settings are saved and do not work yet. Apply them."
+msgstr "Настройки сохранены, но ещё не работают. Примените их."
+
+msgid "The rules of resource routing cannot work with these settings. Nothing was changed."
+msgstr "С этими настройками правила маршрутизации ресурсов не могут работать. Ничего не изменено."
+
+msgid "resource routing did not start or stopped working"
+msgstr "маршрутизация ресурсов не запустилась или перестала работать"
+
+msgid "The rules of resource routing are made anew for these settings"
+msgstr "Правила маршрутизации ресурсов создаются заново для этих настроек"
+
+msgid "not switched yet, trying again"
+msgstr "ещё не переключено, повторяю попытку"
+
+msgid "another check is still going on"
+msgstr "другая проверка ещё идёт"
+
+msgid "Only Xray tells which way it has chosen. With another engine the way of what went into the engine is not known."
+msgstr "Только Xray сообщает, какой путь он выбрал. С другим ядром путь того, что вошло в ядро, неизвестен."

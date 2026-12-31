@@ -73,6 +73,13 @@ fi
 chmod +x /etc/init.d/tproxy-manager-recover /usr/libexec/tproxy-manager/safe-apply 2>/dev/null || true
 /etc/init.d/tproxy-manager-recover enable >/dev/null 2>&1 || logger -t "$LOGTAG" "enable of the settings recovery failed (ignored)"
 
+# 3.5) Маршрутизация ресурсов: таблица и обработчики новой версии, если правила применены.
+chmod +x /etc/init.d/tproxy-manager-resources /usr/libexec/tproxy-manager/resources 2>/dev/null || true
+if [ -s /etc/tproxy-manager/resources/applied.json ]; then
+  /etc/init.d/tproxy-manager-resources enable >/dev/null 2>&1 || true
+  /etc/init.d/tproxy-manager-resources restart >/dev/null 2>&1 || logger -t "$LOGTAG" "resource routing start failed (ignored)"
+fi
+
 # 4) Перехват трафика.
 #    Обновление сохраняет состояние: включённый перехват применяется заново новой
 #    версией, выключенный остаётся выключенным.

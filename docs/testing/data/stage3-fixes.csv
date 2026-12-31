@@ -1,0 +1,195 @@
+system,id,case,before 26.12.105,after 26.12.112,ways seen before,ways seen after,what was wrong
+24.10.8,N01,"nothing protected: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+24.10.8,N01,nothing protected: and with the rule taken away,PASS,PASS,,,
+24.10.8,N01,nothing protected: before any answer the name under an exact one goes to the proxy,PASS,PASS,remote,remote,
+24.10.8,N01,"with protected names, the name under it must use the proxy: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+24.10.8,N01,"with protected names, the name under it must use the proxy: and with the rule taken away",PASS,PASS,,,
+24.10.8,N01,"with protected names, the name under it must use the proxy: before any answer the name under an exact one goes to the proxy",PASS,PASS,remote,remote,
+24.10.8,N01,"with protected names, the name under it must use the proxy: not one packet of it went past the proxy all the time",FAIL,PASS,"{'direct': 76, 'remote': 10}",{'remote': 58},another exit
+24.10.8,N01,"with protected names: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+24.10.8,N01,with protected names: and with the rule taken away,PASS,PASS,,,
+24.10.8,N01,with protected names: before any answer the name under an exact one goes to the proxy,PASS,PASS,remote,remote,
+24.10.8,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,"nothing protected: full:other.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for domain:shared-a.example, asked for shared-a.example, www.shared-a.example: refused",PASS,PASS,refused,refused,
+24.10.8,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for www.shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+24.10.8,N02,"with protected names: full:other.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for domain:shared-a.example, asked for shared-a.example, www.shared-a.example: refused",PASS,PASS,refused,refused,
+24.10.8,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for www.shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+24.10.8,N03,nothing protected: a zone covers the names under it,PASS,PASS,direct direct early,direct direct early,
+24.10.8,N03,"nothing protected: the first connection was decided in Xray, the next ones before it",PASS,PASS,direct direct early,direct direct early,
+24.10.8,N03,"with protected names: a protected name in the zone goes to the proxy, its neighbours directly",FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N03,with protected names: a zone covers the names under it,PASS,PASS,direct direct early,direct,
+24.10.8,N03,with protected names: and not one packet of it went past the proxy,FAIL,PASS,"{'direct': 12, 'remote': 2}",{'remote': 14},another exit
+24.10.8,N03,"with protected names: the first connection was decided in Xray, the next ones too, some names are protected",FAIL,PASS,direct direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N04,nothing protected: a zone of the category covers the names under it,PASS,PASS,direct early,direct early,
+24.10.8,N04,nothing protected: the name under an exact one of a category goes to the proxy,FAIL,PASS,direct early,remote,another exit
+24.10.8,N04,with protected names: a zone of the category covers the names under it,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N04,with protected names: the name under an exact one of a category goes to the proxy,FAIL,PASS,direct early,remote,another exit
+24.10.8,N05,"nothing protected: a common address, asked for shared-a.example then www.shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N05,"nothing protected: a common address, asked for www.shared-a.example then shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N05,"with protected names: a common address, asked for shared-a.example then www.shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N05,"with protected names: a common address, asked for www.shared-a.example then shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N05,"with protected names: secret.example must use the proxy, only its neighbour was asked for, nothing confirmed: remote",PASS,PASS,remote,remote,
+24.10.8,N05,"with protected names: secret.example must use the proxy, only its neighbour was asked for: remote",FAIL,PASS,direct early,remote,another exit
+24.10.8,N05,"with protected names: www.shared-a.example must use the proxy, only its neighbour was asked for, nothing confirmed: remote",PASS,PASS,remote,remote,
+24.10.8,N05,"with protected names: www.shared-a.example must use the proxy, only its neighbour was asked for: remote",FAIL,PASS,direct early,remote,another exit
+24.10.8,N06,nothing protected: another name at the old address goes to the proxy,FAIL,PASS,direct early,remote,another exit
+24.10.8,N06,"nothing protected: the address changed, the old one is taken out",FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,N06,nothing protected: the new address works,PASS,PASS,,,
+24.10.8,N06,with protected names: another name at the old address goes to the proxy,FAIL,PASS,direct early,remote,another exit
+24.10.8,N06,"with protected names: the address changed, the old one is taken out",FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,N06,with protected names: the new address works,FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,N07,nothing protected: the answer has run out and nobody asked again,FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N07,nothing protected: works while the answer is valid,PASS,PASS,,,
+24.10.8,N07,with protected names: the answer has run out and nobody asked again,FAIL,PASS,direct early,remote direct,another exit
+24.10.8,N07,with protected names: works while the answer is valid,FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,N08,nothing protected: a name with another one behind it (CNAME) lives as long as the shorter answer,FAIL,PASS,direct early,direct early remote,another exit
+24.10.8,N08,nothing protected: an address outside of the dedicated networks,FAIL,PASS,direct remote,direct remote,"the same exits, another place or life of the permission"
+24.10.8,N08,nothing protected: an answer that must not be kept (TTL 0) lets nothing out,FAIL,PASS,direct early,direct remote,another exit
+24.10.8,N08,nothing protected: the name does not exist any more,FAIL,PASS,direct early,direct early remote,another exit
+24.10.8,N08,with protected names: a name with another one behind it (CNAME) lives as long as the shorter answer,FAIL,PASS,direct early,direct remote,another exit
+24.10.8,N08,with protected names: an address outside of the dedicated networks,FAIL,PASS,direct remote,direct remote,"the same exits, another place or life of the permission"
+24.10.8,N08,with protected names: an answer that must not be kept (TTL 0) lets nothing out,FAIL,PASS,direct early,direct remote,another exit
+24.10.8,N08,with protected names: the name does not exist any more,FAIL,PASS,direct early,direct remote,another exit
+24.10.8,N09,nothing protected: an address written in the list does not depend on the DNS,PASS,PASS,direct early remote,direct early remote,
+24.10.8,N09,nothing protected: asked again in time: it goes on,PASS,PASS,direct early,direct early,
+24.10.8,N09,nothing protected: several addresses of one name,PASS,PASS,direct early,direct early,
+24.10.8,N09,"nothing protected: two lists, each with its own address",PASS,PASS,direct early split early,direct early split early,
+24.10.8,N09,nothing protected: two names at one address: the end of one leaves the other,PASS,PASS,direct early,direct early,
+24.10.8,N09,with protected names: an address written in the list does not depend on the DNS,PASS,PASS,direct early remote,direct early remote,
+24.10.8,N09,with protected names: asked again in time: it goes on,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N09,with protected names: several addresses of one name,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N09,"with protected names: two lists, each with its own address",FAIL,PASS,direct early split early,direct split,"the same exits, another place or life of the permission"
+24.10.8,N09,with protected names: two names at one address: the end of one leaves the other,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N10,nothing protected: a connection that is open goes on after its answer has run out,PASS,PASS,,,
+24.10.8,N10,nothing protected: and a new one of another name does not follow it,FAIL,PASS,direct early,remote,another exit
+24.10.8,N10,with protected names: a connection that is open goes on after its answer has run out,PASS,PASS,,,
+24.10.8,N10,with protected names: and a new one of another name does not follow it,FAIL,PASS,direct early,remote,another exit
+24.10.8,N11,"nothing protected: TPROXY was built anew: safe at once, early after the next answer",PASS,PASS,direct direct early,direct direct early,
+24.10.8,N11,"nothing protected: the DNS server was restarted, the answer is still valid",PASS,PASS,direct early remote,direct early remote,
+24.10.8,N11,"with protected names: TPROXY was built anew: safe at once, early after the next answer",FAIL,PASS,direct direct early,direct,"the same exits, another place or life of the permission"
+24.10.8,N11,"with protected names: the DNS server was restarted, the answer is still valid",FAIL,PASS,direct early remote,direct remote,"the same exits, another place or life of the permission"
+24.10.8,N12,nothing protected: a trial with the exact name alone: the name under it goes to the proxy at once,PASS,PASS,remote,remote,
+24.10.8,N12,nothing protected: refused: the zone works as before,FAIL,PASS,remote direct,remote direct early,"the same exits, another place or life of the permission"
+24.10.8,N12,nothing protected: switched off as a whole: nothing of it is left,PASS,PASS,,,
+24.10.8,N12,nothing protected: the rule is switched off: the usual way,PASS,PASS,remote,remote,
+24.10.8,N12,with protected names: a trial with the exact name alone: the name under it goes to the proxy at once,PASS,PASS,remote,remote,
+24.10.8,N12,with protected names: refused: the zone works as before,PASS,PASS,remote direct,remote direct,
+24.10.8,N12,with protected names: switched off as a whole: nothing of it is left,PASS,PASS,,,
+24.10.8,N12,with protected names: the rule is switched off: the usual way,PASS,PASS,remote,remote,
+24.10.8,R08,a CNAME out of them neither,FAIL,PASS,direct,direct,"the same exits, another place or life of the permission"
+24.10.8,R08,"a name the config of Xray blocks cannot be let out before it, nothing has changed",PASS,PASS,,,
+24.10.8,R08,an answer outside of the dedicated networks lets nothing out,FAIL,PASS,remote direct early,remote,another exit
+24.10.8,R08,an answer: both families are in the sets,PASS,PASS,,,
+24.10.8,R08,for no longer than the answer is valid (60 s),FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,R08,"names that must use the proxy come first: applied, with the reason why the engine decides",FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,R08,nothing asked yet: decided in the engine by the name,PASS,PASS,direct,direct,
+24.10.8,R08,"now decided before TPROXY, the engine does not see it",PASS,PASS,direct early,direct early,
+24.10.8,R08,switched off: the settings of the DNS server are as before,PASS,PASS,,,
+24.10.8,R08,"the DNS server: the same process, the same settings",FAIL,PASS,,,"the same exits, another place or life of the permission"
+24.10.8,R08,the engine decides by the name also after the answer,FAIL,PASS,direct early refused,direct remote refused,another exit
+25.12.7,N01,"nothing protected: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+25.12.7,N01,nothing protected: and with the rule taken away,PASS,PASS,,,
+25.12.7,N01,nothing protected: before any answer the name under an exact one goes to the proxy,PASS,PASS,remote,remote,
+25.12.7,N01,"with protected names, the name under it must use the proxy: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+25.12.7,N01,"with protected names, the name under it must use the proxy: and with the rule taken away",PASS,PASS,,,
+25.12.7,N01,"with protected names, the name under it must use the proxy: before any answer the name under an exact one goes to the proxy",PASS,PASS,remote,remote,
+25.12.7,N01,"with protected names, the name under it must use the proxy: not one packet of it went past the proxy all the time",FAIL,PASS,"{'direct': 76, 'remote': 10}","{'refused': 1, 'remote': 47}",another exit
+25.12.7,N01,"with protected names: after its own answer too, over IPv4 and IPv6",FAIL,PASS,direct early,remote,another exit
+25.12.7,N01,with protected names: and with the rule taken away,PASS,PASS,,,
+25.12.7,N01,with protected names: before any answer the name under an exact one goes to the proxy,PASS,PASS,remote,remote,
+25.12.7,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,nothing protected: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,"nothing protected: full:other.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for domain:shared-a.example, asked for shared-a.example, www.shared-a.example: refused",PASS,PASS,refused,refused,
+25.12.7,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N02,"nothing protected: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for www.shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,with protected names: ... and what the rule is about goes directly,PASS,PASS,,,
+25.12.7,N02,"with protected names: full:other.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for domain:shared-a.example, asked for shared-a.example, www.shared-a.example: refused",PASS,PASS,refused,refused,
+25.12.7,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N02,"with protected names: full:www.shared-a.example banned in Xray, the rule for shared-a.example, asked for www.shared-a.example: refused",FAIL,PASS,direct early,refused,another exit
+25.12.7,N03,nothing protected: a zone covers the names under it,PASS,PASS,direct direct early,direct direct early,
+25.12.7,N03,"nothing protected: the first connection was decided in Xray, the next ones before it",PASS,PASS,direct direct early,direct direct early,
+25.12.7,N03,"with protected names: a protected name in the zone goes to the proxy, its neighbours directly",FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N03,with protected names: a zone covers the names under it,PASS,PASS,direct direct early,direct,
+25.12.7,N03,with protected names: and not one packet of it went past the proxy,FAIL,PASS,"{'direct': 12, 'remote': 2}",{'remote': 14},another exit
+25.12.7,N03,"with protected names: the first connection was decided in Xray, the next ones too, some names are protected",FAIL,PASS,direct direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N04,nothing protected: a zone of the category covers the names under it,PASS,PASS,direct early,direct early,
+25.12.7,N04,nothing protected: the name under an exact one of a category goes to the proxy,FAIL,PASS,direct early,remote,another exit
+25.12.7,N04,with protected names: a zone of the category covers the names under it,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N04,with protected names: the name under an exact one of a category goes to the proxy,FAIL,PASS,direct early,remote,another exit
+25.12.7,N05,"nothing protected: a common address, asked for shared-a.example then www.shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N05,"nothing protected: a common address, asked for www.shared-a.example then shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N05,"with protected names: a common address, asked for shared-a.example then www.shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N05,"with protected names: a common address, asked for www.shared-a.example then shared-a.example: each name goes its way",FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N05,"with protected names: secret.example must use the proxy, only its neighbour was asked for, nothing confirmed: remote",PASS,PASS,remote,remote,
+25.12.7,N05,"with protected names: secret.example must use the proxy, only its neighbour was asked for: remote",FAIL,PASS,direct early,remote,another exit
+25.12.7,N05,"with protected names: www.shared-a.example must use the proxy, only its neighbour was asked for, nothing confirmed: remote",PASS,PASS,remote,remote,
+25.12.7,N05,"with protected names: www.shared-a.example must use the proxy, only its neighbour was asked for: remote",FAIL,PASS,direct early,remote,another exit
+25.12.7,N06,nothing protected: another name at the old address goes to the proxy,FAIL,PASS,direct early,remote,another exit
+25.12.7,N06,"nothing protected: the address changed, the old one is taken out",FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,N06,nothing protected: the new address works,PASS,PASS,,,
+25.12.7,N06,with protected names: another name at the old address goes to the proxy,FAIL,PASS,direct early,remote,another exit
+25.12.7,N06,"with protected names: the address changed, the old one is taken out",FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,N06,with protected names: the new address works,FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,N07,nothing protected: the answer has run out and nobody asked again,FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N07,nothing protected: works while the answer is valid,PASS,PASS,,,
+25.12.7,N07,with protected names: the answer has run out and nobody asked again,FAIL,PASS,direct early,remote direct,another exit
+25.12.7,N07,with protected names: works while the answer is valid,FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,N08,nothing protected: a name with another one behind it (CNAME) lives as long as the shorter answer,FAIL,PASS,direct early,direct early remote,another exit
+25.12.7,N08,nothing protected: an address outside of the dedicated networks,FAIL,PASS,direct remote,direct remote,"the same exits, another place or life of the permission"
+25.12.7,N08,nothing protected: an answer that must not be kept (TTL 0) lets nothing out,FAIL,PASS,direct early,direct remote,another exit
+25.12.7,N08,nothing protected: the name does not exist any more,FAIL,PASS,direct early,direct early remote,another exit
+25.12.7,N08,with protected names: a name with another one behind it (CNAME) lives as long as the shorter answer,FAIL,PASS,direct early,direct remote,another exit
+25.12.7,N08,with protected names: an address outside of the dedicated networks,FAIL,PASS,direct remote,direct remote,"the same exits, another place or life of the permission"
+25.12.7,N08,with protected names: an answer that must not be kept (TTL 0) lets nothing out,FAIL,PASS,direct early,direct remote,another exit
+25.12.7,N08,with protected names: the name does not exist any more,FAIL,PASS,direct early,direct remote,another exit
+25.12.7,N09,nothing protected: an address written in the list does not depend on the DNS,PASS,PASS,direct early remote,direct early remote,
+25.12.7,N09,nothing protected: asked again in time: it goes on,PASS,PASS,direct early,direct early,
+25.12.7,N09,nothing protected: several addresses of one name,PASS,PASS,direct early,direct early,
+25.12.7,N09,"nothing protected: two lists, each with its own address",PASS,PASS,direct early split early,direct early split early,
+25.12.7,N09,nothing protected: two names at one address: the end of one leaves the other,PASS,PASS,direct early,direct early,
+25.12.7,N09,with protected names: an address written in the list does not depend on the DNS,PASS,PASS,direct early remote,direct early remote,
+25.12.7,N09,with protected names: asked again in time: it goes on,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N09,with protected names: several addresses of one name,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N09,"with protected names: two lists, each with its own address",FAIL,PASS,direct early split early,direct split,"the same exits, another place or life of the permission"
+25.12.7,N09,with protected names: two names at one address: the end of one leaves the other,FAIL,PASS,direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N10,nothing protected: a connection that is open goes on after its answer has run out,PASS,PASS,,,
+25.12.7,N10,nothing protected: and a new one of another name does not follow it,FAIL,PASS,direct early,remote,another exit
+25.12.7,N10,with protected names: a connection that is open goes on after its answer has run out,PASS,PASS,,,
+25.12.7,N10,with protected names: and a new one of another name does not follow it,FAIL,PASS,direct early,remote,another exit
+25.12.7,N11,"nothing protected: TPROXY was built anew: safe at once, early after the next answer",PASS,PASS,direct direct early,direct direct early,
+25.12.7,N11,"nothing protected: the DNS server was restarted, the answer is still valid",PASS,PASS,direct early remote,direct early remote,
+25.12.7,N11,"with protected names: TPROXY was built anew: safe at once, early after the next answer",FAIL,PASS,direct direct early,direct,"the same exits, another place or life of the permission"
+25.12.7,N11,"with protected names: the DNS server was restarted, the answer is still valid",FAIL,PASS,direct early remote,direct remote,"the same exits, another place or life of the permission"
+25.12.7,N12,nothing protected: a trial with the exact name alone: the name under it goes to the proxy at once,PASS,PASS,remote,remote,
+25.12.7,N12,nothing protected: refused: the zone works as before,FAIL,PASS,remote direct,remote direct early,"the same exits, another place or life of the permission"
+25.12.7,N12,nothing protected: switched off as a whole: nothing of it is left,PASS,PASS,,,
+25.12.7,N12,nothing protected: the rule is switched off: the usual way,PASS,PASS,remote,remote,
+25.12.7,N12,with protected names: a trial with the exact name alone: the name under it goes to the proxy at once,PASS,PASS,remote,remote,
+25.12.7,N12,with protected names: refused: the zone works as before,PASS,PASS,remote direct,remote direct,
+25.12.7,N12,with protected names: switched off as a whole: nothing of it is left,PASS,PASS,,,
+25.12.7,N12,with protected names: the rule is switched off: the usual way,PASS,PASS,remote,remote,
+25.12.7,R08,a CNAME out of them neither,FAIL,PASS,direct,direct,"the same exits, another place or life of the permission"
+25.12.7,R08,"a name the config of Xray blocks cannot be let out before it, nothing has changed",PASS,PASS,,,
+25.12.7,R08,an answer outside of the dedicated networks lets nothing out,FAIL,PASS,remote direct early,remote,another exit
+25.12.7,R08,an answer: both families are in the sets,PASS,PASS,,,
+25.12.7,R08,for no longer than the answer is valid (60 s),FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,R08,"names that must use the proxy come first: applied, with the reason why the engine decides",FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,R08,nothing asked yet: decided in the engine by the name,PASS,PASS,direct,direct,
+25.12.7,R08,"now decided before TPROXY, the engine does not see it",PASS,PASS,direct early,direct early,
+25.12.7,R08,switched off: the settings of the DNS server are as before,PASS,PASS,,,
+25.12.7,R08,"the DNS server: the same process, the same settings",FAIL,PASS,,,"the same exits, another place or life of the permission"
+25.12.7,R08,the engine decides by the name also after the answer,FAIL,PASS,direct early refused,direct remote refused,another exit
