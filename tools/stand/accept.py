@@ -943,7 +943,8 @@ def foreign_faults(ui, flow):
             if s["stage"] == "pending": ui.act("rollback", ident); s = ui.wait("idle", "rollback_incomplete")
             time.sleep(1); info[f"{what} in between"] = {"theirs": want, "after the rollback": sh(look)}
             check("P0-2r", f"{what}: it outlives the rollback", s["stage"] == "idle" and sh(look) == want, (s["stage"], sh(look)))
-            check("P0-2r", f"{what}: no leak, the settings are as before", no_leak(flow.since(t0)) and disk() == A_disk, flow.since(t0)); bare(A_net, "P0-2r")
+            w = info[f"{what} in between"]["traffic"] = flow.since(t0)
+            check("P0-2r", f"{what}: no leak, the settings are as before", no_leak(w) and disk() == A_disk, w); bare(A_net, "P0-2r")
         ident, s = ui.trial(OTHER); hook("ip", f'case "$*" in *"{f} route "[ar]*" local "*"table 100"*) [ -f /tmp/raced ] || {{ $R {f} route add local {ANY[f]} dev lo table 100 && : > /tmp/raced; $R -N {f} route show table 100 > /tmp/theirs; }} ;; esac')
         ui.act("rollback", ident or "0"); s = ui.wait("idle", "rollback_incomplete"); want = sh("cat /tmp/theirs"); ran = sh("ls /tmp/raced 2>/dev/null"); unhook()
         check("P0-2r", f"during the rollback ({f}): came in between", ran and "default dev lo" in want, want)

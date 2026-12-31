@@ -167,5 +167,26 @@ local lines = many(1, 3, 20):gmatch("[^\n]+")
 s.connections(lines, 20)
 t("line by line is the same", s.report(20).hour.total.direct.up, 50030)
 
+group("WITHOUT THE TABLE OF CONNECTIONS")
+local function size(map) local n = 0 for _ in pairs(map) do n = n + 1 end return n end
+s = new(0); s.connections("", 0); s.connections(many(1, 40, 100), 5)
+for i = 1, 10000 do s.blind(5 + i / 1000); say(s, 5 + i / 1000, 10000 + i, "n" .. i .. ".example", "proxy") end
+t("10000 records: bounded", size(s.names) <= S.EVENTS and size(s.queue) <= S.EVENTS, true)
+t("  too many is said", s.report(106).lost, true)
+s.tidy(200); t("they go by the clock alone", size(s.names) .. " " .. size(s.queue), "0 0")
+r = s.report(200); t("the connections are still there", r.open .. " " .. r.hour.total.direct.up, "40 4000")
+t("and the loss is shown", math.floor(r.blind), 194)
+s.connections(many(1, 40, 150), 210); r = s.report(210)
+t("back again: counted once", r.hour.total.direct.up .. " " .. r.hour.total.direct.sessions .. " " .. tostring(r.blind), "6000 40 nil")
+local part, given = many(1, 10, 170):gmatch("[^\n]+"), 0
+s.connections(function() given = given + 1; if given <= 10 then return part() end end, 220, function() return true end)
+s.connections(function() end, 260, function() return true end); r = s.report(260)
+t("a table that breaks off ends no connection", r.open .. " " .. r.hour.total.direct.up .. " " .. r.blind, "40 6200 40")
+s.connections(many(1, 40, 170), 270); t("  nor is anything counted twice", s.report(270).hour.total.direct.up, 6800)
+s = new(0); s.connections("", 0); say(s, 1, 77, "a.example", "proxy"); s.tidy(50); s.connections(line({ sport = 77, up = 5, down = 6 }), 51)
+t("a record in time is used", find(s.report(51).hour.rows, "a.example").down, 6)
+s = new(0); s.blind(3); s.connections(many(1, 5, 1000), 10); s.connections(many(1, 5, 1100), 20)
+t("nothing to read in the beginning: only what comes after", s.report(20).hour.total.direct.up, 500)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

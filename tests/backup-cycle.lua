@@ -204,6 +204,25 @@ do
   fs.rmdir(base .. "/init.d/dir"); fs.rmdir(base .. "/init.d"); fs.rmdir(base)
 end
 
+group("SETTINGS OF RESOURCE ROUTING IN AN ARCHIVE")
+if os.getenv("TPM_DISPOSABLE") ~= "1" then skip("a damaged file is refused", "needs a disposable system")
+else
+  local file = "/etc/tproxy-manager/resources.json"
+  local had = fs.readfile(file)
+  local function import(text) -- what the page would show for an archive with this file
+    fs.writefile(file, text)
+    local a = assert(backup.export()); local tok = assert(backup.extract_pending(a))
+    fs.writefile(file, "{}")
+    local d, why = backup.diff(tok); backup.cancel(tok); backup.discard_export(a)
+    return d and "accepted" or tostring(why)
+  end
+  t("a good one", import('{"version":1,"rev":2,"next":2,"enabled":false,"lists":[{"id":"l1","name":"A","entries":["a.example"]}]}'), "accepted")
+  t("a damaged one", import('{"version":1,'):match("resource routing cannot be used") ~= nil, true)
+  t("a value that is not allowed", import('{"version":1,"enabled":"1"}'):match('a value that is not allowed: enabled: "1"') ~= nil, true)
+  t("  what is there stays", fs.readfile(file), "{}")
+  if had then fs.writefile(file, had) else fs.remove(file) end
+end
+
 group("CLEANUP: discard_export removes the whole private directory")
 backup.discard_export(archive)
 t("the private directory is gone", fs.stat(outdir), nil)

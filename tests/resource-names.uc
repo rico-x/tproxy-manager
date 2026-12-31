@@ -1,7 +1,7 @@
 // The addresses that answers of the DNS allow: messages are made here byte by byte, the clock
 // is given. Run with: ucode -L <package>/usr/share/ucode tests/resource-names.uc
 'use strict';
-import { now as time, load, parse, create, stays, HOLD, LIMIT } from 'tproxy_manager.names';
+import { now as time, load, parse, create, stays, records, HOLD, LIMIT } from 'tproxy_manager.names';
 
 let passed = 0, failed = 0;
 function t(what, got, want) {
@@ -138,6 +138,18 @@ t('and the record keeps them', again.seen['4'][ONE]['foreign.example'][1], now +
 t('a shorter time counts at once', [ stays([ 102, 100 ], 101.2, 100.2), stays([ 102, 100 ], 101.99, 100.2) ], [ false, false ]);
 t('the same one is not written for every packet', [ stays([ 160, 100 ], 160, 101), stays([ 160, 100 ], 160.9, 101) ], [ true, true ]);
 t('a longer one and an old record are written', [ stays([ 160, 100 ], 170, 101), stays([ 160, 100 ], 160, 104) ], [ false, false ]);
+
+// What was written: kept as long as it is in the set, not longer.
+let w = records();
+for (let i = 0; i < 200; i++) w.set(`a${i}`, 100 + i % 5, 40);
+w.set('long', 500, 40);
+t('200 addresses that nobody asks for again', [ w.prune(99), w.prune(102), w.prune(104), keys(w.by) ], [ 201, 81, 1, [ 'long' ] ]);
+w.set('long', 900, 450); t('a longer time counts', [ w.prune(600), w.get('long') ], [ 1, [ 900, 450 ] ]);
+w.set('long', null, 700); t('taken back', [ w.get('long'), w.prune(700) ], [ null, 0 ]);
+w.set('long', 800, 750); t('and given anew', [ w.prune(760), w.get('long') ], [ 1, [ 800, 750 ] ]);
+let most = 0;
+for (let at = 0; at < 20000; at++) { w.set(`b${at}`, at + 30, at); if (at % 5 == 0) most = max(most, w.prune(at)); }
+t('20000 addresses, half a minute each', most <= 40, true);
 
 s = create(conf);
 let full = null;

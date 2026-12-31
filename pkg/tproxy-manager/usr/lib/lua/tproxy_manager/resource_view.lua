@@ -186,7 +186,7 @@ function M.live(s, config, applied)
   local notes = require("tproxy_manager.resource_notes").load()
   s.live, s.hidden = ram("state.json"), notes.hidden
   s.last = {}
-  for name in fs.dir(RAM .. "/last") or function() end do if name:match("^[rt]%d+$") then s.last[name] = ram("last/" .. name) end end
+  for name in fs.dir(RAM .. "/last") or function() end do if name:match("^r%d+$") or name:match("^t%d+%-%d+%-%d+$") then s.last[name] = ram("last/" .. name) end end
   local traffic = ram("stats.json")
   if traffic and traffic.hour then
     local hidden, rules = {}, model.by_id(applied.config.policies)
@@ -212,12 +212,21 @@ function M.live(s, config, applied)
   end
 end
 
+-- A name nobody else has: several requests may come in one second, also to one process.
+local asked = 0
+function M.unique()
+  asked = asked + 1
+  return string.format("%d-%d-%d", os.time(), nixio.getpid(), asked)
+end
 -- Tells the process what the user wants. Returns nil or a reason.
 local function tell(q)
   if not fs.stat(RAM .. "/ask") then return "not_running" end
-  local name = RAM .. "/ask/" .. nixio.getpid() .. "-" .. os.time()
-  fs.writefile(name .. ".new", jsonc.stringify(q))
-  if not fs.rename(name .. ".new", name) then return "not_running" end
+  local name, data = RAM .. "/ask/" .. M.unique(), jsonc.stringify(q)
+  local new = name .. ".new"
+  if not fs.writefile(new, data) or fs.readfile(new) ~= data or not fs.rename(new, name) then
+    fs.remove(new)
+    return "not_asked"
+  end
 end
 local function control(action, q, _)
   local applied = build.applied()
@@ -236,17 +245,17 @@ local function control(action, q, _)
     local config = model.empty()
     config.lists[1] = { id = "l1", name = "x", entries = { "full:x.example" } }
     config.profiles[1] = { id = "p1", name = "x", tcp = true, args = "--payload=tls_client_hello --lua-desync=multisplit:pos=1" }
-    config.policies[1] = { id = "r1", name = "x", mode = "zapret", list = "l1", profile = "p1", check = { url = q.url, status = q.status, marker = q.marker } }
+    config.policies[1] = { id = "r1", name = "x", mode = "zapret", list = "l1", profile = "p1", check = { url = q.url, status = (q.status or "") ~= "" and (tonumber(q.status) or 0) or nil, marker = q.marker } }
     local checked, bad = model.normalize(config)
     if not checked then return errors({ { bad[1][1] } }, nil, _) end
     local check = checked.policies[1].check
     if not check then return errors({ { "check_url" } }, nil, _) end
     if q.agreed ~= "1" then return errors({ { "not_agreed" } }, nil, _) end
     local name = check.url:match("^https?://([^/:]+)")
-    local id = "t" .. os.time()
+    local id = "t" .. M.unique()
     -- Only the last few answers are kept.
     local old = {}
-    for file in fs.dir(RAM .. "/last") or function() end do if file:match("^t%d+$") then old[#old + 1] = file end end
+    for file in fs.dir(RAM .. "/last") or function() end do if file:match("^t%d+") then old[#old + 1] = file end end
     table.sort(old)
     for i = 1, #old - 4 do fs.remove(RAM .. "/last/" .. old[i]) end
     why = tell({ act = "test", id = id, check = check, family = tonumber(q.family), direct = q.direct == "1",
@@ -275,7 +284,8 @@ function M.act(action, raw, q, _)
     if not said then return errors(wrong, config, _) end
     return { text = said }
   end
-  local saved = build.load()
+  local saved, unread = build.load()
+  if unread then unread[#unread + 1] = { "saved", nil, build.CONFIG }; return errors(unread, nil, _) end
   if config.rev ~= saved.rev then return errors({ { "edited" } }, nil, _) end
   local applied = build.applied()
   M.revise(config, saved)

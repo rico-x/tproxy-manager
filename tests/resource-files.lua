@@ -1,0 +1,227 @@
+-- The files of resource routing on this system: reading the settings, switching off, taking
+-- everything away with the package, following another engine, and the requests of the page.
+-- Everything lives under TPM_TEST_BASE; Xray and procd are stand-ins.
+local B = (os.getenv("TPM_TEST_BASE") or "/tmp/tpm-test-run") .. "-files"
+local nixio, fs = require "nixio", require "nixio.fs"
+nixio.setenv("TPM_RESOURCES_JSON", B .. "/resources.json"); nixio.setenv("TPM_RESOURCES_DIR", B .. "/resources")
+local R = require "tproxy_manager.resource_build"
+local model = require "tproxy_manager.resource_model"
+local utils = require "luci.model.cbi.tproxy_manager.utils"
+local engines = require "tproxy_manager.engines"
+local jsonc = require "luci.jsonc"
+local CLI = (os.getenv("TPM_STAGE_LIBEXEC") or "/usr/libexec/tproxy-manager") .. "/resources"
+local pass, fail = 0, 0
+local function t(name, got, want)
+  if got == want then pass = pass + 1; print("  PASS " .. name)
+  else fail = fail + 1; print(string.format("  FAIL %s  <- got %s, want %s", name, tostring(got), tostring(want))) end
+end
+local function group(name) print("\n== " .. name .. " ==") end
+local function sh(c) return os.execute(c) == 0 end
+local function read(p) return fs.readfile(p) end
+local function write(p, d) assert(fs.writefile(p, d)) end
+local function run(...) -- a command: its code and what it says
+  local f = io.popen(table.concat({ ... }, " ") .. " 2>&1; echo \"rc=$?\""); local out = f:read("*a"); f:close()
+  return out:match("rc=(%d+)%s*$"), out:gsub("rc=%d+%s*$", "")
+end
+local function codes(bad) local o = {}; for i, b in ipairs(bad or {}) do o[i] = b[1] end return table.concat(o, " ") end
+sh("rm -rf " .. B .. "; mkdir -p " .. B .. "/resources " .. B .. "/xray " .. B .. "/ram/ask")
+R.RAM = B .. "/ram"
+
+local function rule(more)
+  local p = { id = "r1", name = "R", list = "l1", mode = "direct", early = true, unblocked = true }
+  for k, v in pairs(more or {}) do p[k] = v end
+  return p
+end
+local function settings(more, top)
+  local c = { version = 1, rev = 3, next = 5, enabled = true, lists = { { id = "l1", name = "L", entries = { "203.0.113.10" }, dedicated = { "203.0.113.10" } } }, policies = { rule(more) } }
+  for k, v in pairs(top or {}) do c[k] = v end
+  return c
+end
+
+group("READING THE SETTINGS")
+local config, bad = R.load()
+t("nothing was set up yet: empty and no error", #config.policies .. codes(bad), "0")
+config, bad = R.load(B .. "/absent.json"); t("a file that was named and is not there", codes(bad), "no_file")
+config, bad = R.load(""); t("an empty name", codes(bad), "no_file")
+config, bad = R.load(B .. "/resources"); t("a directory", codes(bad), "not_read")
+sh("ln -s " .. B .. "/nowhere " .. R.CONFIG); config, bad = R.load(); t("a link that leads nowhere is not a first start", codes(bad), "no_file"); fs.remove(R.CONFIG)
+write(R.CONFIG, '{"version":1,"rev":3,'); config, bad = R.load(); t("damaged", codes(bad), "version")
+write(R.CONFIG, ""); config, bad = R.load(); t("empty", codes(bad), "version")
+write(R.CONFIG, string.rep(" ", model.LIMITS.file + 1)); config, bad = R.load(); t("too large", codes(bad), "file_large")
+local good = R.text(assert(model.normalize(settings())))
+write(R.CONFIG, good); config, bad = R.load(); t("good, and written again the same", tostring(bad) .. tostring(R.text(config) == good), "niltrue")
+
+group("THE CONSOLE REFUSES BEFORE A TRIAL")
+local TXN = "/etc/tproxy-manager/.safe-apply/txn"
+local before = sh("[ -e " .. TXN .. " ]")
+local function refused(name, words, ...)
+  local rc, said = run(CLI, ...)
+  t(name .. ": an error", rc, "1"); t("  with the reason", said:find(words, 1, true) ~= nil or said, true)
+  t("  nothing was prepared or changed", tostring(read(R.CONFIG) == good) .. tostring(sh("[ -e " .. TXN .. " ]") == before), "truetrue")
+end
+for __, command in ipairs({ "check", "apply" }) do
+  refused(command .. " of a file that is not there", "does not exist", command, B .. "/absent.json")
+  refused(command .. " of a directory", "cannot be read", command, B .. "/resources")
+end
+for name, more in pairs({ ['on="false"'] = { on = "false" }, ['proto="TCP"'] = { proto = "TCP" }, ['family="6"'] = { family = "6" }, ["all three"] = { on = "false", proto = "TCP", family = "6" } }) do
+  write(B .. "/in.json", jsonc.stringify(settings(more)))
+  for __, command in ipairs({ "check", "apply" }) do refused(command .. " with " .. name, "not allowed", command, B .. "/in.json") end
+end
+write(B .. "/in.json", "{ damaged"); refused("apply of a damaged file", "damaged", "apply", B .. "/in.json")
+write(B .. "/in.json", jsonc.stringify(settings(nil, { enabled = false })))
+local rc, said = run(CLI, "check", B .. "/in.json"); t("check of a good file", rc, "0")
+good = '{"version":1,'; write(R.CONFIG, good)
+refused("apply over settings that cannot be read", "nothing was changed", "apply", B .. "/in.json")
+refused("why with them", "damaged", "why 192.168.1.5 203.0.113.10")
+
+group("THE PAGE")
+local view = require "tproxy_manager.resource_view"
+local same = function(s) return s end
+local answer = view.act("prepare", settings(nil, { rev = 0 }), {}, same)
+t("saved settings that cannot be read are not replaced", tostring(answer.errors and answer.errors[2]:find("nothing was changed", 1, true) ~= nil) .. tostring(read(R.CONFIG) == good), "truetrue")
+answer = view.act("check", settings({ family = "6" }), {}, same); t("a wrong value is refused with its rule", answer.errors[1], '«R»: a value that is not allowed: family: "6"')
+
+group("SWITCHING OFF")
+local reader = function(k) return ({ proxy_engine = "xray", xray_profile_config_dir = B .. "/xray" })[k] end
+R.overlay_path = function() return B .. "/xray/zy-tproxy-manager-resources_tail.json" end
+local OVERLAY = R.overlay_path()
+local function applied(c) write(R.DIR .. "/applied.json", jsonc.stringify({ config = c or settings(), numbers = { gen = 0, queues = {}, ports = {} }, engine = "xray", core = "x" })) end
+config, bad = R.off_settings(reader); t("nothing is applied: nothing to do", tostring(config) .. tostring(bad), "nilnil")
+applied(); config, bad = R.off_settings(reader); t("settings that cannot be read stay", tostring(config) .. codes(bad), "nilversion")
+fs.remove(R.CONFIG); config = R.off_settings(reader); t("no saved ones: the lists that work now are kept", tostring(config.enabled) .. " " .. #config.lists .. " " .. config.rev, "false 1 4")
+write(R.CONFIG, R.text(assert(model.normalize(settings(nil, { rev = 9 }))))); config = R.off_settings(reader); t("the saved ones, switched off", tostring(config.enabled) .. " " .. config.rev .. " " .. config.lists[1].name, "false 10 L")
+write(R.DIR .. "/applied.json", "{ damaged"); config = R.off_settings(reader); t("a damaged record does not hinder it", config and config.rev, 10)
+fs.remove(R.DIR .. "/applied.json"); write(OVERLAY, "{}"); config = R.off_settings(reader); t("nor does an addition to Xray that is left alone", config and config.rev, 10)
+
+group("XRAY AFTER A REBOOT")
+local service = require "tproxy_manager.engine_service"
+local calls, result, why, running = 0, true, nil, nil
+service.apply_config = function() calls = calls + 1; return result, why end
+engines.current = function() return "xray" end
+engines.pids = function() return running and { running } or {} end
+local MARK = "/var/run/tproxy-manager-resources.core"
+local own = tostring(nixio.getpid())
+local function core(name, had, want) calls = 0; local ok, said = R.restart_core(reader, had); t(name, tostring(ok) .. " " .. calls .. (said and " " .. said or ""), want) end
+running = own; fs.remove(MARK); fs.remove(OVERLAY)
+core("the addition is gone, no mark, it was there: read anew", true, "true 1")
+fs.remove(MARK); core("it was not there: left alone", false, "true 0")
+running = nil; fs.remove(MARK); core("Xray does not run: not started", true, "true 0")
+running, result, why = own, false, "config_rejected: x"; fs.remove(MARK); core("Xray refuses: no success", true, "nil 1 Xray: config_rejected: x")
+core("  nor the next time without asking it", false, "nil 1 Xray: config_rejected: x")
+result, why = true, nil; core("  until it has read it", false, "true 1"); core("  then it is left alone", false, "true 0")
+write(OVERLAY, "{}"); core("the addition is new: read", false, "true 1"); core("the same: left alone", true, "true 0")
+
+group("REMOVING THE PACKAGE")
+local function everything() applied(); write(R.DIR .. "/table.nft", "x"); write(OVERLAY, "{}"); sh("mkdir -p " .. B .. "/ram; nft add table inet tproxy_mgr_res"); fs.remove(MARK); calls = 0 end
+write(B .. "/service", "#!/bin/sh\necho $1 >> " .. B .. "/service.log\n"); fs.chmod(B .. "/service", "755"); R.SERVICE = B .. "/service"
+local saved = read(R.CONFIG)
+everything(); local ok, left = R.purge(reader)
+t("everything is taken away", tostring(ok) .. tostring(fs.lstat(R.DIR)) .. tostring(fs.lstat(OVERLAY)) .. tostring(fs.lstat(B .. "/ram")) .. tostring(sh("nft list table inet tproxy_mgr_res >/dev/null 2>&1")), "truenilnilnilfalse")
+t("the handlers are stopped, Xray reads its config, the settings stay", read(B .. "/service.log"):gsub("\n", " ") .. calls .. tostring(read(R.CONFIG) == saved), "stop disable 1true")
+t("a second time: nothing to do", tostring((R.purge(reader))), "true")
+sh("mkdir -p " .. R.DIR); everything(); result, why = false, "not_running"; ok, left = R.purge(reader)
+t("Xray cannot: said, the rest is done", tostring(ok) .. tostring(left:find("Xray: not_running", 1, true) ~= nil) .. tostring(fs.lstat(R.DIR)), "niltruenil"); result = true
+if sh("mkdir -p " .. B .. "/ro " .. R.DIR .. " && mount -t tmpfs tmpfs " .. B .. "/ro 2>/dev/null") then
+  local real = R.DIR; everything(); R.DIR = B .. "/ro/r"; sh("mkdir -p " .. R.DIR); write(R.DIR .. "/x", "x"); sh("mount -o remount,ro " .. B .. "/ro")
+  ok, left = R.purge(reader); t("what cannot be removed is named", tostring(ok) .. tostring(left:find("could not remove " .. R.DIR, 1, true) ~= nil), "niltrue")
+  t("  the rest is done", tostring(fs.lstat(OVERLAY)), "nil"); sh("umount " .. B .. "/ro"); R.DIR = real
+else
+  -- The same through rm itself where nothing can be mounted.
+  local real = R.DIR; everything(); sh("mkdir -p " .. B .. "/bin; printf '#!/bin/sh\\ncase \"$*\" in *resources*) exit 1;; esac\\nexec /bin/busybox rm \"$@\"\\n' > " .. B .. "/bin/rm; chmod +x " .. B .. "/bin/rm")
+  local path = os.getenv("PATH"); nixio.setenv("PATH", B .. "/bin:" .. path); ok, left = R.purge(reader); nixio.setenv("PATH", path)
+  t("what cannot be removed is named", tostring(ok) .. tostring(left:find("could not remove " .. R.DIR, 1, true) ~= nil), "niltrue")
+  t("  the rest is done", tostring(fs.lstat(B .. "/ram")), "nil")
+end
+
+group("FOLLOWING ANOTHER ENGINE")
+sh("rm -rf " .. R.DIR .. "; mkdir -p " .. R.DIR .. " " .. B .. "/ram/ask")
+local RECORD = R.DIR .. "/applied.json"
+local OLD, NEW = '{"old":1}\n', '{"new":2}\n'
+local function start(overlay) applied(); if overlay then write(OVERLAY, OLD) else fs.remove(OVERLAY) end return read(RECORD) end
+local want
+R.generate = function(c) return { files = { { path = R.CONFIG }, { path = RECORD, text = NEW }, { path = R.DIR .. "/prerouting.nft", text = false }, { path = R.DIR .. "/table.nft", text = false },
+  { path = R.DIR .. "/handlers", text = false }, { path = OVERLAY, text = want }, { path = R.DIR .. "/names", text = false } } } end
+local other = function(k) if k == "proxy_engine" then return "mihomo" end return reader(k) end
+local secure, broken = utils.secure_write, {}
+utils.secure_write = function(path, data, ...)
+  if broken[path] == "always" or broken[path] == data then return false, "write" end
+  if broken[path] == "part" then fs.writefile(path, data:sub(1, 3)); return true end
+  return secure(path, data, ...)
+end
+for __, had in ipairs({ true, false }) do for __, gets in ipairs({ NEW, false }) do
+  local name = (had and "an addition was there" or "none was there") .. (gets and ", a new one" or ", none now")
+  want = gets
+  local record = start(had); broken = {}
+  local ok_, changed, undo = R.refresh(other)
+  t(name .. ": both are written", tostring(ok_) .. tostring(changed) .. tostring(read(OVERLAY) == (gets or nil)) .. tostring(read(RECORD) == NEW), "truetruetruetrue")
+  t("  and put back together", tostring(undo()) .. tostring(read(OVERLAY) == (had and OLD or nil)) .. tostring(read(RECORD) == record), "truetruetrue")
+  if gets then
+    record = start(had); broken = { [OVERLAY] = NEW }; ok_, changed = R.refresh(other)
+    t("  the first write fails: the reason, nothing changed", tostring(ok_) .. " " .. codes(changed) .. tostring(read(OVERLAY) == (had and OLD or nil)) .. tostring(read(RECORD) == record), "nil not_writtentruetrue")
+  end
+  record = start(had); broken = { [RECORD] = NEW }; ok_, changed = R.refresh(other)
+  t("  the second fails: the first is undone", tostring(ok_) .. " " .. codes(changed) .. tostring(read(OVERLAY) == (had and OLD or nil)) .. tostring(read(RECORD) == record), "nil not_writtentruetrue")
+  broken = {}; t("  another try works", tostring((R.refresh(other))) .. tostring(read(RECORD) == NEW), "truetrue")
+end end
+want = NEW; start(true); broken = { [RECORD] = "part" }; ok, bad = R.refresh(other)
+t("half a record is no success, and what cannot be put back is said", tostring(ok) .. " " .. codes(bad), "nil not_written not_restored")
+broken = {}; utils.secure_write = secure
+
+group("REQUESTS OF THE PAGE")
+applied(); local ask = B .. "/ram/ask"
+local Q = { status = "200", marker = "ok", agreed = "1" }
+local function test(url) return view.act("test", nil, { url = url, status = Q.status, marker = Q.marker, agreed = Q.agreed }, same) end
+local one, two = test("https://a.example/"), test("https://b.example/")
+t("two in one second: two ids", tostring(one.id ~= nil and two.id ~= nil and one.id ~= two.id), "true")
+local by, count = {}, 0
+for name in fs.dir(ask) do count = count + 1; local q = jsonc.parse(read(ask .. "/" .. name)); by[q.id] = q.check.url end
+t("  each with its own address", count .. " " .. tostring(by[one.id]) .. " " .. tostring(by[two.id]), "2 https://a.example/ https://b.example/")
+sh("rm -f " .. ask .. "/*")
+sh("for i in 1 2 3 4 5 6 7 8; do lua -e 'local n = require(\"nixio\"); n.setenv(\"TPM_RESOURCES_DIR\", \"" .. R.DIR .. "\"); require(\"tproxy_manager.resource_build\").RAM = \"" .. B .. "/ram\"; io.write(require(\"tproxy_manager.resource_view\").act(\"test\", nil, { url = \"https://p\" .. n.getpid() .. \".example/\", status = \"200\", marker = \"x\", agreed = \"1\" }, tostring).id, \"\\n\")' & done > " .. B .. "/ids; wait")
+sh("sort -u " .. B .. "/ids | wc -l > " .. B .. "/n; ls " .. ask .. " | wc -l >> " .. B .. "/n"); t("eight processes at once: eight ids, eight requests", read(B .. "/n"):gsub("%s+", " "), "8 8 ")
+sh("rm -f " .. ask .. "/*")
+local writefile = fs.writefile
+fs.writefile = function(path, data) if path:find("/ask/", 1, true) then writefile(path, data:sub(1, 5)); return true end return writefile(path, data) end
+one = test("https://a.example/"); t("not written in full: no id, a reason, nothing left", tostring(one.id) .. " " .. tostring(one.errors and one.errors[1]:find("could not be handed over", 1, true) ~= nil) .. " " .. tostring(fs.dir(ask)()), "nil true nil")
+fs.writefile = writefile
+local rename = fs.rename; fs.rename = function() return nil, 28 end
+one = test("https://a.example/"); t("not put in place: the same", tostring(one.id) .. " " .. tostring(fs.dir(ask)()), "nil nil"); fs.rename = rename
+
+local W = require "tproxy_manager.resource_watch"
+local w = { rules = {}, quota = {}, config = { rev = 1, profiles = {} }, mark = "m", handlers = {} }
+one, two = test("https://a.example/"), test("https://b.example/")
+local started = {}; local exec = require("luci.sys").exec
+require("luci.sys").exec = function(c) if c:find("resources job", 1, true) then started[#started + 1] = jsonc.parse(read(B .. "/ram/job.json")).id; return "999999\n" end return exec(c) end
+W._asked(w, 10)
+local first, second = started[1], started[1] == one.id and two.id or one.id
+local function last(id) local x = read(B .. "/ram/last/" .. id); return x and jsonc.parse(x) end
+t("both are read: one runs, the other is told so", #started .. " " .. tostring(w.job and w.job.id == first) .. " " .. tostring(last(second) and last(second).why) .. " " .. tostring(last(first)), "1 true running nil")
+write(B .. "/ram/job.out", jsonc.stringify({ id = second, outcome = "direct", log = {}, requests = 1 })); w.job.pid = own
+W._end_job(w, 11); t("an answer to something else is not taken", tostring(w.job ~= nil) .. tostring(last(first)), "truenil")
+write(B .. "/ram/job.out", jsonc.stringify({ id = first, outcome = "none", log = {}, requests = 1 }))
+W._end_job(w, 12); t("the own one is", tostring(w.job) .. " " .. last(first).outcome, "nil none")
+view.live({}, nil, nil); local s = {}; write(B .. "/ram/last/t123", "{}"); view.live(s, nil, { config = { policies = {}, profiles = {} } })
+t("the page finds the answers by their ids", (s.last[first] or {}).outcome .. " " .. (s.last[second] or {}).why, "none running")
+write(B .. "/ram/ask/x", jsonc.stringify({ act = "test", id = "../../x", check = {} })); W._asked(w, 13); t("an id that is no id is not used", tostring(fs.lstat(B .. "/ram/x")) .. tostring(w.job), "nilnil")
+for i = 1, 8 do write(B .. "/ram/last/t170000000" .. i .. "-1-1", "{}") end
+test("https://a.example/"); local n = 0; for name in fs.dir(B .. "/ram/last") do if name:match("^t") then n = n + 1 end end
+t("only the last answers are kept", n, 4)
+require("luci.sys").exec = exec
+
+group("THE WAY AFTER A CHECK OVER TCP")
+local both = { state = { way = "reserve", reason = "failed" }, part = true }
+t("a failed check: TCP only", W._wanted(both), "reserve-tcp")
+both.state.gone = true; t("without the handler: UDP too", W._wanted(both), "reserve"); both.state.gone = nil
+both.state.reason = "manual"; t("by hand: all of it", W._wanted(both), "reserve")
+both.part, both.state.reason = nil, "failed"; t("a rule for TCP alone", W._wanted(both), "reserve")
+local sys, said_ = require "luci.sys", {}
+local call = sys.call; sys.call = function(c) said_[#said_ + 1] = c:match("%-b '?(%S-)'? ") .. (c:find(" proxy ", 1, true) and " proxy" or " back"); return 0 end
+local balanced = { api = "x", rules = { r1 = { balancer = true, balancer_udp = "tpm-res-r1-udp", p = {} } } }
+for way, want_ in pairs({ ["reserve-tcp"] = "tpm-res-r1 proxy,tpm-res-r1-udp back", reserve = "tpm-res-r1 proxy,tpm-res-r1-udp proxy", profile = "tpm-res-r1 back,tpm-res-r1-udp back" }) do
+  said_ = {}; W._switch(balanced, "r1", way); table.sort(said_); t("Xray is told: " .. way, table.concat(said_, ","), want_)
+end
+sys.call = call
+
+sh("rm -rf " .. B .. "; nft delete table inet tproxy_mgr_res 2>/dev/null; rm -f " .. MARK)
+print(string.format("\n%d passed, %d failed", pass, fail))
+os.exit(fail == 0 and 0 or 1)

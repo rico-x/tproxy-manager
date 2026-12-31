@@ -1505,14 +1505,16 @@ local nixio, view, jsonc = require "nixio", require "tproxy_manager.resource_vie
 local text = io.open("/tmp/rr.json"):read("*a"); local out = {}
 local function now() local s, us = nixio.gettimeofday(); return s + us / 1e6 end
 local same = function(s) return s end
-for _, what in ipairs({ "explain", "check" }) do
+local rev = require("tproxy_manager.resource_build").load().rev
+for _, what in ipairs({ "why", "check" }) do
   local n = what == "check" and 6 or 25
-  for i = 1, n do local t = now(); local r = view.act(what, jsonc.parse(text), { name = "h5.g3.invalid", address = "203.0.113.70", source = "192.168.1.100", proto = "tcp" }, same); io.write(what, " ", (now() - t) * 1000, " ", r.errors and jsonc.stringify(r.errors):sub(1, 200) or "ok", "\\n") end
+  for i = 1, n do local c = jsonc.parse(text); c.rev = rev; local t = now(); local r = view.act(what, c, { name = "h5.g3.invalid", address = "203.0.113.70", source = "192.168.1.100", proto = "tcp" }, same); io.write(what, " ", (now() - t) * 1000, " ", r.errors and jsonc.stringify(r.errors):sub(1, 200) or "ok", "\\n") end
 end
 for l in io.lines("/proc/self/status") do if l:match("VmHWM") then print(l) end end
 """)
-    t = {k: [float(x.split()[1]) for x in got.splitlines() if x.startswith(k)] for k in ("explain", "check")}
-    say("PERF", "the forecast for 100 rules: p50 %.0f, p95 %.0f ms" % (pct(t["explain"] or [9e9], .5), pct(t["explain"] or [9e9], .95)), t["explain"] and pct(t["explain"], .95) <= 500, got[-500:])
+    t = {k: [float(x.split()[1]) for x in got.splitlines() if x.startswith(k)] for k in ("why", "check")}
+    fine = "[" not in got and "VmHWM" in got and len(t["why"]) == 25 and len(t["check"]) == 6
+    say("PERF", "the forecast for 100 rules: p50 %.0f, p95 %.0f ms" % (pct(t["why"] or [9e9], .5), pct(t["why"] or [9e9], .95)), fine and pct(t["why"], .95) <= 500, got[-500:])
     print("    check of the settings with Xray and nft: p50 %.0f ms; %s" % (pct(t["check"] or [0], .5), got.splitlines()[-1:]))
     apply(config(enabled=False))
 
@@ -1637,7 +1639,209 @@ def geodata():
 
 
 LONG = ("R24WB", "R24SB", "PKG", "PKGM", "PKGS", "PERF", "IDLE", "SOAK", "SOAKN", "LOW")
-CASES = {"SETUP": ensure, "GEO": geodata, "R02": r02, "DOWN": down, "R09": r09, "R12": r12, "R13": r13, "R13+": r13_many, "R14": r14, "R13b": r13_boot, "R05": r05, "R07": r07, "R08": r08, "R10": r10, "R11": r11, "R15": r15, "R21": r21, "R18": r18, "R19": r19, "R24": r24, "R24W": emergency(), "R24S": emergency("stable"), "R24WB": emergency(plain=True), "R24SB": emergency("stable", True), "R30": r30, "R32": r32, "ENGM": engine("mihomo"), "ENGS": engine("singbox"), "PKG": packages, "PKGM": lambda: packages("mihomo"), "PKGS": lambda: packages("singbox"), "PERF": performance, "IDLE": quiet, "SOAK": soak, "SOAKN": lambda: soak(True), "LOW": small, "R22": r22}
+# ---------------------------------------------------------------- saved and working, switching off, parts that are lost
+
+def lua(text):
+    return ssh("cat > /tmp/x.lua; lua /tmp/x.lua 2>&1; true", data=text, wait=200).strip()
+
+
+def quic(name, n):
+    return outcome(ask([dict(id=name, name=name, addr=v4(n), port=443, kind="udp", data=initial(name), wait=6)])[0])
+
+
+def tproxy_trial(text):
+    """A trial of the page TPROXY: one list and one setting. Returns its number, the page and the state."""
+    said = lua("""
+local M, view = require "tproxy_manager.safe_apply", require "tproxy_manager.safe_apply_view"
+local path = require("uci").cursor():get("tproxy-manager", "main", "bypass_v4_file") or "/etc/tproxy-manager/tproxy-manager.v4"
+local t, code, why = M.prepare({ set = { log_enabled = "0" }, list = { key = "bypass_v4_file", path = path, text = [[%s]] } })
+if not t then print("refused " .. tostring(code) .. " " .. tostring(type(why) == "table" and require("tproxy_manager.resource_build").refused(why) or why)); return end
+local same = function(s) return s end
+print("id=" .. t.id); print(path); print("page=" .. view.inner({ stage = "prepared", id = t.id }, same, same):gsub("%%s+", " "))
+print("again=" .. table.concat(M.prepared().lists, " ") .. " " .. tostring(M.prepared().copy))
+print(M.start(t.id))""" % text)
+    ident = re.search(r"^id=(\S+)", said, re.M)
+    return (ident.group(1), said, settle("pending", "idle")) if ident else (None, said, status())
+
+
+def f11():
+    """P1-1, P2-2: an archive with other rules is restored, then only TPROXY is changed."""
+    ensure()
+    path = ssh("uci -q get tproxy-manager.main.bypass_v4_file || echo /etc/tproxy-manager/tproxy-manager.v4").strip()
+    other = config(); other["policies"][3]["mode"] = "proxy"; other["policies"][3]["name"] = "Files of the archive"
+    apply(other); apply(other)
+    got = ssh("lua -e 'local r = require(\"tproxy_manager.backup\").export(); print(type(r) == \"table\" and (r.path or r.archive) or r)'").strip()
+    ssh("cp '%s' /tmp/b.tar.gz" % got); apply(config()); apply(config()); apply(config())
+    back = ssh("""lua -e 'local b = require("tproxy_manager.backup"); local token, e = b.extract_pending("/tmp/b.tar.gz"); print(token and b.apply(token), e)'; sleep 5""", wait=200)
+    ssh("chmod 640 /etc/tproxy-manager/resources.json")
+    saved = lambda: ssh("ls -ln /etc/tproxy-manager/resources.json | cut -c1-10; md5sum < /etc/tproxy-manager/resources.json")
+    active = lambda: ssh("md5sum < /etc/tproxy-manager/resources/applied.json")
+    ways = lambda: (way("files.example", 67), quic("files.example", 67), way("media.example", 65), way("protected.example", 80))
+    A_WAYS, b, a, was = ("direct", "direct", "split", "remote"), saved(), active(), ssh("md5sum < %s" % path)
+    say("F11", "restored from an archive: other rules are saved, the earlier ones work", back.startswith("true") and "Files of the archive" in ssh("cat /etc/tproxy-manager/resources.json") and ways() == A_WAYS, (back, ways()))
+    for i, how in enumerate(("confirmed", "undone by hand", "not confirmed in time", "the power goes")):
+        text = "10.0.0.0/8\n192.0.2.0/2%d\n" % (4 + i)
+        ident, said, s = tproxy_trial(text)
+        say("F11", how + ": the page shows the list, also read anew, and nothing of the archive's rules", ident and path in said.split("page=")[1].split("again=")[0] and "again=%s nil" % path in said and "Files of the archive" not in said, said[-1200:])
+        say("F11", how + ": on trial the working rules work on", s.get("stage") == "pending" and ways() == A_WAYS and saved() == b, (s, ways()))
+        if how == "confirmed": ssh(LIB + "safe-apply confirm " + ident); s = settle("idle")
+        elif how == "undone by hand": ssh(LIB + "safe-apply rollback"); s = settle("idle")
+        elif how == "not confirmed in time": s = settle("idle", wait=200)
+        else: boot(False); s = settle("idle")
+        kept = ssh("cat " + path) == text
+        say("F11", how + ": bytes, revision and mode of the archive's rules are the same", saved() == b, saved())
+        say("F11", how + ": the list %s, the rules work on" % ("stays" if how == "confirmed" else "is as before"), (kept if how == "confirmed" else ssh("md5sum < %s" % path) == was) and ways() == A_WAYS and (how == "confirmed" or active() == a), (s, ways()))
+        if how == "confirmed": was, a = ssh("md5sum < %s" % path), active()
+    ssh("cp /etc/tproxy-manager/resources/applied.json /tmp/a.json; echo '{ damaged' > /etc/tproxy-manager/resources/applied.json"); every = everything()
+    ident, said, s = tproxy_trial("10.0.0.0/8\n")
+    say("F11", "what works cannot be read: refused, nothing is written", not ident and "refused" in said and everything() == every, (said[-500:], s))
+    ssh("cp /tmp/a.json /etc/tproxy-manager/resources/applied.json; rm -f /tmp/a.json /tmp/b.tar.gz")
+    ssh("cp /etc/tproxy-manager/resources.json /tmp/rr.json"); said = ssh(LIB + "resources apply /tmp/rr.json 2>&1; true"); ident = re.search(r"^id=(\S+)", said, re.M)
+    s = settle("pending", "idle"); ssh(LIB + "safe-apply confirm " + (ident.group(1) if ident else "0")); s = settle("idle")
+    say("F11", "the archive's rules applied by the user: they work", s.get("last", "").startswith("confirmed") and ways() == ("remote", "remote", "split", "remote"), (said[-300:], s, ways()))
+    ensure.done = False
+
+
+def f12():
+    """P1-2: switched off after a restart of the router, when no mark of Xray is left."""
+    def on():
+        c = config(); c["lists"].append({"id": "l6", "name": "Early", "entries": [v4(70), v6(70)], "dedicated": ["*"]})
+        c["policies"].append({"id": "r6", "name": "Early", "list": "l6", "mode": "direct", "early": True, "unblocked": True}); return c
+    ways = lambda: (way("files.example", 67), quic("files.example", 67), way("api.example", 68), way("x.example", 70), quic("x.example", 70), way("media.example", 65), way("z.example", 72))
+    ON, OFF = ("direct", "direct", "split", "direct", "direct", "split", "direct"), ("remote",) * 6 + ("direct",)
+    # A rule with a reserve waits for its handler to work for ten seconds.
+    def started(want): boot(False); return until(lambda: (lambda g: g if g == want else None)(ways()), 30, 1) or ways()
+    left = lambda: ssh("nft list tables | grep tproxy_mgr_res; nft list ruleset | grep -i 'queue\\|res_'; pidof nfqws2; pgrep -af '[r]esources watch|[r]esource-names'; ls -d /etc/tproxy-manager/resources/* /etc/xray/zy-* 2>/dev/null; true").strip()
+    page = """local v, safe = require("tproxy_manager.resource_view"), require("tproxy_manager.safe_apply")
+local c = require("tproxy_manager.resource_build").load(); c.enabled = false
+local r = v.act("prepare", c, {}, function(s) return s end); local t = r.ready and safe.prepared(); print(require("luci.jsonc").stringify(r)); if t then print("id=" .. t.id); safe.start(t.id) end"""
+    lists = lambda: json.loads(ssh("cat /etc/tproxy-manager/resources.json"))["lists"]
+    trust()
+    for how in ("the page", "the console", "a switching off that was not confirmed", "the removal of the package with a config Xray refuses", "the removal of the package"):
+        said, s = apply(on()); ensure.done = False; had = lists()
+        got = started(ON)
+        say("F12", how + ": after a restart the rules work", got == ON, (said[-300:], s, got))
+        if how.startswith("the removal"):
+            broken = "refuses" in how
+            if broken: put("/etc/xray/09_broken.json", "{ damaged")
+            if broken: said = ssh("/etc/init.d/tproxy-manager stop; %sresources purge 2>&1; echo rc=$?" % LIB, wait=200)
+            else: said = ssh("if command -v apk >/dev/null; then apk del tproxy-manager; else opkg remove tproxy-manager; fi 2>&1; echo rc=$?", wait=200)
+            time.sleep(3)
+            if broken:
+                say("F12", how + ": no success, the reason is said, the rest is taken away", "rc=1" in said and "Xray" in said and not left(), (said[-500:], left()))
+                ssh("rm /etc/xray/09_broken.json; %sresources purge; /etc/init.d/tproxy-manager start; sleep 2" % LIB); got = ways()
+                say("F12", how + ": a second time without the fault: everything is as before the rules", got == OFF, got)
+                continue
+            # Without the interception Xray is asked directly, through its own port.
+            got = ways(); inside = ssh("curl -s -m 5 -k --socks5-hostname 127.0.0.1:10808 --connect-to ::%s:443 https://files.example/ | head -c 300; pidof xray >/dev/null && echo alive" % v4(67))
+            say("F12", how + ": a plain router, Xray goes on without the rules, the lists stay", "rc=0" in said and got == ("direct",) * 7 and not left() and "alive" in inside and "way=direct" not in inside and lists() == had, (said[-300:], got, left(), inside))
+            continue
+        said = lua(page) if how == "the page" else ssh(LIB + "resources remove 2>&1; true")
+        ident = re.search(r"^id=(\S+)", said, re.M); s = settle("pending", "idle"); got = ways()
+        say("F12", how + ": on trial new TCP and UDP go as without the rules", ident and s.get("stage") == "pending" and got == OFF and not left(), (said[-300:], s, got, left()))
+        if "not confirmed" in how:
+            ssh(LIB + "safe-apply rollback"); settle("idle"); got = ways()
+            say("F12", how + ": everything works again", got == ON, got)
+            got = started(ON); say("F12", how + ": and after a restart", got == ON, got)
+            continue
+        ssh(LIB + "safe-apply confirm " + (ident.group(1) if ident else "0")); s = settle("idle"); got = ways()
+        say("F12", how + ": confirmed, the lists stay", s.get("last", "").startswith("confirmed") and got == OFF and not left() and lists() == had, (s, got, left()))
+        ssh("/etc/init.d/tproxy-manager restart; sleep 2"); got = ways(); say("F12", how + ": TPROXY started anew", got == OFF and not left(), (got, left()))
+        boot(False); got = ways(); say("F12", how + ": the router started anew", got == OFF and not left(), (got, left()))
+
+
+def f14():
+    """P1-4: a part of the rules is lost while the trial waits for the answer."""
+    c = config(); c["policies"] = c["policies"][1:]
+    c["lists"].append({"id": "l6", "name": "By name", "entries": ["x.example"], "dedicated": [v4(70), v6(70)], "dns": True})
+    c["policies"].insert(0, {"id": "r6", "name": "By name", "list": "l6", "mode": "direct", "early": True, "unblocked": True})
+    rules = [r for r in ROUTING["routing"]["rules"] if r["outboundTag"] != "block"]
+    trust(); put("/etc/xray/05_routing.json", {"routing": {"rules": rules}}); ssh(LIB + "engine-apply xray >/dev/null 2>&1; sleep 1")
+    said, s = apply(c); ensure.done = False
+    say("F14", "rules with a handler and a process of the DNS", s and s.get("last", "").startswith("confirmed") and ssh("pgrep -f '[r]esource-names'").strip(), (said[-400:], s))
+    names, handler = LIB + "resource-names", "/opt/zapret2/nfq2/nfqws2"
+    D = "/etc/tproxy-manager/resources/applied.json"
+    parts = {"the handler": ("mv %s %s.off; kill $(pidof nfqws2)" % (handler, handler), "mv %s.off %s; /etc/init.d/tproxy-manager-resources start" % (handler, handler)),
+             "the table": ("nft list table inet tproxy_mgr_res > /tmp/t.nft; nft delete table inet tproxy_mgr_res", "nft -f /tmp/t.nft"),
+             "the record": ("mv %s /tmp/applied" % D, "cp /tmp/applied " + D),
+             "the process of the DNS": ("mv %s %s.off; kill $(sed -n 's/^pid //p' /var/run/tproxy-manager-resources/names)" % (names, names), "mv %s.off %s; /etc/init.d/tproxy-manager-resources start" % (names, names))}
+    lists = ["198.18.%d.0/24\n" % n for n in range(40)]; now = lambda: ssh("cat /etc/tproxy-manager/tproxy-manager.v4")
+    for xray in ("with Xray", "with Xray stopped"):
+        if xray != "with Xray": ssh("/etc/init.d/xray stop; sleep 1")
+        for part, (gone, back) in parts.items():
+            name = "%s, %s" % (part, xray)
+            ident, said, s = tproxy_trial(lists.pop())
+            ssh(gone); refused = ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % ident)
+            say("F14", name + ": confirmed at once: refused", s.get("stage") == "pending" and "rc=0" not in refused and status().get("stage") != "idle" , (said[-300:], s, refused))
+            ssh(back); time.sleep(1)
+            until(lambda: "rc=0" in ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % ident) or status().get("stage") == "idle", 15, 1); s = settle("idle")
+            say("F14", name + ": back in time: confirmed", s.get("last", "").startswith("confirmed"), s)
+            if part == "the process of the DNS": continue
+            if part == "the handler": gone, back = "/etc/init.d/tproxy-manager-resources stop", "true"
+            kept = now(); ident, said, s = tproxy_trial(lists.pop()); begin = time.time(); was = s.get("stage")
+            ssh(gone); s = settle("idle", wait=60); took = time.time() - begin; ssh(back)
+            say("F14", name + ": it does not come back: undone after %.0f s, long before the time is over" % took, was == "pending" and s.get("last", "").startswith("rolled") and took < 60 and now() == kept, s)
+            until(lambda: ssh(LIB + "resources status").startswith("on") and "missing=\n" in ssh(LIB + "resources status") + "\n", 30, 1)
+        gone, back = parts["the handler"]; kept = now(); ident, said, s = tproxy_trial(lists.pop()); ssh(gone); s = settle("rollback_incomplete", "idle", wait=100)
+        say("F14", "the program of the handler is gone, %s: the return is not called complete, the reason is said" % xray, s.get("stage") == "rollback_incomplete" and "handler" in s.get("errors", ""), s)
+        ssh(back); ssh(LIB + "safe-apply rollback"); s = settle("idle", wait=60)
+        say("F14", "  the program is back: everything is as before the trial", s.get("stage") == "idle" and now() == kept and ssh(LIB + "resources status").startswith("on"), s)
+        if xray != "with Xray": say("F14", "Xray was not started by any of it", not ssh("pidof xray").strip())
+    ssh("/etc/init.d/xray start; sleep 2"); put("/etc/xray/05_routing.json", ROUTING)
+
+
+def f21():
+    """P2-1: another engine is chosen and the second file of resource routing cannot be written."""
+    trust(); said, s = apply(by_address()); ensure.done = False; D = "/etc/tproxy-manager/resources/applied.json"
+    ways = lambda: (way("media.example", 65), way("files.example", 67), way("x.example", 70)); WANT = ("split", "direct", "remote")
+    live = lambda: (ssh("uci get tproxy-manager.main.proxy_engine").strip(), " ".join(e for e in ("xray", "mihomo", "sing-box") if ssh("pidof %s" % e).strip()), ssh("cd /etc/rc.d; ls | grep -o 'xray$\\|mihomo.*\\|sing-box.*' | sort | tr '\\n' ' '").strip())
+    say("F21", "rules by address work", s and s.get("last", "").startswith("confirmed") and ways() == WANT, (said[-300:], ways()))
+    before = live(); files = ssh("md5sum %s /etc/xray/zy-* 2>/dev/null" % D)
+    # A file that something is mounted over cannot be replaced.
+    ssh("cp %s /tmp/over; mount --bind /tmp/over %s" % (D, D)); said = activate("mihomo"); ssh("umount %s; rm /tmp/over" % D)
+    say("F21", "refused with the reason; the engine, its autostart, the files and the ways are as before", said.split() == ["false", "resources"] and live() == before and ssh("md5sum %s /etc/xray/zy-* 2>/dev/null" % D) == files and ways() == WANT, (said, before, live(), ways()))
+    said = activate("mihomo"); say("F21", "a second try works", said.startswith("true") and live()[0] == "mihomo" and ways() == WANT, (said, live(), ways()))
+    now = live(); ssh("sync"); stand("crash"); stand("boot", wait=200); until(lambda: ssh("pidof mihomo").strip(), 60, 1); time.sleep(8)
+    say("F21", "after a restart: the same engine and the same ways", live() == now and ways() == WANT, (now, live(), ways()))
+    apply(config(enabled=False)); activate("xray")
+
+
+def f25():
+    """P1-3, P2-5: a check over TCP, a rule for both protocols, a rule for UDP, a handler that stops in between."""
+    c = recover(); fake = "--payload=quic_initial --lua-desync=fake:blob=fake_default_quic:repeats=2"
+    c["profiles"] += [{"id": "p4", "name": "Both", "tcp": True, "udp": True, "args": SPLIT + " " + fake}, {"id": "p5", "name": "QUIC", "udp": True, "args": fake}]
+    c["policies"][4]["profile"] = "p4"
+    c["lists"].append({"id": "l6", "name": "UDP", "entries": ["x.example"]})
+    c["policies"].append({"id": "r6", "name": "UDP", "list": "l6", "mode": "zapret_proxy", "profile": "p5", "proto": "udp", "test": True, "comeback": True, "check": {"url": "https://x.example/", "status": 200, "marker": "x.example"}})
+    trust(); said, s = apply(c); ensure.done = False
+    say("F25", "applied, with a note about the rule for UDP", s and s.get("last", "").startswith("confirmed") and "UDP" in said, (said[-500:], s))
+    state = lambda: (ram("state.json") or {}).get("rules", {})
+    out = lambda: (way("api.example", 68), quic("api.example", 68), quic("x.example", 70))
+    got = out(); local = got[1:]
+    say("F25", "TCP and UDP both go past the proxy", got[0] == "split" and "remote" not in got and "refused" not in got, got)
+    try:
+        # TCP fails, UDP works: the resource answers TCP only through the proxy.
+        control("PUT", "/gate", {"api.example": "disorder", "x.example": "disorder"}); begin = time.time()
+        moved = until(lambda: state().get("r5", {}).get("way") == "reserve", 700, 2); got = out()
+        say("F25", "TCP fails: after %.0f s only TCP uses the reserve, UDP stays" % (time.time() - begin), moved and got[0] == "remote" and got[1:] == local, (got, state()))
+        say("F25", "the page says that it is TCP only", state().get("r5", {}).get("part"), state())
+        say("F25", "the rule for UDP was not checked and has not moved", state().get("r6", {}).get("way") == "profile" and not ram("last/r6"), (state(), ram("last/r6")))
+        control("PUT", "/gate", {"api.example": None, "x.example": None}); at_ = time.time()
+        ssh("mv /opt/zapret2/nfq2/nfqws2 /opt/zapret2/nfq2/nfqws2.off; kill $(pidof nfqws2)")
+        got = until(lambda: (lambda g: g if g == ("remote",) * 3 else None)(out()), 15, 0.3)
+        say("F25", "the handlers stop: UDP uses the reserve too", got, (out(), state()))
+        ssh("mv /opt/zapret2/nfq2/nfqws2.off /opt/zapret2/nfq2/nfqws2; /etc/init.d/tproxy-manager-resources start")
+        got = until(lambda: (lambda g: g if g[1:] == local else None)(out()), 40, 0.5); time.sleep(12); got = out()
+        say("F25", "the handlers are back: UDP returns, TCP keeps to the reserve after the failures", got[0] == "remote" and got[1:] == local, (got, state()))
+        ssh("/etc/init.d/tproxy-manager-resources restart"); time.sleep(15); got = out()
+        say("F25", "the watcher started anew: the same", got[0] == "remote" and got[1:] == local, (got, state()))
+        back = until(lambda: state().get("r5", {}).get("way") == "profile", 700, 3); took = time.time() - at_; got = out()
+        say("F25", "two fresh successes and five minutes at least: back after %.0f s" % took, back and took >= 240 and got[0] == "split" and got[1:] == local, (got, state()))
+    finally:
+        control("PUT", "/reset")
+
+
+CASES = {"SETUP": ensure, "F11": f11, "F12": f12, "F14": f14, "F21": f21, "F25": f25, "GEO": geodata, "R02": r02, "DOWN": down, "R09": r09, "R12": r12, "R13": r13, "R13+": r13_many, "R14": r14, "R13b": r13_boot, "R05": r05, "R07": r07, "R08": r08, "R10": r10, "R11": r11, "R15": r15, "R21": r21, "R18": r18, "R19": r19, "R24": r24, "R24W": emergency(), "R24S": emergency("stable"), "R24WB": emergency(plain=True), "R24SB": emergency("stable", True), "R30": r30, "R32": r32, "ENGM": engine("mihomo"), "ENGS": engine("singbox"), "PKG": packages, "PKGM": lambda: packages("mihomo"), "PKGS": lambda: packages("singbox"), "PERF": performance, "IDLE": quiet, "SOAK": soak, "SOAKN": lambda: soak(True), "LOW": small, "R22": r22}
 
 # Names and the DNS, each part with protected names in the settings (P) and without (O).
 CASES.update({"N%d%s" % (i, "P" if protected else "O"): names(part, protected) for i, part in enumerate((names_exact, names_banned, names_zone, names_geosite, names_shared, names_life, names_grounds, names_events, names_missed), 1) for protected in (True, False) if part is not names_missed or not protected})

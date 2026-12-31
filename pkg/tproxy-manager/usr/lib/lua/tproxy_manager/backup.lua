@@ -915,6 +915,12 @@ function M.diff(token)
         return nil, "backup's GEO cron entry failed validation"
       end
     end
+    -- A damaged file would replace good settings and be refused only when they are applied.
+    if entry.path == rel_path(BASE_DIR .. "/resources.json") then
+      local build = require "tproxy_manager.resource_build"
+      local _, bad = build.load(dir .. "/files/" .. entry.path)
+      if bad then return nil, "backup's settings of resource routing cannot be used: " .. build.refused(bad) end
+    end
   end
 
   local backup_uci, uci_err = parse_uci_map(read_file(dir .. "/uci.json"))

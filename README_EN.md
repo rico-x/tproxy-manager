@@ -293,7 +293,7 @@ The `Export backup` button downloads a single `.tar.gz` archive containing:
 - the role fragments from `/etc/mihomo/tproxy-manager.d` and `/etc/sing-box/tproxy-manager.d`, including your own proxies and rules;
 - the Watchdog subscription database, `watchdog.links`, the sharing profile, and the Watchdog templates;
 - GEO source definitions and the GEO update cron line.
-- the settings of resource routing. After a restore they have to be applied on the tab.
+- the settings of resource routing. After a restore they have to be applied on the tab. An archive with a damaged file of these settings is not restored.
 
 Archives made by 26.8.13 and older contain no fragments or templates: make a new backup after upgrading. A restore never deletes files that are missing from the archive.
 
@@ -351,7 +351,7 @@ Xray 26.12.22 rejects the former outbound form (`settings.vnext` of VLESS and VM
 
 Before an update or a rollback the new version checks the whole config directory. If the former version accepts it and the new one does not, nothing changes and the page shows the reason. After the swap the config is checked again, Xray is restarted, and the package waits up to 60 seconds for the new process to accept connections. On any error the former binary and file come back, Xray is started on them again, and the page shows the reason. While Xray is stopped, a config that was already broken does not block the change, but the message warns about it. If Xray is running and the config on disk is already broken, the version is not changed: Xray would not come up after the restart.
 
-When there is no space for a second binary next to the running one, the engine is stopped before the replacement: a removed file keeps its space until its process ends. The proxy is unavailable while the file is copied. If the new file still does not fit, the former one comes back and the engine is started on it. When another process runs the same binary, nothing changes and the page shows the process number. Updates and rollbacks of Mihomo and sing-box work the same way.
+When there is no space for a second binary next to the running one, the engine is stopped before the replacement: a removed file keeps its space until its process ends. The proxy is unavailable while the file is copied. If the new file still does not fit, the former one comes back and the engine is started on it. When another process runs the same binary, nothing changes and the page shows the process number. Updates and rollbacks of Mihomo and sing-box work the same way. If the replaced version could not become the copy for the next rollback, the message names the file it was kept in.
 
 If Xray was updated with `opkg` or `apk`, run `/usr/bin/tproxy-manager-xray-version.lua convert` or apply a link again. Details: [docs/en/vless2json.md](docs/en/vless2json.md#vless-form-and-the-xray-version).
 
@@ -547,7 +547,7 @@ When the engine is already running, Watchdog changes the server through its API.
 | Xray older than 26.5.3 | no, restart | closed |
 
 - When the server is changed because it failed, the connections through it are closed: they would hang until their own timeouts otherwise. Xray older than 26.12.22 cannot do that and is restarted in this case.
-- Xray cannot replace a server with one command: the old one is removed and the new one is added at once. A connection opened at that very instant may fail, but never goes direct. On the test stand, with 48 new connections a second, up to 8 of them were lost in 100 changes, and up to 20 on Xray 26.12.22. Mihomo and sing-box lost none.
+- Xray cannot replace a server with one command: the old one is removed and the new one is added right behind it. Both commands are prepared beforehand and sent one after the other, so Xray is without a server for a fraction of a millisecond. A connection opened at that very instant may fail, but never goes direct. On the test stand, with 48 new connections a second, Xray 26.11.9 lost none in 600 changes. Xray 26.12.22 closes the connections that have only just begun together with the old server: up to 7 in 100 changes. Mihomo and sing-box lost none.
 - On any API error, or when the proxy does not answer after the change, the link is applied the former way, with a restart.
 - The new file is prepared before the API is called, so a lack of space leaves the engine alone. If the engine has taken the new server and the file cannot be written, the same API gives it the previous one; if that fails too, the engine is restarted with its own file. With Xray no file is created after the old server has been removed: a full `/tmp` stops neither the change nor the way back.
 - A restart also happens when other files in the engine's config directory changed after it started, otherwise those edits would not take effect.
@@ -945,7 +945,9 @@ Xray is restarted when its part of the rules changes, so open connections break.
 
 When the zapret2 handler stops, a rule with a reserve goes over to the proxy by itself. For it to notice that the resource itself stopped answering, set a check address and allow regular checks. The rule goes to the reserve after two failures in a row if the resource answers through the proxy at that time.
 
-The return to the profile is a separate setting. It happens after two successful checks and not earlier than after five minutes. Without it the page only says that the profile works again. If a failure follows two returns, the rule has to be returned by hand.
+A check asks over TCP only and says nothing about UDP (QUIC). If the rule and its profile cover both protocols, failed checks move only new TCP connections to the proxy and back, and UDP stays with the profile. A rule for UDP only is not checked regularly. When the handler stops, or when you choose the reserve by hand, both protocols move.
+
+The return to the profile is a separate setting. It happens after two successful checks and not earlier than after five minutes. Without it the page only says that the profile works again. If a failure follows two returns, the rule has to be returned by hand. A stop and start of the handler while the rule is in reserve after failed checks does not lift these conditions.
 
 The whole router sends no more than 12 requests in 15 minutes.
 
@@ -960,6 +962,7 @@ The whole router sends no more than 12 requests in 15 minutes.
 - Names are visible only with `Show the names of resources`: Xray then writes the names of visited sites to the system log of the router.
 - With Mihomo and sing-box the way of what entered the engine is marked as unknown.
 - `nf_conntrack_acct=1` is needed. If it is off, the page says so and does not switch it on.
+- If the table of connections of the kernel cannot be read, the page keeps the earlier data and says for how long this has lasted.
 
 `Worth checking` lists resources that received at least 50 MiB through the proxy in three connections or more. A recommendation checks and changes nothing.
 
@@ -972,7 +975,7 @@ The whole router sends no more than 12 requests in 15 minutes.
 
 ### Switching off
 
-Clear `Resource routing is on` and apply: the rules, the handlers and the Xray file are removed, the settings stay. From the console: `/usr/libexec/tproxy-manager/resources remove`.
+Clear `Resource routing is on` and apply: the rules, the handlers and the Xray file are removed, the settings stay. From the console: `/usr/libexec/tproxy-manager/resources remove`. The command starts the same trial and prints its number; unless it is confirmed (`/usr/libexec/tproxy-manager/safe-apply confirm <number>`), the rules come back.
 
 The rules keep working over a package upgrade. Removing the package and `opkg install --force-reinstall` take them away and leave the settings file: after a new installation apply it on the tab again.
 
@@ -1158,6 +1161,8 @@ Suites in `tests/`:
 | `engine-apply.sh` | the `Apply config` button: reading again or a restart, a rejected config, an engine that ends, a port that is gone or taken. The real engines with traffic are in `tools/stand/engine_apply.py` |
 | `watchdog-ports.sh` | the ports of checks are not given to outgoing connections, entries of the user stay |
 | `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart, the ports and addresses the engine listens on |
+| `safe-apply-race.lua` | the executor and the confirmation reading the record of a trial at the same time, 50 cycles in a row |
+| `safe-apply-resources.lua` | a trial together with resource routing: saved and working settings, losing parts during the trial, switching off |
 | `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
 | `subscription-links-owner.lua` | which of equal lines belongs to a subscription after changes in the editor and with the buttons, after equal blocks are deleted, after a change of the file past the page and in databases of earlier versions; 6000 random actions and 4000 random deletions are compared with a model |
 | `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page |
@@ -1175,7 +1180,8 @@ Suites in `tests/`:
 | `dpi-outbound.sh` | DPI bypass: which links qualify, the test config on real Xray versions, the choice of marks and queue |
 | `resource-routing.lua` | resource routing: the model and the lists, priorities, the rules of the router and of Xray, building, applying and rollback. Decisions are compared with a model written separately |
 | `resource-stats.lua` | counting of traffic: every connection once, ways, the tunnel, windows of time, limits |
-| `resource-recovery.lua` | going to the reserve and back: thresholds, pauses, clock changes, the limit of requests |
+| `resource-recovery.lua` | going to the reserve and back: thresholds, pauses, a stop of the handler, clock changes, the limit of requests |
+| `resource-files.lua` | the files of resource routing: reading the settings and refusals of the console, switching off, removing the package, another engine with failed writes, requests of the page |
 | `dpi-stand.sh` | DPI bypass with the real `nfqws2`, Xray and NFQUEUE: checks and the working traffic. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:

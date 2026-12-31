@@ -292,6 +292,62 @@ do
     problem_codes(params):find("autostart_not_restored", 1, true) ~= nil, true)
 end
 
+group("ACTIVATE: the files of resource routing follow the engine, or nothing changes")
+do
+  local RECORD = "/etc/tproxy-manager/resources/applied.json"
+  local had = fs.readfile(RECORD)
+  sys.call("mkdir -p /etc/tproxy-manager/resources"); fs.writefile(RECORD, "{}")
+  local calls, refused, left = {}, nil, nil
+  local real = package.loaded["tproxy_manager.resource_build"]
+  package.loaded["tproxy_manager.resource_build"] = {
+    fits_engine = function() return true end, refused = function(e) return e[1][1] end,
+    refresh = function(get)
+      calls[#calls + 1] = "refresh " .. get("proxy_engine") .. " " .. live()
+      if refused then return nil, { { refused } } end
+      return true, true, function() calls[#calls + 1] = "undo " .. live(); if left then return nil, { { left } } end return true end
+    end,
+    note_core = function() calls[#calls + 1] = "note " .. live() end,
+  }
+  local uci = reset("xray")
+  check("switched", engines.activate(uci, PKG, "mihomo"), true)
+  check("  the files were written before the engine started", table.concat(calls, ", "), "refresh mihomo xray")
+  uci = reset("mihomo"); calls = {}
+  check("to Xray", engines.activate(uci, PKG, "xray"), true)
+  check("  it is noted what it started with", table.concat(calls, ", "), "refresh xray mihomo, note xray")
+  uci = reset("xray"); calls, refused = {}, "not_written"
+  local ok, code, params = engines.activate(uci, PKG, "mihomo")
+  check("they cannot be written: refused with the reason", tostring(ok) .. " " .. code .. " " .. params.why, "false resources not_written")
+  check("  the engine, the settings and the boot are as before", live() .. " " .. uci_mod.cursor():get(PKG, "main", "proxy_engine") .. " " .. armed(), "xray xray xray")
+  refused = nil; check("  another try works", engines.activate(uci_mod.cursor(), PKG, "mihomo"), true)
+  uci = reset("xray"); calls = {}; refuse(SVC.mihomo, "start", true)
+  ok, code = engines.activate(uci, PKG, "mihomo")
+  check("the target does not start: the files are put back first", code .. " " .. table.concat(calls, ", ") .. " " .. live(), "did_not_start_reverted refresh mihomo xray, undo  xray")
+  uci = reset("xray"); left = "not_restored"; refuse(SVC.mihomo, "start", true)
+  ok, code, params = engines.activate(uci, PKG, "mihomo")
+  check("they cannot be put back: said", code .. " " .. problem_codes(params), "rollback_incomplete resources_not_restored")
+  package.loaded["tproxy_manager.resource_build"] = real
+  if had then fs.writefile(RECORD, had) else fs.remove(RECORD) end
+end
+
+group("PROCESSES: a check of a link is not the engine")
+do
+  local uci = reset("xray")
+  local ubus, instances = package.loaded.ubus, nil
+  package.loaded.ubus = { connect = function() return { close = function() end, call = function() return { ["xray-init"] = instances and { instances = instances } } end } end }
+  sys.call("cp $(readlink -f /bin/busybox) " .. BASE .. "/sleep; " .. BASE .. "/sleep 30 >/dev/null 2>&1 & echo $! > " .. BASE .. "/pid")
+  local pid = (fs.readfile(BASE .. "/pid") or ""):match("%d+")
+  engines.DEFS.xray.binary_paths = { BASE .. "/sleep" }
+  local function seen() return table.concat(engines.pids(uci, PKG, "xray"), " ") end
+  check("a script without procd: found by the program", seen(), pid)
+  fs.writefile(SVC.xray, "#!/bin/sh /etc/rc.common\nUSE_PROCD=1\n")
+  check("a stopped service of procd: the program runs for something else", seen(), "")
+  instances = { a = { running = true, pid = tonumber(pid) } }
+  check("a running one: what procd says", seen(), pid)
+  package.loaded.ubus = { connect = function() return nil end }
+  check("procd cannot be asked: by the program", seen(), pid)
+  sys.call("kill " .. pid); package.loaded.ubus = ubus
+end
+
 group("ACTIVATE: a target that is not installed changes nothing")
 do
   local uci = reset("xray")

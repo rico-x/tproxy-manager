@@ -114,7 +114,6 @@ function M.empty()
   return { version = M.VERSION, rev = 0, next = 1, lists = {}, devices = {}, profiles = {}, policies = {} }
 end
 
-local function array(value) return type(value) == "table" and value or {} end
 local function text(value, limit)
   if type(value) ~= "string" then return nil end
   value = value:gsub("[%c\127]", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -129,17 +128,54 @@ local function by_id(list)
 end
 M.by_id = by_id
 
--- Reads a configuration that came from anywhere: only known fields in their proper form
--- are kept. Returns it, or nil and a list of { what, id, detail }.
+-- Reads a configuration that came from anywhere: only known fields are kept, and one that is
+-- there has to have a value it may have. A wrong one is never read as "any", "on" or "off";
+-- one that is not there has its default. Returns the configuration, or nil and a list of
+-- { what, id, detail }.
 function M.normalize(raw)
   if type(raw) ~= "table" or raw.version ~= M.VERSION then return nil, { { "version" } } end
   local bad, out = {}, M.empty()
   local function wrong(...) bad[#bad + 1] = { ... } end
-  out.rev, out.next = math.floor(tonumber(raw.rev) or 0), math.floor(tonumber(raw.next) or 1)
-  for _, name in ipairs(M.SWITCHES) do out[name] = flag(raw[name]) end
+  local function refuse(id, key, value)
+    local kind = type(value)
+    wrong("value", id, key .. ": " .. (kind == "string" and '"' .. value:sub(1, 60) .. '"' or kind == "table" and "{ }" or tostring(value)))
+  end
+  local function switch(from, id, key)
+    if from[key] ~= nil and type(from[key]) ~= "boolean" then refuse(id, key, from[key]) end
+    return flag(from[key])
+  end
+  local function whole(from, id, key, least, default)
+    local v = from[key]
+    if v == nil then return default end
+    if type(v) ~= "number" or v ~= math.floor(v) or v < least or v > 2 ^ 52 then refuse(id, key, v); return default end
+    return v
+  end
+  -- One of the values, by what is written.
+  local function one_of(from, id, key, values, default)
+    local v = from[key]
+    if v == nil then return default end
+    for _, value in ipairs(values) do if v == value then return v end end
+    refuse(id, key, v)
+    return default
+  end
+  -- An empty list may come as an object: both are the same table here.
+  local function array(from, id, key, texts)
+    local v = from[key]
+    if v == nil then return {} end
+    local count = 0
+    for k in pairs(type(v) == "table" and v or { x = true }) do
+      if type(k) ~= "number" then refuse(id, key, v); return {} end
+      count = count + 1
+    end
+    if count ~= #v then refuse(id, key, v); return {} end
+    for _, item in ipairs(texts and v or {}) do if type(item) ~= "string" then refuse(id, key, item); return {} end end
+    return v
+  end
+  out.rev, out.next = whole(raw, nil, "rev", 0, 0), whole(raw, nil, "next", 1, 1)
+  for _, name in ipairs(M.SWITCHES) do out[name] = switch(raw, nil, name) end
   local seen = {}
   local function items(kind, prefix, fn)
-    local list = array(raw[kind])
+    local list = array(raw, nil, kind)
     if #list > M.LIMITS[kind] then wrong("too_many", kind, M.LIMITS[kind]); return end
     for i, item in ipairs(list) do
       local id = type(item) == "table" and item.id
@@ -148,7 +184,7 @@ function M.normalize(raw)
       else
         seen[id] = true
         if n >= out.next then out.next = n + 1 end
-        local one = { id = id, name = text(item.name, 100), rev = math.max(1, math.floor(tonumber(item.rev) or 1)) }
+        local one = { id = id, name = text(item.name, 100), rev = whole(item, id, "rev", 1, 1) }
         if not one.name then wrong("name", id) end
         fn(item, one)
         out[kind][#out[kind] + 1] = one
@@ -158,9 +194,9 @@ function M.normalize(raw)
 
   local total = 0
   items("lists", "l", function(item, one)
-    one.entries, one.dedicated, one.dns = {}, {}, flag(item.dns)
+    one.entries, one.dedicated, one.dns = {}, {}, switch(item, one.id, "dns")
     local have = {}
-    for _, e in ipairs(array(item.entries)) do
+    for _, e in ipairs(array(item, one.id, "entries", true)) do
       local entry, why = M.entry(tostring(e))
       if not entry then wrong("entry", one.id, tostring(e):sub(1, 120) .. " " .. why)
       elseif not have[entry] then have[entry] = true; one.entries[#one.entries + 1] = entry end
@@ -168,7 +204,7 @@ function M.normalize(raw)
     end
     total = total + #one.entries
     table.sort(one.entries)
-    for _, d in ipairs(array(item.dedicated)) do
+    for _, d in ipairs(array(item, one.id, "dedicated", true)) do
       if d == "*" then one.dedicated = { "*" }; break end
       local entry, why = M.entry(tostring(d))
       if not entry or not entry:match("^[%x.:]+/?%d*$") then wrong("dedicated", one.id, tostring(d):sub(1, 80) .. " " .. (why or "address"))
@@ -182,12 +218,12 @@ function M.normalize(raw)
   items("devices", "d", function(item, one)
     one.addresses, one.macs = {}, {}
     local have = {}
-    for _, a in ipairs(array(item.addresses)) do
+    for _, a in ipairs(array(item, one.id, "addresses", true)) do
       local entry = M.entry(tostring(a))
       if not entry or not entry:match("^[%x.:]+/?%d*$") then wrong("device_address", one.id, tostring(a):sub(1, 80))
       elseif not have[entry] then have[entry] = true; one.addresses[#one.addresses + 1] = entry end
     end
-    for _, m in ipairs(array(item.macs)) do
+    for _, m in ipairs(array(item, one.id, "macs", true)) do
       local mac = tostring(m):lower():gsub("-", ":")
       if not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") or tonumber(mac:sub(2, 2), 16) % 2 == 1 or mac == "00:00:00:00:00:00" then
         wrong("device_mac", one.id, tostring(m):sub(1, 40))
@@ -202,32 +238,37 @@ function M.normalize(raw)
     local args, why = require("tproxy_manager.dpi_strategies").check(type(item.args) == "string" and item.args or "")
     if not args then wrong("profile_args", one.id, why) end
     one.args = args or ""
-    one.tcp, one.udp = flag(item.tcp), flag(item.udp)
+    one.tcp, one.udp = switch(item, one.id, "tcp"), switch(item, one.id, "udp")
     if not one.tcp and not one.udp then wrong("profile_protocol", one.id) end
   end)
 
   local lists, devices, profiles = by_id(out.lists), by_id(out.devices), by_id(out.profiles)
   items("policies", "r", function(item, one)
+    switch(item, one.id, "on")
     one.on = item.on ~= false
     one.mode = M.MODES[item.mode] and item.mode or nil
     if not one.mode then wrong("mode", one.id) end
     one.list, one.device = item.list, item.device ~= "" and item.device or nil
     if not lists[one.list] then wrong("no_list", one.id) end
     if one.device and not devices[one.device] then wrong("no_device", one.id) end
-    one.proto = (item.proto == "tcp" or item.proto == "udp") and item.proto or "any"
-    one.family = (item.family == 4 or item.family == 6) and item.family or "any"
+    one.proto = one_of(item, one.id, "proto", { "any", "tcp", "udp" }, "any")
+    one.family = one_of(item, one.id, "family", { "any", 4, 6 }, "any")
+    local test, comeback = switch(item, one.id, "test"), switch(item, one.id, "comeback")
+    local early, unblocked = switch(item, one.id, "early"), switch(item, one.id, "unblocked")
     if one.mode == "zapret" or one.mode == "zapret_proxy" then
       one.profile = item.profile
       if not profiles[one.profile] then wrong("no_profile", one.id) end
-      one.test, one.comeback = flag(item.test), flag(item.comeback)
-    elseif one.mode == "direct" then one.test = flag(item.test) end
-    one.early, one.unblocked = one.mode ~= "proxy" and flag(item.early) or nil, flag(item.unblocked)
-    if type(item.check) == "table" and item.check.url and item.check.url ~= "" then
+      one.test, one.comeback = test, comeback
+    elseif one.mode == "direct" then one.test = test end
+    one.early, one.unblocked = one.mode ~= "proxy" and early or nil, unblocked
+    if item.check ~= nil and type(item.check) ~= "table" then refuse(one.id, "check", item.check)
+    elseif item.check and item.check.url ~= nil and item.check.url ~= "" then
+      if item.check.marker ~= nil and type(item.check.marker) ~= "string" then refuse(one.id, "marker", item.check.marker) end
       local url = tostring(item.check.url)
       local host, port, path = url:match("^https?://([%w%.%-_]+):?(%d*)(/?[%w%-%._~/%%]*)$")
       if not host or #url > 300 or not net.name(host) or port ~= "" and (tonumber(port) < 1 or tonumber(port) > 65535) then wrong("check_url", one.id)
       else
-        one.check = { url = url:gsub("^%a+", string.lower), status = math.floor(tonumber(item.check.status) or 200),
+        one.check = { url = url:gsub("^%a+", string.lower), status = whole(item.check, one.id, "status", 0, 200),
           marker = text(item.check.marker, 100) }
         if one.check.status < 100 or one.check.status > 599 then wrong("check_status", one.id) end
         -- An error page may come with the same status.
@@ -407,6 +448,14 @@ function M.way(model, p, proto)
   if p.mode == "direct" or p.mode == "proxy" then return p.mode end
   if model.profiles[p.profile][proto] then return "zapret" end
   return p.mode == "zapret" and "refuse" or "proxy"
+end
+
+-- What a check of a rule is about. It asks by HTTP over TCP and says nothing about UDP: nil
+-- when the profile gets no TCP here, "tcp" when it gets nothing else, "part" when it gets
+-- both and only the way of TCP may follow from a check.
+function M.checked(p, profile)
+  if not profile or not profile.tcp or p.proto == "udp" then return nil end
+  return profile.udp and p.proto ~= "tcp" and "part" or "tcp"
 end
 
 -- flow: { source, mac, address, family, proto, name, resolved = { [list id] = true } },

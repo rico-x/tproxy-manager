@@ -754,6 +754,53 @@ do
   t("empty settings can be read back", M.normalize(parse(build.text(M.empty()))) ~= nil, true)
 end
 
+group("VALUES THAT ARE NOT ALLOWED")
+do
+  local build, parse = require "tproxy_manager.resource_build", require("luci.jsonc").parse
+  local function rule(more)
+    local p = { id = "r1", name = "R", list = "l1", mode = "zapret_proxy", profile = "p1" }
+    for k, v in pairs(more or {}) do p[k] = v end
+    return p
+  end
+  local function whole(more, top)
+    local c = { version = 1, lists = { { id = "l1", name = "A", entries = { "a.example" } } }, profiles = { { id = "p1", name = "P", tcp = true, udp = true, args = "--lua-desync=multisplit:pos=1" } }, policies = { rule(more) } }
+    for k, v in pairs(top or {}) do c[k] = v end
+    return c
+  end
+  local function said(c) local ok, bad = M.normalize(c); local out = {}; for i, b in ipairs(bad or {}) do out[i] = b[1] .. " " .. tostring(b[2]) .. " " .. tostring(b[3]) end return ok and "accepted" or table.concat(out, "; ") end
+  t("the rule itself is good", said(whole()), "accepted")
+  t('on="false"', said(whole({ on = "false" })), 'value r1 on: "false"')
+  t('proto="TCP"', said(whole({ proto = "TCP" })), 'value r1 proto: "TCP"')
+  t('family="6"', said(whole({ family = "6" })), 'value r1 family: "6"')
+  t("all three", said(whole({ on = "false", proto = "TCP", family = "6" })), 'value r1 on: "false"; value r1 proto: "TCP"; value r1 family: "6"')
+  for _, k in ipairs({ "test", "comeback", "early", "unblocked" }) do t(k .. "=1", said(whole({ [k] = 1 })), "value r1 " .. k .. ": 1") end
+  t("family 5", said(whole({ family = 5 })), "value r1 family: 5")
+  t("a check that is no table", said(whole({ check = "https://a.example/" })), 'value r1 check: "https://a.example/"')
+  t("a status that is no number", said(whole({ check = { url = "https://a.example/", status = "200", marker = "x" } })), 'value r1 status: "200"')
+  for _, k in ipairs(M.SWITCHES) do t(k .. '="1"', said(whole(nil, { [k] = "1" })), "value nil " .. k .. ': "1"') end
+  t("a revision that is no number", said(whole(nil, { rev = "3" })), 'value nil rev: "3"')
+  t("rules as an object", said(whole(nil, { policies = { r1 = rule() } })), "value nil policies: { }")
+  t("rules as a word", said(whole(nil, { policies = "none" })), 'value nil policies: "none"')
+  t("a number among the entries", said(whole(nil, { lists = { { id = "l1", name = "A", entries = { "a.example", 5 } } } })), "value l1 entries: 5; list_empty l1 nil")
+  t("null", select(2, build.parse('{"version":1,"policies":[{"on":null}]}'))[1][3], "null")
+  t("the word null in a name", build.parse('{"version":1,"name":"a \\"null\\" b"}') ~= nil, true)
+  t("nothing given: the defaults", (function() local p = M.normalize(whole()).policies[1]; return tostring(p.on) .. p.proto .. p.family .. tostring(p.test) end)(), "trueanyanynil")
+  t("switched off", M.normalize(whole({ on = false })).policies[1].on, false)
+  t("what the page sends", said(parse('{"version":1,"rev":0,"next":5,"lists":[{"id":"l1","name":"A","rev":1,"entries":["a.example"],"dedicated":{},"dns":false}],"devices":{},"profiles":[],"policies":[{"id":"r1","name":"R","on":true,"list":"l1","device":"","mode":"proxy","profile":"","proto":"any","family":4,"early":false,"unblocked":false,"test":false,"comeback":false}]}')), "accepted")
+
+  group("WHAT A CHECK IS ABOUT")
+  local both, tcp, udp = { tcp = true, udp = true }, { tcp = true }, { udp = true }
+  for _, c in ipairs({ { "any", both, "part" }, { "any", tcp, "tcp" }, { "any", udp, "nil" }, { "tcp", both, "tcp" }, { "udp", both, "nil" }, { "udp", tcp, "nil" } }) do
+    t(c[1] .. ", a profile for " .. (c[2].tcp and "TCP " or "") .. (c[2].udp and "UDP" or ""), tostring(M.checked({ proto = c[1] }, c[2])), c[3])
+  end
+  local C = require "tproxy_manager.resource_compile"
+  local one = { p = { id = "r1", mode = "zapret_proxy", proto = "any", early = true }, profile = both, slot = 1 }
+  t("UDP has a switch of its own then", C.balancer(one, "tcp") .. " " .. C.balancer(one, "udp"), "tpm-res-r1 tpm-res-r1-udp")
+  local n = { bits = { 27, 28, 29, 30, 31 }, own = 0x100, gen = 0 }
+  local ok, body = pcall(C.early_body, nil, n, one, "reserve-tcp")
+  t("before TPROXY only TCP goes to the reserve", ok and body[1] .. " / " .. tostring(body[2]:find("^meta l4proto udp ct mark set") ~= nil) .. " " .. #body or body, "meta l4proto tcp goto res_engine / true 2")
+end
+
 group("NUMBERS NOBODY ELSE USES")
 do
   local build = require "tproxy_manager.resource_build"

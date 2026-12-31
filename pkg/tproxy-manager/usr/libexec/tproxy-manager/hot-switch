@@ -27,6 +27,7 @@ local nixio = require "nixio"
 local fs = require "nixio.fs"
 local jsonc = require "luci.jsonc"
 local xray_outbound = require "tproxy_manager.xray_outbound"
+local xray_replace = require "tproxy_manager.xray_replace"
 
 local XRAY_API = xray_outbound.API
 local MIHOMO_SOCKET = os.getenv("TPM_MIHOMO_SOCKET") or "/var/run/tproxy-manager-mihomo/api.sock"
@@ -249,26 +250,25 @@ local function apply_xray(live, candidate, drop)
     or not put(work_dir .. "/old.json", jsonc.stringify({ outbounds = { previous } })) then
     fail("нет места для временных файлов")
   end
-  if os.execute("mkfifo " .. q(work_dir .. "/out")) ~= 0 then fail("нет места для временных файлов") end
   if not stage(live, read(candidate)) then fail("не удалось записать " .. live) end
 
   local server = "--server=unix-abstract:" .. XRAY_API.listen:sub(2)
-  if os.execute("xray api lso " .. server .. " >/dev/null 2>&1") ~= 0 then fail("API Xray не отвечает") end
-
-  -- There is no "replace" call. The adding process is started first and waits on its
-  -- stdin, so the time without the outbound does not include starting a process.
-  -- Whatever has the tag now, one of the servers or nothing, gives way; if it stays, the
-  -- adding fails, and its result is the only one that counts. From here on no file is
-  -- created and none has to be written, not even the log.
-  local function replace(file)
-    return os.execute("cd " .. q(work_dir) .. " && { read -r -t 10 _ <&3; xray api rmo " .. server .. " " ..
-      q(outbound.tag) .. " >&2; cat " .. file .. "; exec >&-; { cat >&2 || cat >/dev/null; } <&3; } 3<out | " ..
-      "xray api ado " .. server .. " >out") == 0
+  local list, answers = command("xray api lso " .. server .. " && echo ok"):match("^(.*)(ok)%s*$")
+  if not answers then fail("API Xray не отвечает") end
+  local ok, known = pcall(jsonc.parse, list)
+  local taken = false
+  for _, one in ipairs(ok and type(known) == "table" and type(known.outbounds) == "table" and known.outbounds or {}) do
+    if one.tag == outbound.tag then taken = true end
   end
-  local function undo() return replace("old.json") end
+
+  -- See xray_replace. From here on no file is created and none has to be written, not even
+  -- the log. On the way back nobody may have the tag.
+  local function undo() return (xray_replace.replace(XRAY_API.listen, outbound.tag, work_dir .. "/old.json")) end
 
   touched = true
-  if not replace("new.json") then fail_undone("API Xray не принял сервер", undo) end
+  local done, asked = xray_replace.replace(XRAY_API.listen, outbound.tag, work_dir .. "/new.json", taken)
+  if not done and not asked then fail("не удалось подготовить смену через API Xray; у ядра остался прежний сервер", UNDONE) end
+  if not done then fail_undone("API Xray не принял сервер", undo) end
   if not commit(live) then fail_undone("не удалось записать " .. live, undo) end
 end
 

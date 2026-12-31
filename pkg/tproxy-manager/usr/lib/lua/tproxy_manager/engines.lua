@@ -216,7 +216,10 @@ function M.pids(uci, pkg, id)
   for __, instance in pairs(type(list) == "table" and list[name] and list[name].instances or {}) do
     if instance.running and instance.pid then found[tostring(instance.pid)] = true end
   end
-  local binary = not next(found) and M.binary_path(id) or ""
+  -- What procd says about a service of its own is all there is: with the engine stopped the
+  -- program may still run for a check of a link or of a config.
+  local own = type(list) == "table" and (fs.readfile(path) or ""):match("\n%s*USE_PROCD=") ~= nil
+  local binary = not own and not next(found) and M.binary_path(id) or ""
   if binary ~= "" then binary = fs.realpath(binary) or binary end
   for pid in fs.dir("/proc") or function() end do
     if pid:match("^%d+$") then
@@ -663,7 +666,7 @@ end
 -- the dead engine and nothing was running. Reporting a rollback that did not
 -- happen is worse than reporting the original failure: the next boot would
 -- start the broken engine again with nobody expecting it.
-local function rollback_activation(uci, pkg, current, target_id, target_svc)
+local function rollback_activation(uci, pkg, current, target_id, target_svc, undo)
   local problems = {}
 
   if not M.apply_profile_to_legacy(uci, pkg, current) then
@@ -682,6 +685,9 @@ local function rollback_activation(uci, pkg, current, target_id, target_svc)
       problems[#problems + 1] = { code = "restore_permissions" }
     end
   end
+
+  -- The previous engine starts with its own rules of resource routing.
+  if undo and not undo() then problems[#problems + 1] = { code = "resources_not_restored" } end
 
   -- The failed engine must be down before the previous one is brought back:
   -- both bind the same TPROXY port, and a target that ignored "stop" would
@@ -742,6 +748,18 @@ function M.activate(uci, pkg, target_id)
     return false, "stage_failed", {}
   end
 
+  -- What resource routing adds for the engine is on disk before the engine starts: Xray
+  -- reads it only then. A failure here has changed nothing yet.
+  local undo
+  if resources then
+    local fits, wrong, back = resources.refresh(option)
+    if not fits then
+      uci:revert(pkg)
+      return false, "resources", { why = resources.refused(wrong) }
+    end
+    if wrong then undo = back end
+  end
+
   -- Commit BEFORE touching any service. If the config was not written, the
   -- services must not be switched: otherwise the router would be running
   -- the new engine while UCI still describes the old one, and the next
@@ -749,7 +767,9 @@ function M.activate(uci, pkg, target_id)
   local committed, why = utils.commit_uci(uci, pkg)
   if not committed and why == "commit" then
     uci:revert(pkg)
-    return false, "commit_failed", {}
+    local back, left = true, nil
+    if undo then back, left = undo() end
+    return false, "commit_failed", back and {} or { why = resources.refused(left) }
   end
 
   -- A previous engine that refuses to stop keeps the TPROXY port, so the new
@@ -783,7 +803,7 @@ function M.activate(uci, pkg, target_id)
         reason = "start_failed"
       end
 
-      local code, params = rollback_activation(uci, pkg, current, target_id, target_svc)
+      local code, params = rollback_activation(uci, pkg, current, target_id, target_svc, undo)
       params.stuck = (stuck ~= "" and stuck or nil)
       params.service_path = target_svc
       params.reason = reason
@@ -791,7 +811,8 @@ function M.activate(uci, pkg, target_id)
     end
   end
 
-  if resources then resources.refresh(option) end
+  -- It has just started with what is on disk now.
+  if resources and target_id == "xray" then resources.note_core(option) end
 
   -- Autostart follows the switch, and only once the target is verified up: doing
   -- it before the start check meant a failed switch rolled back UCI and the

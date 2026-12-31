@@ -194,12 +194,46 @@ local function kept_errors()
   return text ~= "" and text or trim(utils.read_file(txn("errors")))
 end
 
+-- The sum of a text, through pipes: the page, a confirmation and the executor read the same
+-- record at the same time, and a file they shared made one of them see a damaged record. nil
+-- when it could not be counted, which says nothing about the text.
 local function md5(text)
-  local tmp = ram("sum")
-  if not write_durable(tmp, text) then return nil end
-  local sum = sys.exec("md5sum < " .. quote(tmp)):match("^%x+")
-  fs.remove(tmp)
-  return sum
+  -- LuCI closes its input: a pipe must not take the number of a standard descriptor.
+  local held = {}
+  repeat
+    local null = nixio.open("/dev/null", "r+")
+    if null then held[#held + 1] = null end
+  until not null or null:fileno() > 2
+  local from, to = nixio.pipe()
+  local back, out
+  if from then back, out = nixio.pipe() end
+  for _, null in ipairs(held) do null:close() end
+  if not from then return nil end
+  if not back then from:close(); to:close(); return nil end
+  local pid = nixio.fork()
+  if pid == 0 then
+    nixio.dup(from, nixio.stdin); nixio.dup(out, nixio.stdout)
+    from:close(); to:close(); back:close(); out:close()
+    nixio.exec("/bin/sh", "-c", "exec md5sum")
+    os.exit(127)
+  end
+  from:close(); out:close()
+  local at, ok = 0, pid ~= nil
+  while ok and at < #text do
+    local wrote = to:write(text:sub(at + 1, at + 65536))
+    if not wrote or wrote == 0 then ok = false else at = at + wrote end
+  end
+  to:close()
+  local said = {}
+  while ok do
+    local part = back:read(256)
+    if not part or part == "" then break end
+    said[#said + 1] = part
+  end
+  back:close()
+  if pid then nixio.waitpid(pid) end
+  local sum = table.concat(said):match("^(%x+)%s")
+  return ok and sum and #sum == 32 and sum or nil
 end
 
 local function encode(s) return (s:gsub("[^%w%._/:, -]", function(c) return string.format("%%%02x", c:byte()) end)) end
@@ -207,9 +241,12 @@ local function decode(s) return (s:gsub("%%(%x%x)", function(h) return string.ch
 
 -- Files and options of the trial. The copies are named by their number:
 -- <n>.before, <n>.restore (the same, waits to be renamed into place), <n>.after.
+-- "list" is the number of the list the user has changed, the other files follow from the
+-- settings. "resources": "on" and "off" when their files change, "keep" when they do not and
+-- have to go on working; "active" is the generation that works then.
 local function write_manifest(dir, t)
   local out = { "id " .. t.id, "network " .. t.network, "created " .. os.time() }
-  if t.resources then out[#out + 1] = "resources " .. t.resources end
+  for __, k in ipairs({ "resources", "active", "list" }) do if t[k] then out[#out + 1] = k .. " " .. t[k] end end
   for i, f in ipairs(t.files) do
     out[#out + 1] = string.format("file %d %s %s %s %s", i, f.before.exists and f.before.mode or "absent",
       f.before.exists and f.before_sum or "-", f.after_sum or "-", encode(f.path):gsub(" ", "%%20"))
@@ -224,28 +261,45 @@ local function write_manifest(dir, t)
   return write_durable(dir .. "/manifest", text .. "sum " .. sum .. "\n")
 end
 
+-- Returns the record, or nil, words and a code: "damaged" is about its content, "unreadable"
+-- about this attempt only.
 local function read_manifest(path)
-  local text = utils.read_file(path or txn("manifest"))
-  local body, sum = text:match("^(.*\n)sum (%x+)\n$")
-  if not body or md5(body) ~= sum then return nil, "the record of the trial is damaged" end
+  path = path or txn("manifest")
+  local text = utils.read_file_checked(path)
+  if not text and fs.lstat(path) then return nil, "the record of the trial could not be read", "unreadable" end
+  local body, sum = (text or ""):match("^(.*\n)sum (%x+)\n$")
+  if not body then return nil, "the record of the trial is damaged", "damaged" end
+  local now = md5(body)
+  if not now then return nil, "the record of the trial could not be checked", "unreadable" end
+  if now ~= sum then return nil, "the record of the trial is damaged", "damaged" end
   local t = { files = {}, options = {} }
   for line in body:gmatch("([^\n]+)") do
     local kind, rest = line:match("^(%S+) (.*)$")
-    if kind == "id" or kind == "network" or kind == "created" or kind == "resources" then t[kind] = rest end
+    if kind == "id" or kind == "network" or kind == "created" or kind == "resources" or kind == "active" then t[kind] = rest end
+    if kind == "list" then t.list = tonumber(rest) end
     if kind == "file" then
       local n, mode, before, after, path = rest:match("^(%d+) (%S+) (%S+) (%S+) (%S+)$")
-      if not n then return nil, "the record of the trial is damaged" end
+      if not n then return nil, "the record of the trial is damaged", "damaged" end
       t.files[tonumber(n)] = { path = decode(path), mode = mode, exists = mode ~= "absent", before_sum = before, after_sum = after }
     elseif kind == "option" then
       local name, before, after = rest:match("^(%S+) (%S+) (%S+)$")
-      if not name then return nil, "the record of the trial is damaged" end
+      if not name then return nil, "the record of the trial is damaged", "damaged" end
       local function value(v) if v == "-" then return nil end return decode(v:sub(2)) end
       t.options[#t.options + 1] = { name = name, before = value(before), after = value(after) }
     end
   end
-  if not t.id or not t.files[1] or t.files[1].path ~= M.CONFIG then return nil, "the record of the trial is damaged" end
+  if not t.id or not t.files[1] or t.files[1].path ~= M.CONFIG then return nil, "the record of the trial is damaged", "damaged" end
+  -- A record of an earlier version does not name the list.
+  if not t.list and t.files[2] and not require("tproxy_manager.resource_build").owns(t.files[2].path) then t.list = 2 end
   return t
 end
+-- For the executor: the copy in RAM says the same when the flash cannot be read now.
+local function record()
+  local t, why, code = read_manifest()
+  return t or read_manifest(ram("manifest")), why, code
+end
+-- Whether the trial changes the files of resource routing.
+local function remakes(t) return t.resources == "on" or t.resources == "off" end
 
 -- What is not finished: nil, or the stage. Everything that changes the same settings asks
 -- this first. Small files are read, no process is started.
@@ -505,8 +559,9 @@ end
 -- Candidate
 --------------------------------------------------------------------------
 -- spec: set = { option = value or false }, engine = id, list = { path, text }, rev,
--- resources = the settings of resource routing. What was made of those settings follows
--- the other ones, so a change of either makes both anew.
+-- resources = the settings of resource routing. What was made of the settings that work
+-- follows the other ones, so a change of either makes it anew. Saved ones that do not work
+-- yet are neither used nor touched by a trial of something else.
 -- Builds the new files next to the old ones without touching either.
 local function build(dir, spec)
   local config, why = look(M.CONFIG)
@@ -558,23 +613,32 @@ local function build(dir, spec)
   end
 
   local resources = require("tproxy_manager.resource_build")
-  if spec.resources and spec.resources.rev ~= resources.load().rev + 1 then return nil, "changed" end
-  if spec.resources or spec.trial and fs.stat(resources.DIR .. "/applied.json") then
-    local made, wrong = resources.generate(spec.resources or (resources.applied() or {}).config or resources.load(),
-      function(k) return after[k] end, spec.list)
+  if spec.resources then
+    local saved, bad = resources.load()
+    if bad then return nil, "resources", bad end
+    if spec.resources.rev ~= saved.rev + 1 then return nil, "changed" end
+  end
+  local active, damaged = resources.applied()
+  if spec.trial and not spec.resources and damaged then return nil, "resources", { { damaged } } end
+  if spec.resources or spec.trial and active then
+    local made, wrong = resources.generate(spec.resources or active.config, function(k) return after[k] end, spec.list)
     if not made then return nil, "resources", wrong end
     t.warnings = made.warnings
+    if made.plan then t.active = tostring(made.numbers.gen) end
     for __, f in ipairs(made.files) do
       local old
       old, why = look(f.path)
       if not old then return nil, "read", why end
-      if f.text and (not old.exists or old.data ~= f.text) or not f.text and old.exists then
+      if f.path == resources.CONFIG and not spec.resources then -- only its owner changes it
+      elseif f.text and (not old.exists or old.data ~= f.text) or not f.text and old.exists then
         if not utils.ensure_dir(dirname(f.path)) then return nil, "space", f.path end
         t.files[#t.files + 1] = { path = f.path, before = old, after = f.text }
         t.resources = made.plan and "on" or "off"
         if f.path == resources.DIR .. "/prerouting.nft" then t.fragment = #t.files end
       end
     end
+    -- Nothing of them changes: they are still a part of what must work, if they do now.
+    if made.plan and not t.resources and resources.missing(t.active) == "" then t.resources = "keep" end
   end
 
   -- Room for the copies, twice, and for what is written around them.
@@ -587,7 +651,7 @@ local function build(dir, spec)
   for i, f in ipairs(t.files) do
     f.after_sum = f.after and md5(f.after)
     f.before_sum = f.before.exists and md5(f.before.data)
-    if f.after and not f.after_sum then return nil, "space", M.RAM end
+    if f.after and not f.after_sum or f.before.exists and not f.before_sum then return nil, "unreadable" end
     local copies = { after = f.after or nil, before = f.before.data, restore = f.before.data }
     for name, data in pairs(copies) do
       local path = dir .. "/" .. i .. "." .. name
@@ -714,14 +778,17 @@ local function restore_files(t)
   for i, f in ipairs(t.files) do
     local now, why = look(f.path)
     local before = f.exists and utils.read_file_checked(txn(i .. ".before")) or nil
-    if f.exists and (not before or md5(before) ~= f.before_sum) then
+    local sum, now_sum = before and md5(before), now and now.exists and md5(now.data)
+    if before and not sum or now and now.exists and not now_sum then
+      errors[#errors + 1] = "the saved copy of " .. f.path .. " could not be checked"
+    elseif f.exists and sum ~= f.before_sum then
       errors[#errors + 1] = "the saved copy of " .. f.path .. " is damaged"
     elseif not now then
       errors[#errors + 1] = why
     elseif now.exists == f.exists and now.data == before then
       if f.exists and now.mode ~= f.mode and not fs.chmod(f.path, f.mode) then errors[#errors + 1] = "the mode of " .. f.path .. " could not be restored" end
     else
-      local foreign = now.exists and md5(now.data) ~= f.after_sum
+      local foreign = now.exists and now_sum ~= f.after_sum
       if foreign and i == 1 then
         if not restore_options(t) then errors[#errors + 1] = "the previous settings could not be written to " .. f.path end
       else
@@ -764,7 +831,8 @@ function M.save(spec)
     end)
     if not t then return nil, code, why end
     local record, ok
-    record, why = read_manifest()
+    record, why, code = read_manifest()
+    if not record and code == "unreadable" then clear_txn(); clear_ram(); return nil, code end -- nothing is written yet
     if record then ok, why = write_files(record) end
     -- With the record still there the files would be put back later.
     if ok and not clear_txn() then ok, why = nil, "cannot write to " .. M.ROOT end
@@ -788,14 +856,12 @@ end
 --------------------------------------------------------------------------
 -- What would change, for the page. Values of these options are not secret.
 local function summary(t)
-  local files = {}
   local copy
-  for i = 2, #t.files do
-    if not t.resources then files[#files + 1] = t.files[i].path
-    elseif t.files[i].path == require("tproxy_manager.resource_build").CONFIG then copy = txn(i .. ".after") end
+  for i, f in ipairs(t.files) do
+    if f.path == require("tproxy_manager.resource_build").CONFIG then copy = txn(i .. ".after") end
   end
   -- Saved before and still waiting: it goes into the rules together with the new.
-  return { id = t.id, options = t.options, lists = files, network = t.network, resources = t.resources, copy = copy, warnings = t.warnings, pending = M.unapplied(disk_reader()) }
+  return { id = t.id, options = t.options, lists = { t.list and t.files[t.list].path }, network = t.network, resources = remakes(t) and t.resources or nil, copy = copy, warnings = t.warnings, pending = M.unapplied(disk_reader()) }
 end
 
 -- Saved on disk but not used by the running rules: names of options and lists. nil when
@@ -858,7 +924,7 @@ function M.prepare(spec)
       -- The ports of an addition to the engine open when it is applied.
       local now = {}
       for __, n in ipairs(needs_of(table.concat(list, "\n"))) do
-        if not t.resources or not M.own_port(n.port) then now[#now + 1] = n end
+        if not remakes(t) or not M.own_port(n.port) then now[#now + 1] = n end
       end
       state, code, missing = engine_check(now, false, 2)
       if not state then return nil, code, missing end
@@ -870,11 +936,12 @@ function M.prepare(spec)
   end)
 end
 
--- What waits for "Start the trial".
+-- What waits for "Start the trial", or nil and why it cannot be shown.
 function M.prepared()
-  if read_stage() ~= "prepared" or trim(utils.read_file(txn("boot"))) ~= M.boot_id() then return nil end
-  local t = read_manifest()
-  return t and summary(t) or nil
+  if read_stage() ~= "prepared" or trim(utils.read_file(txn("boot"))) ~= M.boot_id() then return nil, "gone" end
+  local t, __, code = read_manifest()
+  if not t then return nil, code end
+  return summary(t)
 end
 function M.cancel(id)
   return with_lock(function()
@@ -934,7 +1001,8 @@ function M.start(id)
     -- A double click: the first one has already handed it over.
     if trim(utils.read_file(ram("go"))) == id and runner_alive() then return true end
     if others_busy() then return nil, "others" end
-    local t, why = read_manifest()
+    local t, why, code = read_manifest()
+    if not t and code == "unreadable" then return nil, code end
     if not t then clear_txn(); return nil, "gone", why end
     for i, f in ipairs(t.files) do
       local now = look(f.path)
@@ -963,6 +1031,12 @@ function M.start(id)
   end)
 end
 
+-- What of resource routing should work in this trial and does not: "" when everything does.
+local function resources_gone(t)
+  if t.resources ~= "on" and t.resources ~= "keep" then return "" end
+  return require("tproxy_manager.resource_build").missing(t.active or true)
+end
+
 -- One outcome: confirm and the way back both decide under the lock, by the same clock. The
 -- way back does not wait for a lock that hangs, so its decision is looked for again right
 -- before the record is written, and after it.
@@ -978,8 +1052,8 @@ function M.confirm(id)
     if trim(utils.read_file(txn("boot"))) ~= M.boot_id() or M.uptime() >= deadline then
       return nil, "expired"
     end
-    local t, why = read_manifest()
-    if not t then return nil, "damaged", why end
+    local t, why, code = read_manifest()
+    if not t then return nil, code, why end
     -- What is confirmed is what is on disk.
     local all = cursor_live():get_all(PKG, "main") or {}
     for __, o in ipairs(t.options) do
@@ -989,11 +1063,18 @@ function M.confirm(id)
     end
     for i = 2, #t.files do
       local now = look(t.files[i].path)
-      if not now or now.exists ~= (t.files[i].after_sum ~= "-") or now.exists and md5(now.data) ~= t.files[i].after_sum then return nil, "changed", t.files[i].path end
+      local sum = now and now.exists and md5(now.data)
+      if now and now.exists and not sum then return nil, "unreadable" end
+      if not now or (sum or "-") ~= t.files[i].after_sum then return nil, "changed", t.files[i].path end
     end
     -- And what is known not to work is not confirmed. The executor will undo it.
-    local state, code, missing = engine_check(needs(), trim(utils.read_file(ram("checks"))) == "engine ok", 1)
+    local state, missing
+    state, code, missing = engine_check(needs(), trim(utils.read_file(ram("checks"))) == "engine ok", 1)
     if not state then return nil, code, missing end
+    -- Whatever the engine does, resource routing has parts of its own. The trial goes on: they
+    -- may come back in time.
+    local gone = resources_gone(t)
+    if gone ~= "" then return nil, "resources_lost", gone end
     local ok
     ok, why = set_stage("confirmed", nil, function() return not decision() and M.uptime() < deadline end)
     if decision() or M.uptime() >= deadline and not ok then return nil, "expired" end
@@ -1101,8 +1182,8 @@ end
 
 -- Child: files, rules, checks.
 function M.step_apply()
-  local t, why = read_manifest()
-  if not t then return result(false, "damaged", why) end
+  local t, why, code = read_manifest()
+  if not t then return result(false, code, why) end
   local ok
   ok, why = write_files(t)
   if not ok then return result(false, "write", why) end
@@ -1115,17 +1196,26 @@ function M.step_apply()
     ok, why = resources.activate(disk_reader())
     if not ok then return result(false, "resources", why) end
   end
-  local rc, out = script("start", { TPM_MODEL = ram("candidate"), TPM_TXN = t.id })
-  write_durable(ram("output"), out .. "\n")
-  if rc ~= 0 then return result(false, rc == 2 and "state" or "start", table.concat(errors_of(out), "\n")) end
-  rc, out = script("verify", { TPM_MODEL = ram("candidate"), TPM_TXN = t.id })
-  if rc ~= 0 then return result(false, "verify", table.concat(errors_of(out), "\n")) end
-  local state, code, missing = engine_check(needs(), trim(utils.read_file(ram("engine"))) == "ok", 2)
-  if not state then return result(false, code, missing) end
+  local state, missing = "off", nil
+  -- Only switching resource routing off, with TPROXY stopped: that starts nothing.
+  if not (t.resources == "off" and t.network == "off" and #t.options == 0 and not t.list) then
+    local rc, out = script("start", { TPM_MODEL = ram("candidate"), TPM_TXN = t.id })
+    write_durable(ram("output"), out .. "\n")
+    if rc ~= 0 then return result(false, rc == 2 and "state" or "start", table.concat(errors_of(out), "\n")) end
+    rc, out = script("verify", { TPM_MODEL = ram("candidate"), TPM_TXN = t.id })
+    if rc ~= 0 then return result(false, "verify", table.concat(errors_of(out), "\n")) end
+    state, code, missing = engine_check(needs(), trim(utils.read_file(ram("engine"))) == "ok", 2)
+    if not state then return result(false, code, missing) end
+  else write_durable(ram("needs"), "") end
   if t.resources == "off" then
-    ok, why = resources.activate(disk_reader())
+    -- Xray may still work with the addition that has just been removed.
+    local had = false
+    for __, f in ipairs(t.files) do had = had or f.path == resources.overlay_path(disk_reader()) and f.exists end
+    ok, why = resources.activate(disk_reader(), had)
     if not ok then return result(false, "resources", why) end
-  elseif t.resources and resources.missing() ~= "" then return result(false, "resources", resources.missing()) end
+  end
+  local gone = resources_gone(t)
+  if gone ~= "" then return result(false, "resources", gone) end
   write_durable(ram("checks"), "engine " .. state .. "\n")
   return result(true)
 end
@@ -1158,20 +1248,19 @@ end
 -- nothing that is wrong with the files or with the flash may keep the trial working.
 function M.step_rollback()
   local errors, notes = {}, {}
-  local t, why = read_manifest()
-  if not t then
-    errors[1] = why
-    t = read_manifest(ram("manifest"))
-    if not t then return result(false, "damaged", why) end
-  end
+  local t, why, code = record()
+  if not t then return result(false, code, why) end
+  if code == "damaged" then errors[1] = why end
   if trim(utils.read_file(txn("boot"))) == M.boot_id() and t.network ~= "none" then restore_network(t, errors, notes) end
   local __, reason = read_stage()
   set_stage("rolling_back", reason)
+  local routing = remakes(t) and require("tproxy_manager.resource_build")
+  local had = routing and fs.lstat(routing.overlay_path(disk_reader())) ~= nil
   local failed, kept = restore_files(t)
   for __, e in ipairs(failed) do errors[#errors + 1] = e end
   for __, n in ipairs(kept) do notes[#notes + 1] = n end
-  if t.resources and trim(utils.read_file(txn("boot"))) == M.boot_id() then
-    local ok, reason = require("tproxy_manager.resource_build").activate(disk_reader())
+  if routing and trim(utils.read_file(txn("boot"))) == M.boot_id() then
+    local ok, reason = routing.activate(disk_reader(), had)
     if not ok then errors[#errors + 1] = reason end
   end
   if #errors > 0 then return result(false, "errors", table.concat(errors, "\n")) end
@@ -1198,8 +1287,8 @@ local function do_apply(id)
     return
   end
   if not wait_others(M.OTHERS_WAIT) then decide("rolling_back", "others"); return end
-  local t = read_manifest()
-  local code = limited(quote(M.RUNNER) .. " step-apply", t and t.resources and M.CORE_LIMIT or M.APPLY_LIMIT)
+  local t = record()
+  local code = limited(quote(M.RUNNER) .. " step-apply", (not t or remakes(t)) and M.CORE_LIMIT or M.APPLY_LIMIT)
   local ok, detail
   ok, why, detail = read_result()
   if code == 0 and ok then
@@ -1236,33 +1325,33 @@ local function do_wait()
   local list = needs()
   local watched = trim(utils.read_file(ram("checks"))) == "engine ok" and #list > 0
   local held, lost, ask = nil, nil, 0
-  local t = read_manifest()
-  local resources = t and t.resources == "on" and require("tproxy_manager.resource_build")
+  -- Resource routing is watched on its own: also when nothing is known of the engine. What the
+  -- trial is about has to be known for that, so a record that cannot be read ends it as well.
+  local t, gone_since
   while read_stage() == "pending" do
     local now = M.uptime()
     if now >= deadline then give_up("timeout")
-    else
-      if watched and now >= ask then
-        ask = now + 1
-        if not still_held(held) then
-          local state, code, missing = engine_check(list, true)
-          if state then held, lost = code, nil
-          else
-            held, lost = nil, lost or now
-            if now - lost >= M.LOST_LIMIT then give_up(code, missing) end
-          end
-        elseif resources then
-          -- procd brings a handler back within a second.
-          local gone = resources.missing()
-          if gone == "" then lost = nil
-          else
-            lost = lost or now
-            if now - lost >= M.LOST_LIMIT then give_up("resources", gone) end
-          end
+    elseif now >= ask then
+      ask = now + 1
+      if watched and not still_held(held) then
+        local state, code, missing = engine_check(list, true)
+        if state then held, lost = code, nil
+        else
+          held, lost = nil, lost or now
+          if now - lost >= M.LOST_LIMIT then give_up(code, missing) end
         end
       end
-      nixio.nanosleep(0, math.max(100000000, math.min(500000000, math.floor((deadline - M.uptime()) * 1e9))))
+      local why, code
+      if not t then t, why, code = record() end
+      -- procd brings a handler back within a second.
+      local gone = t and resources_gone(t) or not t and why or ""
+      if gone == "" then gone_since = nil
+      else
+        gone_since = gone_since or now
+        if now - gone_since >= M.LOST_LIMIT then give_up(t and "resources" or code, gone) end
+      end
     end
+    if read_stage() == "pending" then nixio.nanosleep(0, math.max(100000000, math.min(500000000, math.floor((deadline - M.uptime()) * 1e9)))) end
   end
 end
 
@@ -1271,8 +1360,8 @@ local function do_rollback()
   local __, reason = read_stage()
   local first = kept_errors()
   local code, ok, detail
-  local t = read_manifest() or read_manifest(ram("manifest"))
-  local limit = t and t.resources and M.CORE_LIMIT or M.ROLLBACK_LIMIT
+  local t = record()
+  local limit = (not t or remakes(t)) and M.CORE_LIMIT or M.ROLLBACK_LIMIT
   for try = 1, M.ROLLBACK_TRIES do
     if try > 1 then nixio.nanosleep(1) end
     fs.remove(ram("result"))

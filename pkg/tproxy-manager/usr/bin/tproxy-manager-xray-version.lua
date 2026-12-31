@@ -619,15 +619,12 @@ local function replace_xray_binary(bin, unpacked, old_version, before)
       " is not a directory only root can write to"
   end
   ensure_dir(bin_dir)
-  remove_path(BACKUP_FILE)
-  remove_path(BACKUP_META)
 
   local have_old = file_exists(bin)
   if have_old then
-    local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(BACKUP_FILE) ..
-      " && chmod 0755 " .. shellescape(BACKUP_FILE))
-    if rc ~= 0 then return false, "unable to create temporary backup: " .. out end
-    write_file(BACKUP_META, old_version or "")
+    local kept, why = engine_service.keep_copy(bin, BACKUP_FILE)
+    if not kept then return false, "not installed, unable to create temporary backup: " .. why end
+    if not write_file(BACKUP_META, old_version or "") then remove_path(BACKUP_META) end
   end
 
   -- Keep archives, extracted binary and rollback backup in /tmp. Overlay receives
@@ -752,6 +749,7 @@ local function rollback()
       " is not a regular file owned by root only"
   end
   local bin = detect_xray_bin()
+  engine_service.finish_turn(bin, BACKUP_FILE, trusted_file)
   local work = trim(command_output("mktemp -d /tmp/tproxy-manager-xray.XXXXXX"))
   if work == "" then return false, "unable to create temporary directory" end
   local change = adapted_managed((current_version(BACKUP_FILE)))
@@ -784,13 +782,12 @@ local function rollback()
     if had_current and exec_ok("cmp -s " .. shellescape(tmp) .. " " .. shellescape(bin)) then remove_path(tmp) end
     return false, "not rolled back: " .. finish_err
   end
+  local turned = ""
   if file_exists(tmp) then
-    remove_path(BACKUP_FILE)
-    exec_ok("mv " .. shellescape(tmp) .. " " .. shellescape(BACKUP_FILE))
-    local cur_version = current_version(BACKUP_FILE)
-    write_file(BACKUP_META, cur_version or "")
+    local version = current_version(tmp)
+    turned = engine_service.turn_copy(tmp, BACKUP_FILE, BACKUP_META, version, function(v) return write_file(BACKUP_META, v or "") end)
   end
-  return true, "rollback completed" .. remarks(complaint, finish_err)
+  return true, "rollback completed" .. remarks(complaint, finish_err) .. turned
 end
 
 local mode = arg and arg[1] or "status"

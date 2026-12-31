@@ -534,7 +534,10 @@ end
 --------------------------------------------------------------------------
 
 function M.outbound(one) return M.PREFIX .. one.p.id .. "." end
-function M.balancer(one) return M.PREFIX .. one.p.id end
+-- UDP has one of its own where a check of TCP may move TCP alone.
+function M.balancer(one, proto)
+  return M.PREFIX .. one.p.id .. (proto == "udp" and model.checked(one.p, one.profile) == "part" and "-udp" or "")
+end
 function M.inbound(class, proto) return M.PREFIX .. "in-" .. class.key .. "-" .. proto end
 
 function M.overlay(env, plan, numbers)
@@ -574,6 +577,7 @@ function M.overlay(env, plan, numbers)
         streamSettings = { sockopt = { mark = M.value(numbers, code, 0) + (one.slot and numbers.aside or 0) } } }
       if one.p.mode == "zapret_proxy" then
         balancers[#balancers + 1] = json.node({ tag = M.balancer(one), selector = { M.outbound(one) } })
+        if M.balancer(one, "udp") ~= M.balancer(one) then balancers[#balancers + 1] = json.node({ tag = M.balancer(one, "udp"), selector = { M.outbound(one) } }) end
       end
       if one.p.mode == "zapret" and not (one.profile.tcp and one.profile.udp) then block = true end
     end
@@ -654,7 +658,7 @@ function M.overlay(env, plan, numbers)
           for k, v in pairs(extra or {}) do rule[k] = v end
           if way == "proxy" then rule.outboundTag = "proxy"
           elseif way == "refuse" then rule.outboundTag = M.PREFIX .. "refuse"
-          elseif p.mode == "zapret_proxy" then rule.balancerTag = M.balancer(one)
+          elseif p.mode == "zapret_proxy" then rule.balancerTag = M.balancer(one, proto)
           else rule.outboundTag = M.outbound(one) end
           rules[#rules + 1] = rule
         end
@@ -904,7 +908,7 @@ function M.names(plan, tproxy)
 end
 
 -- The way of new connections of an early policy; the chain is replaced when it changes.
--- how: nil, "reserve" or "refuse".
+-- how: nil, "reserve", "reserve-tcp" (UDP stays with the profile) or "refuse".
 function M.early_body(plan, numbers, one, how)
   local function set(code)
     return "ct mark set ct mark & " .. hex(0xffffffff - M.field(numbers)) .. " | " .. hex(M.value(numbers, code)) .. " accept"
@@ -915,7 +919,8 @@ function M.early_body(plan, numbers, one, how)
   if how == "reserve" then return { "goto res_engine" } end
   local out = {}
   for _, proto in ipairs({ "tcp", "udp" }) do
-    if one.profile[proto] then out[#out + 1] = "meta l4proto " .. proto .. " " .. set(one.slot + 1) end
+    if proto == "tcp" and how == "reserve-tcp" then out[#out + 1] = "meta l4proto tcp goto res_engine"
+    elseif one.profile[proto] then out[#out + 1] = "meta l4proto " .. proto .. " " .. set(one.slot + 1) end
   end
   if #out < 2 then out[#out + 1] = one.p.mode == "zapret" and refuse or "goto res_engine" end
   return out

@@ -5,7 +5,9 @@
 #   images    cand-24.qcow2 and cand-25.qcow2 out of make-image.sh, the package under test is inside
 #   next      the same sources with a higher version; old: final-24|25.qcow2 and the packages of the version before
 # ORIGIN: cand-24|25.qcow2 with a version that does not mark its routes yet. GOLDEN, ZAPRET: for dpi.sh; without them no DPI.
-# FILTER is a regular expression over the names, JOBS runs at once (16), PREFIX of the guests (ac).
+# FILTER is a regular expression over the names, PREFIX of the guests (ac). JOBS run at once: by default as many as the
+# processors and the free memory of the host allow. Each suite of tests/ is a job, on an image with the packages of OpenWrt
+# that is made once and kept (tpm-suites); "docker rmi" it to have the packages anew.
 # <out>/log/<name>.log is kept for each job, <out>/all.csv has a line for each. Exit 1 when anything failed or is missing.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"; s="$HERE/stand.sh"
@@ -13,11 +15,13 @@ export STAND_DIR="${STAND_DIR:?}" STAND_ENGINES="${STAND_ENGINES:?}" STAND_CACHE
 images="$(readlink -f "$1")"; pkg="$(readlink -f "$2")"; next="$(readlink -f "$3")"; oldimg="$(readlink -f "$4")"; oldpkg="$(readlink -f "$5")"; out="$(readlink -m "$6")"; filter="${7:-.}"
 P="${PREFIX:-ac}"; BROWSER="${BROWSER_IMAGE:-tpm-stage1-browser:latest}"
 file() { [ "$2" = 24 ] && ls "$1"/*.ipk || ls "$1"/*.apk; }
+rootfs() { echo "openwrt/rootfs:x86_64-$([ "$1" = 24 ] && echo 24.10.8 || echo 25.12.7)"; }
+suites() { echo "tpm-suites:$1-$({ docker image inspect -f '{{.Id}}' "$(rootfs "$1")"; grep '^PKGS=' "$ROOT/scripts/test-in-container.sh"; } | sha256sum | cut -c1-12)"; }
 one() {
   local id=$1 kind=$2 what=$3 v e; IFS=- read -r v e _ <<< "${id#c}"; shift 3; local g="$P-$id" engine img="$images/cand-$v.qcow2" mem=384 cpu=1 rc p n
   case $e in xr) engine=xray ;; mi) engine=mihomo ;; si) engine=singbox ;; esac
   case $kind in
-    suite) ENGINES_DIR="$STAND_ENGINES" TESTS="$what" TPM_HOT_ENGINES="${1:-}" timeout 7200 bash "$ROOT/scripts/test-in-container.sh" "openwrt/rootfs:x86_64-$([ "$v" = 24 ] && echo 24.10.8 || echo 25.12.7)"; rc=$?; echo "rc=$rc"; return ;;
+    suite) ENGINES_DIR="$STAND_ENGINES" TESTS="$what" TPM_HOT_ENGINES="${1:-}" timeout 7200 bash "$ROOT/scripts/test-in-container.sh" "$(suites "$v")"; rc=$?; echo "rc=$rc"; return ;;
     dpi) PARTS="$what" PORT=$((${PORT0:-23700} + v)) timeout 3000 bash "$HERE/dpi.sh" "$GOLDEN/$([ "$v" = 24 ] && echo 24.10.8 || echo 25.12.7)/golden.qcow2" "$(file "$pkg" "$v")" "$ZAPRET"; rc=$?; echo "rc=$rc"; return ;;
   esac
   [ "$kind" = wd ] || { mem=512; cpu=2; }
@@ -52,10 +56,11 @@ one() {
   esac
   rc=$?; echo "rc=$rc"; $s down "$g" > /dev/null
 }
-# The longest first.
+# The longest first, the short suites last: they fill what is left. hot-switch.sh has a job for each engine it names itself.
 list() {
   local v e x
-  for v in 24 25; do echo "c$v-all suite"; [ -z "${GOLDEN:-}" ] || echo "$v-dpi dpi"; done
+  for x in $(sed -n 's/.*TPM_HOT_ENGINES:-\([^}]*\)}.*/\1/p' "$ROOT/tests/hot-switch.sh"); do for v in 24 25; do echo "c$v-hot-switch.sh-$x suite hot-switch.sh $x"; done; done
+  for v in 24 25; do [ -z "${GOLDEN:-}" ] || echo "$v-dpi dpi"; done
   for x in halfway limits trial race power return flap rules quiet quality swap; do for v in 24 25; do for e in xr mi si; do
     [ $x != race ] || [ $e = xr ] || continue; echo "$v-$e-$x wd $x"
     case "$e $x" in "xr quality" | "xr swap") echo "$v-$e-${x}alt wd $x --binary $STAND_ENGINES/xray-flat" ;; esac
@@ -67,11 +72,18 @@ list() {
     for x in failure killed full proof; do echo "$v-$e-$x wd $x"; done
   done; echo "$v-xr-stable ui links_sync"; echo "$v-xr-copies ui links copies"; echo "$v-xr-lists ui watchdog_quality lists"; echo "$v-xr-ports ports"
     echo "$v-xr-failurealt wd failure --binary $STAND_ENGINES/xray-flat"; echo "$v-xr-packagestd wd package"; done
+  for x in $(cd "$ROOT/tests" && ls ./*.lua ./*.sh); do x=${x#./}; [ "$x" = hot-switch.sh ] || for v in 24 25; do echo "c$v-$x suite $x"; done; done
 }
 [ ! -e "$out/all.csv" ] || { echo "$out has the results of another run" >&2; exit 2; }
 mkdir -p "$out/log"; list | grep -E -- "$filter" > "$out/plan"; begin=$(date +%s)
+[ -n "${JOBS:-}" ] || JOBS=$(awk -v c="$(nproc)" '/MemAvailable/ { m = int($2 / 716800); c = int(c * 7 / 8); n = m < c ? m : c; print n > 1 ? n : 1 }' /proc/meminfo)
+for v in 24 25; do
+  grep -q "^c$v-" "$out/plan" || continue
+  docker image inspect "$(rootfs $v)" > /dev/null 2>&1 || docker pull -q "$(rootfs $v)" > /dev/null; image="$(suites $v)"
+  docker image inspect "$image" > /dev/null 2>&1 || bash "$ROOT/scripts/test-in-container.sh" --prepare "$(rootfs $v)" "$image" > "$out/log-image-$v" 2>&1 || { echo "no image for the suites on $v, see $out/log-image-$v" >&2; exit 2; }
+done
 while read -r id kind what more; do
-  while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-16}" ]; do wait -n; done
+  while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do wait -n; done
   one "$id" "$kind" "${what:-}" ${more:-} > "$out/log/$id.log" 2>&1 < /dev/null & sleep 0.3
 done < "$out/plan"
 wait

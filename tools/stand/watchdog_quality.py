@@ -453,19 +453,28 @@ def trial(flow):
 def full_disk(flow, configs, rounds=1):
     """No byte is left in /tmp for six checks; the files of the engines and of the package
     stay. OpenWrt itself may not live through it: procd dies and the router starts again."""
-    boot = lambda: sh("cat /proc/sys/kernel/random/boot_id")
+    def ask(cmd):
+        # A router that goes down right now does not close the connection.
+        try: return sh(cmd, 10)
+        except subprocess.TimeoutExpired: return ""
+    boot = lambda: ask("cat /proc/sys/kernel/random/boot_id")
     wrong, again = [], 0
     for i in range(rounds):
         # A change of the server is on the flash half a minute later: without this a guest that
         # starts again may have the server before that one.
         sh("sync"); before, kept, was, t0 = agree(flow), sh(configs), boot(), now()
-        full = sh("cat /dev/zero > /tmp/fill 2>/dev/null; df /tmp | tail -n1"); time.sleep(6 * INTERVAL); sh("rm -f /tmp/fill")
-        if boot() != was:
-            again += 1; wait(boot, 90); wait(lambda: exit_now(flow) == before[1], 60)
-        else: clean("Q07", "the traffic goes on as before", flow, t0, None, before[1])
-        after = wait(lambda: sh(configs), 30) or ""
-        if after != kept or not agree(flow)[0]: wrong.append((i, sorted(set(after.split("\n")) ^ set(kept.split("\n"))), before, agree(flow)))
-        time.sleep(3 * INTERVAL)
+        def restarted():
+            if boot() == was: return False
+            wait(boot, 90); wait(lambda: exit_now(flow) == before[1], 60); return True
+        full = sh("cat /dev/zero > /tmp/fill 2>/dev/null; df /tmp | tail -n1"); time.sleep(6 * INTERVAL)
+        wait(lambda: ask("rm -f /tmp/fill; ls /tmp/fill 2>/dev/null || echo free") == "free", 90); t1 = now()
+        down = restarted()
+        if not down: clean("Q07", "the traffic goes on as before", flow, t0, t1, before[1])
+        # It may also go down a few seconds after the room is there again: the next round would
+        # take a router that is starting for the one before the full disk.
+        time.sleep(3 * INTERVAL); down = down or restarted(); again += down
+        after = wait(lambda: ask(configs), 30) or ""; there = agree(flow)
+        if not kept or after != kept or not before[0] or not there[0]: wrong.append((i, sorted(set(after.split("\n")) ^ set(kept.split("\n"))), before, there))
     check("Q07", "a full RAM disk: no configuration is lost or changed", not wrong, (full, wrong)); note("times the system itself started again, of %d" % rounds, again)
 
 
@@ -654,16 +663,18 @@ def halfway(flow):
         exits("plan", "A", "60")
     if o.engine != "xray": return
 
-    # Xray has no call that replaces a server. After the removal /tmp takes no new file, for
-    # real: its limit of files is what it holds. The adding is let through or fails once.
+    # Xray has no call that replaces a server. From before the removal until after the adding
+    # /tmp takes no new file, for real: its limit of files is what it holds. The adding is let
+    # through, or Xray once gets a call that it refuses instead, about an inbound that is not
+    # there. A refused outbound would not do: in 26.11.9 it can become the default one.
     sh("""cat > /usr/sbin/xray <<'X'
 #!/bin/sh
 room() { mount -o "remount,nr_inodes=$1" /tmp; }
 case "$1 $2" in
-  "api rmo") /usr/bin/xray "$@"; rc=$?; [ -e /root/all ] || lua -e 'print(require("nixio.fs").statvfs("/tmp").files)' > /root/all
-    room "$(lua -e 'local s = require("nixio.fs").statvfs("/tmp"); print(s.files - s.ffree)')"; ( : > /tmp/one-more ) 2>/dev/null || echo full >> /root/full; exit $rc ;;
-  "api ado") if [ -e /root/noadd ]; then rm /root/noadd; echo adding; cat > /dev/null; exit 1; fi
-    /usr/bin/xray "$@"; rc=$?; room "$(cat /root/all)"; exit $rc ;;
+  "api rmo") [ -e /root/all ] || lua -e 'print(require("nixio.fs").statvfs("/tmp").files)' > /root/all
+    room "$(lua -e 'local s = require("nixio.fs").statvfs("/tmp"); print(s.files - s.ffree)')"; ( : > /tmp/one-more ) 2>/dev/null || echo full >> /root/full
+    /usr/bin/xray "$@"; rc=$?; sleep 1; room "$(cat /root/all)"; exit $rc ;;
+  "api ado") if [ -e /root/noadd ]; then rm /root/noadd; exec /usr/bin/xray api rmi "$3" nobody; fi ;;
 esac
 exec /usr/bin/xray "$@"
 X

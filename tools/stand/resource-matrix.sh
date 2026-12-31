@@ -14,8 +14,17 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; s="$HERE/stand.sh"; export STAND_INTERNET
 images="$1"; old="$2"; new="$3"; out="$4"; shift 4; P="${PREFIX:-r}"
 [ ! -e "$out/all.csv" ] || { echo "$out already has a run" >&2; exit 2; }; mkdir -p "$out"
 declare -A cases=([ways]=SETUP,GEO,R02,DOWN,R05,R07,R09,R11,R12 [names]=R08,N1P,N1O,N2P,N2O [zones]=N3P,N3O,N4P,N4O,N5P,N5O [life]=N6P,N6O,N7P,N7O,N8P,N8O,N9O [trial]=R13,R13+,R14,R13b [count]=R15,R19,R32 [beside]=R10,R21,R18
-  [accident]=R24 [mihomo]=ENGM [singbox]=ENGS [watchdog]=R24W [stable]=R24S [saving]=R30 [return]=R22 [speed]=PERF [rest]=IDLE [small]=LOW [package]=PKG [packagem]=PKGM [packages]=PKGS [soak]=SOAK [load]=SOAKN [page]=UI)
-groups=("$@"); [ $# -gt 0 ] || groups=(ways names zones life trial count beside accident mihomo singbox watchdog stable saving return speed rest small package packagem packages page)
+  [accident]=R24 [mihomo]=ENGM [singbox]=ENGS [watchdog]=R24W [stable]=R24S [saving]=R30 [return]=R22 [restore]=F11 [off]=F12 [lost]=F14 [swap]=F21 [udp]=F25 [speed]=PERF [rest]=IDLE [small]=LOW [package]=PKG [packagem]=PKGM [packages]=PKGS [soak]=SOAK [load]=SOAKN [page]=UI)
+groups=("$@"); [ $# -gt 0 ] || groups=(ways names zones life trial count beside accident mihomo singbox watchdog stable saving return restore off lost swap udp speed rest small package packagem packages page)
+# Whether a guest runs exactly the files of a package, by their sums. Says the version and how many were compared.
+genuine() { # <guest> <package>
+  local d; d="$(mktemp -d)"
+  if [ "${2##*.}" = ipk ]; then tar xzOf "$2" ./data.tar.gz | tar xz -C "$d"; else "${APK:-$HERE/../../.tools/apk.static}" extract --allow-untrusted --destination "$d" "$2" >/dev/null; fi
+  (cd "$d" && find usr lib etc/init.d -type f | sort | xargs sha256sum) > "$d.sums"; rm -rf "$d"
+  [ "$(wc -l < "$d.sums")" -gt 50 ] || { echo "cannot read $2" >&2; rm -f "$d.sums"; return 1; }
+  "$s" put "$1" "$d.sums" /tmp/sums; rm -f "$d.sums"
+  "$s" ssh "$1" "cd /; sha256sum -c /tmp/sums > /tmp/sums.out 2>&1; r=\$?; echo \"installed: \$(opkg status tproxy-manager 2>/dev/null | sed -n 's/^Version: //p')\$(apk list -I tproxy-manager 2>/dev/null | cut -d' ' -f1), \$(grep -c ': OK' /tmp/sums.out) files as in $(basename "$2")\"; grep -v ': OK' /tmp/sums.out; rm -f /tmp/sums*; exit \$r"
+}
 one() { # <group> <24|25>
   local g="$P$1$2" ext=ipk mem=512 cpu=2 pkg was; [ "$2" = 24 ] || ext=apk
   pkg="$(ls "$new"/*."$ext")"; was="$(ls "$old"/*."$ext")"
@@ -24,6 +33,8 @@ one() { # <group> <24|25>
   if [[ "$1" != package* ]]; then
     "$s" put "$g" "$pkg" "/tmp/p.$ext"
     "$s" ssh "$g" "if [ $ext = ipk ]; then opkg install /tmp/p.ipk; else apk add --allow-untrusted /tmp/p.apk; fi >/tmp/p.log 2>&1 || cat /tmp/p.log; rm -f /tmp/p.*; sleep 2"
+    # Every file of the package under test, or no test: the version before must not be taken for it.
+    genuine "$g" "$pkg" || { echo "the guest does not have $pkg" >&2; return 1; }
   fi
   if [ "$1" = page ]; then
     mkdir -p "$out/ui"; local tongue
@@ -35,6 +46,9 @@ one() { # <group> <24|25>
     PKG_OLD="$was" PKG_NEW="$pkg" python3 -B "$HERE/resource-routing.py" "$g" --only "${cases[$1]}" --csv "$out/$1-$2.csv"
   fi
 }
+if [[ " ${groups[*]} " == *" package"* ]] && tar xzOf "$(ls "$old"/*.ipk)" ./data.tar.gz | tar tz | grep 'libexec/tproxy-manager/resources$' >/dev/null; then
+  echo "$old has resource routing already: the groups package… go back to a version without it" >&2; exit 2
+fi
 taken="$(docker ps -a --format '{{.Names}}')"
 for x in "${groups[@]}"; do
   [ "$x" = page ] || [ -n "${cases[$x]:-}" ] || { echo "no group $x" >&2; exit 2; }

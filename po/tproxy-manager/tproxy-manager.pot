@@ -4421,3 +4421,48 @@ msgstr ""
 
 msgid "Only Xray tells which way it has chosen. With another engine the way of what went into the engine is not known."
 msgstr ""
+
+msgid "The check asks over TCP and says nothing about UDP (QUIC): only new TCP connections move to the reserve and back by it. UDP uses the reserve when the handler stops or when you choose it."
+msgstr ""
+
+msgid "This rule is for UDP only and a check over TCP says nothing about it: there are no regular checks here. The rule still uses its reserve when the handler stops or when you choose it."
+msgstr ""
+
+msgid "TCP only, UDP goes through the profile"
+msgstr ""
+
+msgid "The table of connections of the kernel cannot be read for %s min: what is shown is from before."
+msgstr ""
+
+msgid "the files of resource routing could not be put back: apply its rules again"
+msgstr ""
+
+msgid "The record of the trial could not be read or checked this time. Nothing was changed; try again."
+msgstr ""
+
+msgid "Not everything of resource routing works now, so the new settings are not kept yet. If it comes back, confirm again before the time is over; otherwise the previous settings are restored."
+msgstr ""
+
+msgid "the record of the trial could not be read"
+msgstr ""
+
+msgid "the file %s does not exist"
+msgstr ""
+
+msgid "the file %s cannot be read"
+msgstr ""
+
+msgid "a value that is not allowed: %s"
+msgstr ""
+
+msgid "the saved settings cannot be read, nothing was changed; restore %s from a backup or remove it"
+msgstr ""
+
+msgid "the request could not be handed over, nothing was started: there may be no free memory"
+msgstr ""
+
+msgid "the earlier contents of %s could not be put back; apply the rules again on the page Resource routing"
+msgstr ""
+
+msgid "a check asks over TCP and says nothing about this rule, which is for UDP: it is not checked and does not change its way by itself, only when the handler stops"
+msgstr ""

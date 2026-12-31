@@ -77,6 +77,16 @@ if mode == "origin":
 elif mode == "exit":      # which server is in use
     try: a = dial("127.0.3.1")[1]; print({"127.0.1.1": "A", "127.0.1.2": "B", "127.0.1.3": "C", "127.0.1.4": "D", "127.0.1.5": "E"}.get(a, a))
     except OSError: print("none")
+elif mode == "count":     # count <flag> <out>: new connections until then, all and refused
+    n = bad = 0; s = None
+    open(sys.argv[2] + ".ready", "w").close()
+    while not os.path.exists(sys.argv[2]):
+        n += 1
+        try: s = dial("127.0.3.1")[0]; s.close()
+        except OSError: bad += 1
+        time.sleep(.01)
+    with open(sys.argv[3] + ".tmp", "w") as f: f.write("%d %d" % (n, bad))
+    os.rename(sys.argv[3] + ".tmp", sys.argv[3])
 else:                     # hold <flag> <out>: what became of open connections
     p, d = dial("127.0.3.1")[0], dial("127.0.2.1")[0]
     open(sys.argv[2] + ".ready", "w").close()
@@ -168,9 +178,9 @@ pid() { cat "$BASE/engine.pid"; }
 exit_of() { python3 "$BASE/net.py" exit; }
 apply() { $WD apply-link "$1" >/dev/null 2>&1; echo $?; }
 wait_up() { n=0; while [ "$(exit_of)" = none ] && [ $n -lt 10 ]; do sleep 1; n=$((n + 1)); done; }
-hold() {
+hold() { # [count]
   rm -f "$BASE"/flag* "$BASE/held"
-  python3 "$BASE/net.py" hold "$BASE/flag" "$BASE/held" 2>/dev/null &
+  python3 "$BASE/net.py" "${1:-hold}" "$BASE/flag" "$BASE/held" 2>/dev/null &
   n=0; while [ ! -e "$BASE/flag.ready" ] && [ $n -lt 5 ]; do sleep 1; n=$((n + 1)); done
 }
 held() { # runs in a subshell, where `wait` does not know the process
@@ -360,18 +370,22 @@ for variant in ${TPM_HOT_ENGINES:-xray-nested xray xray-flat mihomo sing-box xra
   if [ $ENGINE = xray ]; then
     # What the API of Xray may do between the removal and the adding. "nofile": after a
     # removal the working directory takes no file of the name that used to tell of it.
+    # "noadd": Xray gets a call that it refuses instead of the adding, about an inbound that
+    # is not there. A refused outbound would not do: in 26.11.9 it can become the default one.
     cat > /usr/sbin/xray <<EOF
 #!/bin/sh
 mode="\$(cat $BASE/mode)"; first() { [ ! -e "$BASE/did-\$1" ] && : > "$BASE/did-\$1"; }
 real() { /usr/bin/xray "\$@"; }
 case "\$1 \$2 \$mode" in
   "api "*" dead") exit 1 ;;
-  "api rmo nofile"|"api rmo noadd") real "\$@"; rc=\$?; ln -s /nonexistent/x removed 2>/dev/null; exit \$rc ;;
+  "api rmo nofile"|"api rmo noadd") ln -s /nonexistent/x "\$(ls -d /tmp/tproxy-manager-hot.*)/removed"; real "\$@"; exit ;;
   "api rmo late") real "\$@"; exit 1 ;;
   "api rmo refused") if first rmo; then exit 1; fi ;;
   "api rmo gone") if first rmo; then real "\$@"; else exit 1; fi; exit 0 ;;
-  "api ado noadd") if first ado; then echo adding; cat >/dev/null; exit 1; fi ;;
-  "api ado gone") echo adding; cat >/dev/null; exit 1 ;;
+  "api ado noadd") if first ado; then real api rmi "\$3" nobody; exit; fi ;;
+  "api ado gone") real api rmi "\$3" nobody; exit ;;
+  "api ado unready") echo adding; exit 1 ;;
+  "api "*" slow") sleep 1; real "\$@"; rc=\$?; sleep 1; exit \$rc ;;
 esac
 exec /usr/bin/xray "\$@"
 EOF
@@ -384,12 +398,32 @@ EOF
     half_api noadd "nor then, and the new server is not added: undone" "3 A old no 0 "
     half_api late "removed, but the API says it failed: changed" "0 B  no 0 new"
     half_api refused "not removed: the old server stays" "3 A old no 0 "
+    half_api unready "the new server cannot be prepared: Xray is not asked" "3 A old no 0 "
     half_api dead "the API does not answer: nothing was changed" "1 A old no 0 "
     half_api gone "the API is gone after the removal: it says so" "4 none old no 0 "
     ERRORS=/dev/full half_api none "the log cannot be written: changed" "0 B  no 0 new"
     ERRORS=/dev/full half_api noadd "nor then, and the new server is not added: undone" "3 A old no 0 "
     echo none > "$BASE/mode"; rm -f "$BASE"/did-*; apply "$HASH_A" >/dev/null; p="$(pid)"; echo gone > "$BASE/mode"
     check "gone during a change by hand: a restart with the new server" "$(apply "$HASH_B") $(wait_up; exit_of) $(restarted "$p")" "0 B yes"
+    # The removal alone would close the connections of the server in this Xray.
+    echo none > "$BASE/mode"; rm -f "$BASE"/did-*; apply "$HASH_A" >/dev/null; wait_up; p="$(pid)"; hold; echo unready > "$BASE/mode"
+    $SWITCH apply $ENGINE $LIVE "$BASE/b" $DIR "$BASE/engine" 2>>"$LOG"
+    check "  and the open connections stay" "$(held)" "proxied alive, direct alive"
+    # Commands that take a second to start and another one to end: none of it is time without
+    # a server. One connection in the instant itself is not a failure.
+    hold count; echo slow > "$BASE/mode"
+    check "slow commands of Xray: changed" "$($SWITCH apply $ENGINE $LIVE "$BASE/b" $DIR "$BASE/engine" 2>>"$LOG"; echo $?) $(exit_of) $(restarted "$p")" "0 B no"
+    got="$(held)"; check "  and new connections were served all along" "$([ "${got% *}" -gt 50 ] && [ "${got#* }" -le 1 ] && echo yes || echo "all and refused: $got")" yes
+    # With a name that nobody has, a server added before the removal has come would be lost.
+    # That is a matter of microseconds, hence forty times.
+    echo none > "$BASE/mode"; echo '{"outbounds":[{"tag":"proxy","protocol":"freedom"}]}' > "$BASE/one.json"; n=0; lost=0
+    while [ $n -lt 40 ]; do
+      n=$((n + 1)); /usr/bin/xray api rmo --server=unix-abstract:tproxy-manager-xray proxy >/dev/null 2>&1
+      lua -e "require('tproxy_manager.xray_replace').replace('@tproxy-manager-xray', 'proxy', '$BASE/one.json')" >/dev/null 2>&1
+      /usr/bin/xray api lso --server=unix-abstract:tproxy-manager-xray | grep -q '"tag": "proxy"' || lost=$((lost + 1))
+    done
+    check "a server given back to an Xray without one is always there" "$lost" 0
+    "$BASE/engine" restart; wait_up
     rm -f /usr/sbin/xray
   fi
 

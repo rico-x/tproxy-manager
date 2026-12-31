@@ -40,13 +40,34 @@ function M.md5(path) return sys.exec("md5sum < " .. quote(path) .. " 2>/dev/null
 -- The settings
 --------------------------------------------------------------------------
 
--- The saved settings, or an empty set of them. A second value when the file is there but
--- cannot be used.
+-- JSON as a table, for normalize(). null is refused here: a table cannot tell it from a
+-- field that is not there, and that would be read as its default.
+function M.parse(data)
+  local ok, raw = pcall(jsonc.parse, data)
+  if not ok or type(raw) ~= "table" then return nil, { { "version" } } end
+  if data:find("null", 1, true) and data:gsub("\\.", ""):gsub('"[^"]*"', '""'):find("null", 1, true) then return nil, { { "value", nil, "null" } } end
+  return raw
+end
+
+-- The settings of a file, the saved ones without a path. No saved settings are an empty set
+-- of them: nothing was set up yet. Everything else that is not read comes with a second
+-- value, the reasons; what is returned then is for the page and never to be written.
 function M.load(path)
-  local st = fs.stat(path or M.CONFIG)
-  if not st then return model.empty() end
+  local file = path or M.CONFIG
+  local st, code = fs.stat(file)
+  if not st then
+    if not path and code == nixio.const.ENOENT and not fs.lstat(file) then return model.empty() end
+    return model.empty(), { { code == nixio.const.ENOENT and "no_file" or "not_read", nil, file } }
+  end
+  if st.type ~= "reg" then return model.empty(), { { "not_read", nil, file } } end
   if st.size > model.LIMITS.file then return model.empty(), { { "file_large" } } end
-  local config, bad = model.normalize(jsonc.parse(read(path or M.CONFIG)))
+  local fh = io.open(file, "rb")
+  local data = fh and fh:read("*a")
+  if fh then fh:close() end
+  if not data or #data < st.size then return model.empty(), { { "not_read", nil, file } } end
+  local raw, wrong = M.parse(data)
+  if wrong then return model.empty(), wrong end
+  local config, bad = model.normalize(raw)
   if not config then return model.empty(), bad end
   return config
 end
@@ -462,6 +483,7 @@ function M.generate(config, get, list, stay)
   for _, p in ipairs(config.policies) do
     local d = p.on and p.mode ~= "proxy" and p.device and devices[p.device]
     if d and #d.macs == 0 then notes[#notes + 1] = { "device_by_address", p.id, d.name } end
+    if p.on and p.mode == "zapret_proxy" and p.test and p.check and not model.checked(p, model.by_id(config.profiles)[p.profile]) then notes[#notes + 1] = { "check_udp", p.id } end
   end
   if not config.enabled then return { files = files(M.text(config), false, false, false, false, false, false), warnings = {} } end
   local on = false
@@ -550,7 +572,8 @@ end
 -- The rules that work now, for a config of Xray or an engine that has changed since: the
 -- addition to Xray repeats rules of the user and has to follow them. Everything else must
 -- stay as it is, or a trial is needed. Returns true and whether a file was written, or nil
--- and errors. try: only looks.
+-- and errors. The addition and the record change together or not at all; a third value puts
+-- the earlier ones back, it returns true or nil and errors. try: only looks.
 function M.refresh(get, try)
   local a, damaged = M.applied()
   if damaged then return nil, { { "record" } } end
@@ -563,13 +586,33 @@ function M.refresh(get, try)
     if (made.files[i].text or "") ~= read(made.files[i].path) then return nil, { { "needs_trial" } } end
   end
   if try then return true, false end
+  local function put(path, data)
+    if data then utils.secure_write(path, data) else fs.remove(path) end
+    if data then return fs.readfile(path) == data end
+    return not fs.lstat(path)
+  end
+  local before, done = {}, {}
+  for _, i in ipairs({ 6, 2 }) do
+    local path = made.files[i].path
+    before[path] = fs.readfile(path)
+    if not before[path] and fs.lstat(path) then return nil, { { "not_read", nil, path } } end
+  end
+  local function undo()
+    local left = {}
+    for k = #done, 1, -1 do if not put(done[k], before[done[k]]) then left[#left + 1] = { "not_restored", nil, done[k] } end end
+    if #left > 0 then return nil, left end
+    return true
+  end
   for _, i in ipairs({ 6, 2 }) do
     local f = made.files[i]
-    if f.text then
-      if not utils.secure_write(f.path, f.text) then return nil, { { "not_written", nil, f.path } } end
-    elseif fs.lstat(f.path) and not fs.remove(f.path) then return nil, { { "not_written", nil, f.path } } end
+    done[#done + 1] = f.path
+    if not put(f.path, f.text or nil) then
+      local errors_ = { { "not_written", nil, f.path } }
+      for _, e in ipairs(select(2, undo()) or {}) do errors_[#errors_ + 1] = e end
+      return nil, errors_
+    end
   end
-  return true, true
+  return true, true, undo
 end
 -- What to say when refresh() refuses.
 function M.refused(errors)
@@ -660,10 +703,12 @@ function M.queue_held(queue, queues)
   for line in (queues or read(M.QUEUES)):gmatch("[^\n]+") do if tonumber(line:match("^%s*(%d+)")) == queue then return true end end
   return false
 end
--- What is not there: "" when everything is.
-function M.missing()
+-- What is not there: "" when everything is. want: resource routing has to work, with this
+-- generation if it is a text; without it "off" is as good.
+function M.missing(want)
   local a, damaged = M.applied()
-  if not a then return damaged or "" end
+  if not a then return damaged or want and "record" or "" end
+  if type(want) == "string" and tostring(a.numbers.gen) ~= want then return "generation " .. want end
   if sys.call("nft list table inet " .. compile.TABLE .. " >/dev/null 2>&1") ~= 0 then return "table" end
   local queues = read(M.QUEUES)
   for _, q in ipairs(a.numbers.queues) do if not M.queue_held(q, queues) then return "handler " .. q end end
@@ -676,7 +721,8 @@ end
 
 -- Makes the files on disk work: the handlers and their table, then Xray. The rules of
 -- TPROXY are switched by its own script, before or after this. Returns true or nil and why.
-function M.activate(get)
+-- had: the addition to Xray was on disk until this change.
+function M.activate(get, had)
   local a, damaged = M.applied()
   if damaged then return nil, "resource routing: the record of what is applied is damaged" end
   if a then
@@ -688,7 +734,7 @@ function M.activate(get)
       nixio.nanosleep(0, 100000000)
     end
   end
-  local ok, why = M.restart_core(get)
+  local ok, why = M.restart_core(get, had)
   if not ok then return nil, why end
   if not a then
     sys.call(quote(M.SERVICE) .. " stop >/dev/null 2>&1; " .. quote(M.SERVICE) .. " disable >/dev/null 2>&1; nft delete table inet " .. compile.TABLE .. " >/dev/null 2>&1; rm -rf " .. quote(M.RAM))
@@ -696,16 +742,50 @@ function M.activate(get)
   return true
 end
 
--- Takes everything away at once, without a trial: the package is being removed. The
--- settings stay.
-function M.remove(get)
-  local path = M.overlay_path(get)
-  local had = fs.lstat(path) ~= nil
-  fs.remove(path)
-  sys.call("rm -rf " .. quote(M.DIR))
-  sys.call(quote(M.SERVICE) .. " stop >/dev/null 2>&1; " .. quote(M.SERVICE) .. " disable >/dev/null 2>&1; nft delete table inet " .. compile.TABLE .. " >/dev/null 2>&1; rm -rf " .. quote(M.RAM))
-  if had then return M.restart_core(get) end
+-- The settings that switch everything off, for a trial, or nil when there is nothing to
+-- switch off. nil and errors when the saved settings cannot be read: they are not replaced.
+function M.off_settings(get)
+  local a, damaged = M.applied()
+  if not a and not damaged and not fs.lstat(M.overlay_path(get)) then return nil end
+  local config, bad = M.load()
+  if bad then return nil, bad end
+  -- Without the file the lists that work now are the only copy.
+  if a and not fs.lstat(M.CONFIG) then config = a.config end
+  config.enabled, config.rev = false, config.rev + 1
+  return config
+end
+
+-- Takes everything away at once, without a trial: the package is being removed and TPROXY
+-- is stopped. The settings stay. Goes on after a failure; true, or nil and what is left.
+function M.purge(get)
+  local left = {}
+  local function gone(path)
+    if not fs.lstat(path) then return end
+    sys.call("rm -rf " .. quote(path) .. " >/dev/null 2>&1")
+    if fs.lstat(path) then left[#left + 1] = "could not remove " .. path end
+  end
+  local overlay, a = M.overlay_path(get), M.applied()
+  local had = fs.lstat(overlay) ~= nil
+  gone(overlay)
+  gone(M.DIR)
+  sys.call(quote(M.SERVICE) .. " stop >/dev/null 2>&1; " .. quote(M.SERVICE) .. " disable >/dev/null 2>&1; nft delete table inet " .. compile.TABLE .. " >/dev/null 2>&1")
+  if sys.call("nft list table inet " .. compile.TABLE .. " >/dev/null 2>&1") == 0 then left[#left + 1] = "could not remove the table inet " .. compile.TABLE end
+  -- procd ends the handlers after the command has returned.
+  local tries = 50
+  for _, q in ipairs(a and a.numbers.queues or {}) do
+    while M.queue_held(q) and tries > 0 do tries = tries - 1; nixio.nanosleep(0, 100000000) end
+    if M.queue_held(q) then left[#left + 1] = "the handler of queue " .. q .. " still runs" end
+  end
+  gone(M.RAM)
+  local ok, why = M.restart_core(get, had)
+  if not ok then left[#left + 1] = why .. "; restart it, or it goes on with the rules it has loaded" end
+  if #left > 0 then return nil, table.concat(left, "; ") end
   return true
+end
+
+-- Whether a file belongs to resource routing: its settings or what is made of them.
+function M.owns(path)
+  return path == M.CONFIG or path:sub(1, #M.DIR + 1) == M.DIR .. "/" or path:match("[^/]*$") == compile.OVERLAY
 end
 
 -- Xray reads the addition when it starts; it is restarted only when what it runs with is
@@ -717,16 +797,19 @@ local function xray_pid(get)
   table.sort(pids, function(x, y) return tonumber(x) < tonumber(y) end)
   return pids[1]
 end
-function M.restart_core(get)
+function M.restart_core(get, had)
   local path = M.overlay_path(get)
   local want = fs.access(path) and M.md5(path) or "none"
   local pid = xray_pid(get)
   if not pid then return true end
   local mark = pid .. " " .. (utils.proc_starttime(pid) or "") .. " " .. want
   if utils.trim(read("/var/run/tproxy-manager-resources.core")) == mark then return true end
-  if want == "none" and read("/var/run/tproxy-manager-resources.core") == "" then return true end
+  -- No mark is no proof: it is gone after a reboot, and Xray has started with the addition.
+  if want == "none" and not had and read("/var/run/tproxy-manager-resources.core") == "" then return true end
   local def = engines.def("xray")
   local service = require("tproxy_manager.engine_service")
+  -- An attempt that is cut short leaves Xray with one or the other.
+  fs.writefile("/var/run/tproxy-manager-resources.core", "changing\n")
   local ok, said = service.apply_config({ id = "xray", label = def.label, service = def.service_path, reload = def.reload })
   if not ok then return nil, "Xray: " .. tostring(said) end
   M.note_core(get)

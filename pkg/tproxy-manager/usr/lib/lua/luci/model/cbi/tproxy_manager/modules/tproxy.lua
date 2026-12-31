@@ -95,6 +95,8 @@ local function render(ctx)
       return _("the restored configuration file permissions could not be secured")
     elseif p.code == "target_not_stopped" then
       return string.format(_("%s could not be stopped"), p.engine)
+    elseif p.code == "resources_not_restored" then
+      return _("the files of resource routing could not be put back: apply its rules again")
     elseif p.code == "previous_not_up" then
       return string.format(_("%s did not come back up"), p.engine)
     elseif p.code == "stack_not_restarted" then
@@ -114,7 +116,7 @@ local function render(ctx)
     elseif code == "stage_failed" then
       return _("Failed to stage the engine switch - nothing was changed.")
     elseif code == "commit_failed" then
-      return _("Failed to save the engine selection - no services were restarted.")
+      return _("Failed to save the engine selection - no services were restarted.") .. (p.why and " " .. p.why or "")
     elseif code == "did_not_start_reverted" then
       local msg = string.format(_("%s did not start; reverted to %s."), p.target or "", p.previous or "")
       -- The init script's own verdict, when it has one. "Did not start" on its own

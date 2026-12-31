@@ -108,6 +108,21 @@ export function stays(was, until, now) {
 	return until >= was[0] && until - was[0] < 1.5 && now - was[1] < 3;
 };
 
+// What was written to the sets: key -> [ valid until, written at ]. An entry that has run out
+// is gone from the set as well and is forgotten, whether its address comes again or not. One
+// that is valid is never dropped: without it an address could not be taken back in time.
+export function records() {
+	let me = { by: {} };
+	me.get = (key) => me.by[key];
+	me.set = (key, until, now) => { if (until) me.by[key] = [ until, now ]; else delete me.by[key]; };
+	me.prune = function(now) {
+		for (let key in keys(me.by)) if (me.by[key][0] <= now) delete me.by[key];
+		return length(me.by);
+	};
+	me.clear = () => { me.by = {}; };
+	return me;
+};
+
 function owns(list, name) {
 	if (list.full[name]) return true;
 	for (let at = 0; at != null; ) {

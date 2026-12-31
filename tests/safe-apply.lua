@@ -1,94 +1,6 @@
--- State machine of the trial apply (tproxy_manager/safe_apply.lua) and its faults.
--- Files, rules and the record live under TPM_TEST_BASE; the network script is replaced by
--- one that only remembers what it was told. The rules themselves: safe-apply-network.sh.
-local B = (os.getenv("TPM_TEST_BASE") or "/tmp/tpm-safe-apply-test") .. "-safe"
-local BIN = os.getenv("TPM_STAGE_BIN") or "/usr/bin"
-local EXEC = (os.getenv("TPM_STAGE_LIBEXEC") or "/usr/libexec/tproxy-manager") .. "/safe-apply"
-local nixio, fs = require "nixio", require "nixio.fs"
-local pass, fail = 0, 0
-local function check(name, ok, got)
-  if ok then pass = pass + 1; print("  PASS " .. name)
-  else fail = fail + 1; print("  FAIL " .. name .. "  <- " .. tostring(got)) end
-end
-local function group(t) print("\n== " .. t .. " ==") end
-local function sh(c) return os.execute(c) == 0 end
-local function read(p) local f = io.open(p, "rb"); if not f then return nil end local d = f:read("*a"); f:close(); return d end
-local function write(p, d) local f = assert(io.open(p, "wb")); f:write(d); f:close() end
-local function sleep(s) nixio.nanosleep(math.floor(s), math.floor((s % 1) * 1e9)) end
-
-sh("rm -rf " .. B .. "; mkdir -p " .. B .. "/config " .. B .. "/lists")
-
--- Settings of every process of the test: this one, the executor and its steps.
-write(B .. "/settings.lua", ([[
-local M = require "tproxy_manager.safe_apply"
-M.ROOT, M.RAM, M.CONFIG = "@/root", "@/ram", "@/config/tproxy-manager"
-M.SCRIPT, M.RUNNER, M.STATE = "@/net.sh", "@/runner", "@/net.state"
-M.WINDOW, M.APPLY_LIMIT, M.ROLLBACK_LIMIT, M.ACCEPT_WAIT = 4, 3, 3, 3
-local fs = require "nixio.fs"
--- The engine: @/engine says that it runs, @/missing what it does not take.
-M.LOST_LIMIT, M.real_missing = 1, M.missing
-M.engine_running = function() return fs.stat("@/engine") ~= nil end
-M.missing = function() return (fs.readfile("@/missing") or ""), {} end
-M.launch = function() return not fs.stat("@/fault-launch") and os.execute("setsid @/runner run >>@/runner.log 2>&1 </dev/null &") == 0 end
-M.registered = function() return false end
--- As procd does it: the process of the service gets a signal.
-M.retire = function() os.execute("kill $(pgrep -f '@/[s]ettings.lua.*/safe-apply run *$') 2>/dev/null") end
-return M
-]]):gsub("@", B))
-write(B .. "/runner", ('#!/bin/sh\nexec lua -e \'dofile("@/settings.lua")\' %s "$*"\n'):gsub("@", B):format(EXEC))
-write(B .. "/net.sh", ([[#!/bin/sh
-echo "$1 ${TPM_MODEL##*/} on disk $(sed -n "s/.*option tproxy_port '\(.*\)'/\1/p" @/config/tproxy-manager)" >> @/calls
-case "$1" in
-  model|check-list) exec %s $* ;;
-  check) [ ! -f @/fault-check ] || { echo "error: bad candidate"; exit 1; }; sed 's/^/needs /' @/needs 2>/dev/null || : ;;
-  check-objects) [ ! -f @/fault-objects ] || { echo "error: somebody has it"; exit 1; } ;;
-  start)
-    [ ! -f @/fault-slow ] || [ "${TPM_MODEL##*/}" != candidate ] || sleep 1
-    [ ! -f @/fault-hang ] || [ "${TPM_MODEL##*/}" != candidate ] || { sleep 60; exit 1; }
-    [ ! -f @/fault-start ] || [ "${TPM_MODEL##*/}" != candidate ] || { echo "error: nft refused"; exit 1; }
-    [ ! -f @/fault-base ] || [ "${TPM_MODEL##*/}" != base ] || { echo "error: cannot restore"; exit 1; }
-    rm -rf @/net.applied; cp -r "$TPM_MODEL" @/net.applied; cp @/needs @/net.applied/ 2>/dev/null; echo x > @/net.state
-    [ ! -f @/fault-late ] || [ "${TPM_MODEL##*/}" != candidate ] || { echo "error: nft refused late"; exit 1; } ;;
-  stop) rm -rf @/net.applied @/net.state ;;
-  verify)
-    [ -n "$TPM_MODEL" ] || { [ ! -d @/net.applied ]; exit; }
-    cmp -s "$TPM_MODEL/params" @/net.applied/params || { echo "error: other rules"; exit 1; } ;;
-esac
-]]):gsub("@", B):format(BIN .. "/tproxy-manager.sh"))
-sh("chmod +x " .. B .. "/runner " .. B .. "/net.sh")
-
-local M = dofile(B .. "/settings.lua")
-local CONFIG, LIST = M.CONFIG, B .. "/lists/v4"
-local ORIGINAL = "config main 'main'\n\toption ifaces 'br-lan'\n\toption tproxy_port '61219'\n\toption proxy_engine 'xray'\n\toption bypass_v4_file '" ..
-  LIST .. "'\n\toption foreign 'keep me'\n"
-local function fault(name, on) if on == false then os.remove(B .. "/fault-" .. name) else write(B .. "/fault-" .. name, "") end end
-local function reset(network)
-  sh("kill $(pgrep -f " .. B .. "/[s]ettings.lua) 2>/dev/null; rm -rf " .. B .. "/root " .. B .. "/ram " .. B .. "/net.* " .. B .. "/fault-* " .. B .. "/calls " .. B .. "/engine " .. B .. "/missing " .. B .. "/needs 2>/dev/null; rm -rf /var/lock/tproxy-manager/safe-apply.lock")
-  write(B .. "/net.sh", NET_SH)
-  sh("chmod +x " .. B .. "/net.sh; rm -rf " .. B .. "/lists/*")
-  write(CONFIG, ORIGINAL); fs.chmod(CONFIG, "640")
-  write(LIST, "10.0.0.0/8\r\n# no newline at the end"); fs.chmod(LIST, "644")
-  if network ~= "off" then
-    sh(BIN .. "/tproxy-manager.sh -q model " .. B .. "/net.applied >/dev/null 2>&1") -- replaced below by the model of ORIGINAL
-    sh(("mkdir -p @/u; cp @/config/tproxy-manager @/u/; TPM_UCI_DIR=@/u %s -q model @/net.applied; echo x > @/net.state"):gsub("@", B):format(BIN .. "/tproxy-manager.sh"))
-  end
-end
-NET_SH = read(B .. "/net.sh")
-local SPEC = { set = { tproxy_port = "61300", ipv6_enabled = "0" }, engine = "xray", list = { key = "bypass_v4_file", path = LIST, text = "192.168.0.0/16\n" } }
-local function untouched() return read(CONFIG) == ORIGINAL and read(LIST) == "10.0.0.0/8\r\n# no newline at the end" and fs.stat(CONFIG, "modedec") == 640 and fs.stat(LIST, "modedec") == 644 end
-local function wait_stage(want, seconds)
-  local till = M.uptime() + (seconds or 10)
-  repeat if M.status().stage == want then return true end sleep(0.1) until M.uptime() > till
-  return false
-end
-local function port() return read(CONFIG):match("option tproxy_port '(%d+)'") end
-local function applied_port() return (read(B .. "/net.applied/params") or ""):match("TPORT_TCP=(%d+)") end
-local function trial(spec)
-  local t, code, why = M.prepare(spec or SPEC)
-  if not t then return nil, code, why end
-  local ok, c, w = M.start(t.id)
-  return ok and t, c, w
-end
+-- State machine of the trial apply (tproxy_manager/safe_apply.lua) and its faults. What the
+-- suites share is in lib/safe-apply.lua. The rules themselves: safe-apply-network.sh.
+for k, v in pairs(dofile((arg[0]:match("^(.*)/") or ".") .. "/lib/safe-apply.lua")) do _G[k] = v end
 
 --------------------------------------------------------------------------
 group("save without applying: all or nothing")
@@ -201,7 +113,6 @@ for __, f in ipairs({ { "start", "start" }, { "late", "start" }, { "hang", "time
   check(f[1] .. ": the reason is kept", M.status().last and M.status().last.reason == f[2], M.status().last and M.status().last.reason)
 end
 check("nothing of the killed step is left", not sh("pgrep -f " .. B .. "/[n]et.sh >/dev/null"))
-local function kill_runner() local pid = read(M.RAM .. "/runner"):match("^%d+"); nixio.kill(tonumber(pid), 9); sleep(0.2) end
 reset(); fault("hang"); t = trial(); wait_stage("applying"); kill_runner(); fault("hang", false); M.launch()
 check("the executor killed while applying: undone by the next one", wait_stage("idle", 15) and untouched() and applied_port() == "61219", M.status().stage)
 check("and its step is stopped, not left to write later", not sh("pgrep -f " .. B .. "/[n]et.sh >/dev/null"))
@@ -300,8 +211,6 @@ sh("rm -rf " .. LIST); check("a retry finishes it", M.rollback(t.id) and wait_st
 --------------------------------------------------------------------------
 group("what the engine takes")
 --------------------------------------------------------------------------
-local NEEDS = "tcp 4 61300\nudp 4 61300\n"
-local function engine(on, missing) if on then write(B .. "/engine", "") else os.remove(B .. "/engine") end write(B .. "/missing", missing or "") end
 reset(); write(B .. "/needs", NEEDS); engine(true, "udp 4 61300 none"); r, code, why = M.prepare(SPEC)
 check("a running engine without UDP: refused, nothing is changed", code == "no_listener" and why == "udp 4 61300 none" and untouched() and not read(B .. "/calls"):find("start"), code)
 check("in words", M.readable(why, nil) == "UDP port 61300 over IPv4: the engine does not listen on it", M.readable(why, nil))
@@ -369,7 +278,6 @@ end
 --------------------------------------------------------------------------
 group("after a reboot")
 --------------------------------------------------------------------------
-local function reboot() kill_runner(); sh("rm -rf " .. B .. "/ram " .. B .. "/net.applied " .. B .. "/net.state"); write(M.ROOT .. "/txn/boot", "another boot\n") end
 reset(); t = trial(); wait_stage("pending"); reboot()
 check("an unconfirmed trial is undone on disk", M.recover_locked() and untouched() and not M.active())
 check("no rules are started", not fs.stat(B .. "/net.applied") and M.last().reason == "boot")
@@ -382,7 +290,4 @@ check("the user can give it up", M.discard() and not M.active())
 reset(); t = trial(); wait_stage("pending"); reboot(); write(M.ROOT .. "/txn/1.before", "cut")
 check("a damaged copy is not written over the settings", not M.recover_locked() and read(CONFIG) ~= "cut" and M.status().errors:find("damaged", 1, true))
 
-reset(); sh("rm -rf " .. B .. "/root " .. B .. "/ram")
-print(string.format("\n%d passed, %d failed", pass, fail))
-sh("kill $(pgrep -f " .. B .. "/[s]ettings.lua) 2>/dev/null; rm -rf " .. B)
-os.exit(fail == 0 and 0 or 1)
+done()

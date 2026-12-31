@@ -225,6 +225,7 @@ function M.watch(rule)
   local a = build.applied()
   local p = a and model.by_id(a.config.policies)[rule]
   if not p or not p.check or not p.profile then return result(nil, "unsure", { why = "off" }) end
+  if not model.checked(p, model.by_id(a.config.profiles)[p.profile]) then return result(nil, "unsure", { why = "no_tcp" }) end
   local slot
   for k, id in ipairs(a.pool) do if id == p.profile then slot = k end end
   local s, why, detail = session(p.check, p.family)

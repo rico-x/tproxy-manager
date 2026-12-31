@@ -4,7 +4,10 @@
 # container. No router is involved.
 #
 #   scripts/test-in-container.sh [openwrt/rootfs image]
+#   scripts/test-in-container.sh --prepare <openwrt/rootfs image> <new image>
 #
+# --prepare makes an image that has the packages of OpenWrt the suites need: a run on it downloads
+# nothing. It holds no file of this project.
 # ENGINES_DIR may name a directory with linux/amd64 `xray`, `mihomo` and
 # `sing-box` binaries; without an engine the cases that need it are skipped by
 # the suites themselves. Its geo/ subdirectory may hold geoip.dat, geosite.dat and
@@ -13,17 +16,27 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PKGS="luci-compat luci-lib-nixio luci-lib-jsonc luci-lib-ip libuci-lua lua curl nftables ip-full gzip python3-light"
+if [ "${1:-}" = --prepare ]; then
+  base="${2:?image}"; new="${3:?new image}"; id=""
+  trap '[ -z "$id" ] || docker rm -f "$id" >/dev/null' EXIT
+  # A download that broke off is tried again; every one of the packages has to be there.
+  id="$(docker create -e "PKGS=$PKGS" "$base" /bin/sh -c 'mkdir -p /var/lock /var/run /tmp; n=0
+    until if command -v apk; then apk update && apk add $PKGS; else opkg update && opkg install $PKGS; fi; do n=$((n+1)); [ $n -lt 8 ] || exit 1; sleep 5; done
+    echo "$PKGS" > /etc/tpm-suites-packages')"
+  docker start -a "$id" >&2; docker commit "$id" "$new" >/dev/null; echo "$new"; exit 0
+fi
 IMAGE="${1:-openwrt/rootfs:x86_64-24.10.8}"
 MOUNTS=(-v "$ROOT:/src:ro")
 [ -z "${ENGINES_DIR:-}" ] || MOUNTS+=(-v "$(cd "$ENGINES_DIR" && pwd):/engines:ro")
 
 # --init reaps helpers the suites leave behind. NET_ADMIN is for the container's own network namespace: nft and ip rules.
 # /tpm-small is the tight partition of engine-change.sh.
-docker run --rm -i --init --cap-add NET_ADMIN --tmpfs /tpm-small:exec,size=80m -e TPM_SMALL_DIR=/tpm-small -e "TESTS=${TESTS:-}" -e "TPM_HOT_ENGINES=${TPM_HOT_ENGINES:-}" "${MOUNTS[@]}" "$IMAGE" /bin/sh -s <<'INNER'
+docker run --rm -i --init --cap-add NET_ADMIN --tmpfs /tpm-small:exec,size=80m -e TPM_SMALL_DIR=/tpm-small -e "PKGS=$PKGS" -e "TESTS=${TESTS:-}" -e "TPM_HOT_ENGINES=${TPM_HOT_ENGINES:-}" "${MOUNTS[@]}" "$IMAGE" /bin/sh -s <<'INNER'
 set -eu
 mkdir -p /var/lock /var/run /tmp
-PKGS="luci-compat luci-lib-nixio luci-lib-jsonc luci-lib-ip libuci-lua lua curl nftables ip-full gzip python3-light"
-if command -v apk >/dev/null 2>&1; then
+if [ "$(cat /etc/tpm-suites-packages 2>/dev/null)" = "$PKGS" ]; then :
+elif command -v apk >/dev/null 2>&1; then
   apk update >/dev/null && apk add $PKGS >/tmp/pkg.log 2>&1 || { cat /tmp/pkg.log; exit 1; }
 else
   opkg update >/dev/null && opkg install $PKGS >/tmp/pkg.log 2>&1 || { cat /tmp/pkg.log; exit 1; }
@@ -65,7 +78,7 @@ mkdir -p $S
 cp -r $P/usr/lib/lua $S/lua
 cp -r $P/usr/bin $S/bin
 cp -r $P/usr/libexec/tproxy-manager/watchdog $S/libexec
-for helper in assemble-config geo-fetch hot-switch safe-apply; do
+for helper in assemble-config geo-fetch hot-switch safe-apply resources; do
   cp $P/usr/libexec/tproxy-manager/$helper $S/libexec/
 done
 cp $P/etc/uci-defaults/90_tproxy_manager $S/uci-defaults
@@ -75,7 +88,7 @@ mkdir -p $S/share/i18n/ru
 python3 /src/scripts/compile-luci-i18n.py /src/po/tproxy-manager/ru.po $S/share/i18n/ru/tproxy-manager.tpm.lmo
 export TPM_I18N_DIR=$S/share/i18n
 cp -r /src/tests $S/tests
-chmod +x $S/bin/* $S/libexec/assemble-config $S/libexec/geo-fetch $S/libexec/hot-switch $S/libexec/safe-apply
+chmod +x $S/bin/* $S/libexec/assemble-config $S/libexec/geo-fetch $S/libexec/hot-switch $S/libexec/safe-apply $S/libexec/resources
 
 # TPM_DISPOSABLE unlocks cases that replace binaries and restart services.
 export TPM_ENGINES=/engines TPM_DISPOSABLE=1

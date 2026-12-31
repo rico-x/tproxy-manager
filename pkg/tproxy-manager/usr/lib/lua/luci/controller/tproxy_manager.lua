@@ -624,7 +624,9 @@ function action_resources()
         http.status(403, "Forbidden")
         return answer({ errors = { _("The page is out of date. Reload it.") } })
     end
-    local raw = parts.config and jsonc.parse(table.concat(parts.config)) or nil
+    local raw, unread
+    if parts.config then raw, unread = require("tproxy_manager.resource_build").parse(table.concat(parts.config)) end
+    if unread then return answer({ errors = view.readable(unread, nil, _) }) end
     local text = parts.text and table.concat(parts.text) or ""
     local ok, said = pcall(view.act, value("act"), raw, { text = text, source = value("source"), address = value("address"),
         name = value("name"), proto = value("proto"), way = value("way"), url = value("url"), status = value("status"), marker = value("marker"),

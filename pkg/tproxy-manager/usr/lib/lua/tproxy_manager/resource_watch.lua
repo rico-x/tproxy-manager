@@ -29,27 +29,42 @@ local TICK, COUNT, REPORT = 2, 5, 10
 M.QUOTA, M.QUOTA_TIME = 12, 900
 
 local function read(path) return utils.read_file(path) end
-local function write(path, value)
-  fs.writefile(path .. ".new", jsonc.stringify(value))
-  fs.rename(path .. ".new", path)
-end
 local function log(level, text) sys.call("logger -t tproxy-manager -p daemon." .. level .. " " .. quote("resource routing: " .. text)) end
+local unwritten = false
+local function write(path, value)
+  local data = jsonc.stringify(value)
+  local ok = fs.writefile(path .. ".new", data) and fs.readfile(path .. ".new") == data and fs.rename(path .. ".new", path) or false
+  if not ok then
+    fs.remove(path .. ".new")
+    if not unwritten then log("err", path .. " could not be written") end
+  end
+  unwritten = not ok
+  return ok
+end
 local clock = probe.clock
 
 --------------------------------------------------------------------------
 -- The way of a rule
 --------------------------------------------------------------------------
 
+-- What the router has to do: "profile", "reserve" or "reserve-tcp". A check says nothing
+-- about UDP; without the handler nothing can go with the profile.
+local function wanted(one)
+  local s = one.state
+  return s.way == "reserve" and one.part and s.reason == "failed" and not s.gone and "reserve-tcp" or s.way
+end
 local function switch(w, id, way)
   local one = w.rules[id]
-  if one.balancer then
-    local cmd = "xray api bo --server=" .. quote(w.api) .. " --timeout=5 -b " .. quote(compile.PREFIX .. id) .. (way == "reserve" and " proxy" or " -r")
-    if sys.call(cmd .. " >/dev/null 2>&1") ~= 0 then return false end
+  for tag, reserve in pairs(one.balancer and { [compile.PREFIX .. id] = way ~= "profile", [one.balancer_udp or 0] = way == "reserve" } or {}) do
+    if tag ~= 0 then
+      local cmd = "xray api bo --server=" .. quote(w.api) .. " --timeout=5 -b " .. quote(tag) .. (reserve and " proxy" or " -r")
+      if sys.call(cmd .. " >/dev/null 2>&1") ~= 0 then return false end
+    end
   end
   if one.p.early then
     local chain, lines = "inet " .. w.table .. " res_do_" .. id, {}
     lines[1] = "flush chain " .. chain
-    for _, line in ipairs(compile.early_body(nil, w.numbers, one, way == "reserve" and "reserve" or nil)) do lines[#lines + 1] = "add rule " .. chain .. " " .. line end
+    for _, line in ipairs(compile.early_body(nil, w.numbers, one, way ~= "profile" and way or nil)) do lines[#lines + 1] = "add rule " .. chain .. " " .. line end
     fs.writefile(RAM .. "/way.nft", table.concat(lines, "\n") .. "\n")
     if sys.call("nft -f " .. quote(RAM .. "/way.nft") .. " 2>/dev/null") ~= 0 then return false end
   end
@@ -61,7 +76,7 @@ local function show(w, now)
   for id, one in pairs(w.rules) do
     local s = one.state
     if s then
-      out.rules[id] = { way = s.way, reason = s.reason, since = os.time() - math.floor(now - s.since), ready = s.ready or nil, hold = s.hold or nil, set = one.set == s.way,
+      out.rules[id] = { way = s.way, reason = s.reason, since = os.time() - math.floor(now - s.since), ready = s.ready or nil, hold = s.hold or nil, set = one.set == wanted(one), part = wanted(one) == "reserve-tcp" or nil,
         pause = s.pause and s.pause > now and math.ceil(s.pause - now) or nil, next = s.due and math.max(0, math.ceil(s.due - now)) or nil, last = s.last }
     elseif one.slot then out.rules[id] = { way = w.handlers[one.slot] and "profile" or "refused", set = true } end
   end
@@ -237,8 +252,17 @@ local function count_traffic(w, now)
   if now - c.at >= COUNT then
     c.at = now
     -- Line by line: with thousands of connections the text alone is megabytes.
-    local f = io.open("/proc/net/nf_conntrack")
-    if f then c.s.connections(f:lines(), now); f:close() end
+    -- No snapshot, or a part of one, is not a snapshot without connections.
+    local f, failed = io.open("/proc/net/nf_conntrack"), nil
+    if f then
+      c.s.connections(function()
+        local text, why = f:read("*l")
+        failed = failed or why
+        return text
+      end, now, function() return failed ~= nil end)
+      f:close()
+    else c.s.blind(now) end
+    c.s.tidy(now)
   end
   if now - (c.told or 0) >= REPORT then
     c.told = now
@@ -260,8 +284,12 @@ end
 local function start_job(w, job, now)
   probe.clean()
   fs.mkdirr(probe.DIR); fs.chmod(probe.DIR, "0700")
-  write(RAM .. "/job.json", job)
   fs.remove(RAM .. "/job.out")
+  if not write(RAM .. "/job.json", job) then
+    if job.kind == "watch" then w.rules[job.id].state.result("unsure", now)
+    else fs.mkdirr(RAM .. "/last"); write(RAM .. "/last/" .. job.id, { outcome = "unsure", why = "memory", log = {}, requests = 0, at = os.time() }) end
+    return
+  end
   local pid = utils.trim(sys.exec("/usr/libexec/tproxy-manager/resources job >/dev/null 2>&1 & echo $!"))
   fs.writefile(RAM .. "/job", pid .. "\n")
   w.job = { id = job.id, kind = job.kind, check = job.check, pid = pid, from = now, rev = w.config.rev }
@@ -280,6 +308,8 @@ end
 local function end_job(w, now)
   local j = w.job
   local out = jsonc.parse(read(RAM .. "/job.out"))
+  -- An answer of an earlier check is not the one that is waited for.
+  if type(out) ~= "table" or out.id ~= j.id then out = nil end
   local alive = fs.lstat("/proc/" .. j.pid) and read("/proc/" .. j.pid .. "/cmdline") ~= ""
   if not out and alive and now - j.from < probe.SECONDS + 15 then
     if not j.cancel then return end
@@ -301,7 +331,7 @@ local function end_job(w, now)
   end
   local one = w.rules[j.id]
   if j.kind == "watch" and one and one.state then
-    if one.state.result(out.outcome, now) then one.told = nil end
+    if one.state.result(out.outcome, now, j.from) then one.told = nil end
     remember(w)
   end
 end
@@ -313,7 +343,11 @@ end
 local function asked(w, now)
   for name in fs.dir(RAM .. "/ask") or function() end do
     local path = RAM .. "/ask/" .. name
-    if not name:match("%.new$") then
+    if name:match("%.new$") then
+      -- The one who wrote it is gone.
+      local st = fs.stat(path)
+      if st and os.time() - st.mtime > 60 then fs.remove(path) end
+    else
       local q = jsonc.parse(read(path))
       fs.remove(path)
       if type(q) == "table" then
@@ -323,7 +357,7 @@ local function asked(w, now)
         elseif q.act == "cancel" then if w.job then w.job.cancel = true end
         elseif q.act == "way" and one and one.state and (q.way == "reserve" or q.way == "profile") then
           one.state.manual(q.way, now); one.set = nil; remember(w); w.dirty = true
-        elseif q.act == "test" and not (w.job and w.job.id == q.id) then
+        elseif q.act == "test" and type(q.id) == "string" and q.id:match("^t[%d%-]+$") and not (w.job and w.job.id == q.id) then
           local why = w.job and "running" or busy(w)
           if why then fs.mkdirr(RAM .. "/last"); write(RAM .. "/last/" .. q.id, { outcome = "unsure", why = why, log = {}, requests = 0, at = os.time() })
           else start_job(w, { id = q.id, kind = "select", check = q.check, family = q.family, direct = q.direct, order = q.order }, now) end
@@ -359,10 +393,21 @@ local function begin(old)
       for k, id in ipairs(a.pool) do if id == p.profile then one.slot = k end end
       if p.mode == "zapret_proxy" then
         one.balancer = overlay:find('"balancerTag":"' .. compile.PREFIX .. p.id .. '"', 1, true) ~= nil
-        one.state = recovery.new({ now = now, probes = a.config.probes and p.test and p.check ~= nil, comeback = a.config.comeback and p.comeback,
+        local about = model.checked(p, one.profile)
+        if about == "part" then
+          local tag = compile.PREFIX .. p.id .. "-udp"
+          one.balancer_udp = overlay:find('"balancerTag":"' .. tag .. '"', 1, true) and tag or nil
+          one.part = true
+          -- Rules of an earlier version move both together: not by a check of one of them.
+          if one.balancer and not one.balancer_udp then about = nil end
+        end
+        one.state = recovery.new({ now = now, probes = a.config.probes and p.test and p.check ~= nil and about ~= nil, comeback = a.config.comeback and p.comeback,
           spread = function(n) return n > 0 and math.random(0, n) or 0 end })
         -- Another revision of the settings begins anew.
-        if type(was) == "table" and was.rev == a.config.rev and type(was.ways) == "table" then recovery.restore(one.state, was.ways[p.id], now) end
+        if type(was) == "table" and was.rev == a.config.rev and type(was.ways) == "table" then
+          local last = was.ways[p.id]
+          if about or type(last) == "table" and last.reason ~= "failed" then recovery.restore(one.state, last, now) end
+        end
       end
       w.rules[p.id] = one
     end
@@ -413,16 +458,18 @@ function M.run()
       if s then
         if s.handler(w.handlers[one.slot], now) then remember(w) end
         -- The table of TPROXY may have been built anew as well.
-        if one.set == "reserve" and one.p.early and now - (one.looked or 0) >= 10 then
+        if one.set and one.set ~= "profile" and one.p.early and now - (one.looked or 0) >= 10 then
           one.looked = now
-          if not sys.exec("nft list chain inet " .. w.table .. " res_do_" .. id .. " 2>/dev/null"):find("goto res_engine", 1, true) then one.set = nil end
+          local chain = sys.exec("nft list chain inet " .. w.table .. " res_do_" .. id .. " 2>/dev/null")
+          if chain == "" or chain:find((one.set == "reserve" and "" or "l4proto tcp ") .. "ct mark set", 1, true) then one.set = nil end
         end
         -- Also once in the beginning: an earlier process may have left another way.
-        if one.set ~= s.way and switch(w, id, s.way) then
-          if one.said ~= s.way and (one.said or s.way == "reserve") then
-            log("notice", "rule " .. id .. ": new connections go " .. (s.way == "reserve" and "through the proxy (" .. s.reason .. ")" or "through the profile again"))
+        local way = wanted(one)
+        if one.set ~= way and switch(w, id, way) then
+          if one.said ~= way and (one.said or way ~= "profile") then
+            log("notice", "rule " .. id .. ": new " .. (way == "reserve-tcp" and "TCP " or "") .. "connections go " .. (way ~= "profile" and "through the proxy (" .. s.reason .. ")" or "through the profile again"))
           end
-          one.set, one.said, w.dirty = s.way, s.way, true
+          one.set, one.said, w.dirty = way, way, true
         end
       end
     end
@@ -465,6 +512,7 @@ function M.job()
   local out
   if job.kind == "watch" then out = probe.watch(job.id)
   else out = probe.select(job, function() return build.md5(build.DIR .. "/applied.json") ~= mark end) end
+  out.id = job.id
   out.context = { line = line(), rev = mark, program = M.program() }
   write(RAM .. "/job.out", out)
   return 0
@@ -472,4 +520,6 @@ end
 
 M.line = line
 function M.program() local st = fs.stat(build.ZAPRET .. "/nfq2/nfqws2"); return st and st.size .. "." .. st.mtime or "none" end
+-- For tests/resource-files.lua.
+M._asked, M._end_job, M._start_job, M._count, M._wanted, M._switch = asked, end_job, start_job, count_traffic, wanted, switch
 return M

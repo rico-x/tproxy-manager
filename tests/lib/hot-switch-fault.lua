@@ -6,7 +6,7 @@
 local live, mode = os.getenv("TPM_FAULT_LIVE"), os.getenv("TPM_FAULT")
 if not live or not mode then return end
 local nixio = require "nixio"
-local rename, execute, socket, failed = os.rename, os.execute, nixio.socket, false
+local rename, socket, failed = os.rename, nixio.socket, false
 os.rename = function(from, to)
   if to ~= live or failed then return rename(from, to) end
   failed = true
@@ -15,7 +15,7 @@ os.rename = function(from, to)
     return rename(from, to)
   end
   if mode == "both" then
-    os.execute = function(line) if line:find("old.json", 1, true) then return 1 end return execute(line) end
+    nixio.socket = function() end
     nixio.connect = function() end
   end
   return nil, "no write"

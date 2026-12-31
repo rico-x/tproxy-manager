@@ -109,6 +109,60 @@ out="$(tool)"; rc=$?; wait $first
 check "a second change is refused while one is running" "$rc $out" "1 another version change is still running"
 check "  the first one ends as usual" "$(installed) $(up)" "v2.0.0 up"
 
+echo "== THE COPY FOR THE NEXT ROLLBACK =="
+# faults: "move" nothing is put in place of the copy, "note" its version cannot be written.
+cat > "$BASE/faults.lua" <<EOF
+local rename, open = os.rename, io.open
+os.rename = function(from, to)
+  if io.open("$BASE/no-move") and to:match("%.previous\$") then return nil, "no luck", 5 end
+  if io.open("$BASE/no-note") and to:match("%.version\$") then return nil, "no luck", 5 end
+  return rename(from, to)
+end
+EOF
+unfault() { rm -f "$BASE/no-move" "$BASE/no-note"; }
+# <name of the case> <program that rolls back> <where the copies are> <name of the copy>
+turns() {
+  begin; touch "$BASE/no-move"; out="$($2)"; rc=$?; kept="$(ls "$3"/*.current.* 2>/dev/null)"
+  check "$1: the copy cannot be moved: the rollback itself worked" "$rc $(installed) $(up)" "0 v1.0.0 up"
+  check "  the replaced version is kept, for root alone, and named" "$("$kept" -v) $(ls -ln "$kept" | awk '{print $1 ":" $3}') $(echo "$out" | grep -c "next rollback is not ready.*kept in $kept\\..*mv $kept $3/$4")" "v2.0.0 -rwxr-xr-x:0 1"
+  check "  the earlier copy is still there" "$("$3/$4" -v)" "v1.0.0"
+  check "  the process that listens is the version put in place" "$(tr '\0' ' ' < "/proc/$(cat "$BASE/pid")/cmdline" | grep -c "$BIN run") $(netstat -ltn | grep -c "127.0.0.1:$(cat "$BASE/port") ")" "1 1"
+  unfault; out="$($2)"; rc=$?
+  check "  rolled back again: to the version that was kept" "$rc $(installed) $(up) $("$3/$4" -v) $(cat "$3/$4.version") $(ls "$3" | grep -c current)" "0 v2.0.0 up v1.0.0 1.0.0 0"
+  begin; echo 9.9.9 > "$3/$4.version"; touch "$BASE/no-note"; out="$($2)"; rc=$?
+  check "$1: its version cannot be written down: said" "$rc $(installed) $(up) $(echo "$out" | grep -c 'could not be written down.*a rollback to it works')" "0 v1.0.0 up 1"
+  check "  a wrong number is not left behind" "$("$3/$4" -v) $(ls "$3" | grep -c version)" "v2.0.0 0"
+  unfault; $2 >/dev/null; rc=$?; check "  and the next rollback works" "$rc $(installed) $(up)" "0 v2.0.0 up"
+}
+for id in mihomo singbox; do
+  echo $id > "$BASE/active"
+  begin() { start good; }
+  tool_of() { sed "s/id = \"mihomo\"/id = \"$id\"/; 1s,^,dofile(\"$BASE/faults.lua\") ," "$BASE/run.lua" > "$BASE/run2.lua"; PATH="$BASE/bin:$PATH" lua "$BASE/run2.lua" 2>&1; }
+  turns "$id" tool_of "$BASE/store" engine.previous
+done
+echo mihomo > "$BASE/active"
+# Copying before an installation: what is there goes only when the new copy is whole.
+cat > "$BASE/keep.lua" <<EOF
+local s = require("tproxy_manager.engine_service")
+print(s.keep_copy("$BIN", "$COPY"))
+EOF
+start good; lua "$BASE/keep.lua" >/dev/null; check "a copy before an installation" "$("$COPY" -v) $(ls "$BASE/store" | grep -c new)" "v2.0.0 0"
+start good; printf '#!/bin/sh\ncase "$*" in *.new*) echo "no luck" >&2; exit 1;; esac\nexec /bin/busybox cp "$@"\n' > "$BASE/bin/cp"; chmod +x "$BASE/bin/cp"
+out="$(PATH="$BASE/bin:$PATH" lua "$BASE/keep.lua")"; rm -f "$BASE/bin/cp"
+check "it fails: the earlier one is still there" "$("$COPY" -v) $(echo "$out" | grep -c '^false.*no luck') $(ls "$BASE/store" | grep -c new)" "v1.0.0 1 0"
+
+# The same for Xray, whose version manager is a program of its own.
+XRAY="${TPM_STAGE_BIN:-/usr/bin}/tproxy-manager-xray-version.lua"
+if [ -f "$XRAY" ]; then
+  XSTORE="$BASE/xstore"; saved_svc="$SVC"; echo xray > "$BASE/active"
+  mkdir -p "$BASE/xconf"; engine_x() { engine "$1" "$2" good; sed -i "s/^if arg\[1\] == \"-v\" then/if arg[1] == \"version\" then print(\"Xray $2 (x)\"); os.exit(0) end if arg[1] == \"-test\" then os.exit(0) end &/" "$1"; }
+  sed -e "s,/tmp/tproxy-manager-xray-backup,$XSTORE," -e "s,service = \"/etc/init.d/xray\",service = \"$SVC\"," -e "1a dofile(\"$BASE/faults.lua\")" "$XRAY" > "$BASE/xray.lua"
+  begin() { rm -rf "$XSTORE"; mkdir -m 0700 "$XSTORE"; engine_x "$BIN" 2.0.0; engine_x "$XSTORE/xray.previous" 1.0.0; "$SVC"; sleep 1; }
+  xtool() { XRAY_BIN="$BIN" PATH="$BASE/bin:$PATH" lua "$BASE/xray.lua" rollback 2>&1; }
+  turns xray xtool "$XSTORE" xray.previous
+  echo mihomo > "$BASE/active"
+fi
+
 echo "== NO SPACE FOR TWO BINARIES =="
 # A real program is needed here: a script does not hold its file while it runs. The
 # "versions" are Lua with a tail, which ELF ignores, on a partition of their own.

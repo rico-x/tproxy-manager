@@ -51,6 +51,9 @@ local function ui_texts(_)
     auto = _("Checks and return"), auto_hint = _("For rules with a reserve. Without a check a rule still uses its reserve when the handler stops."),
     check_url = _("Address to check"), check_hint = _("An address of this resource that answers without signing in, without parameters. It is asked through zapret2 and, when that fails, through the proxy."),
     check_status = _("Expected status"), check_marker = _("Text in the right answer"),
+    check_tcp = _("The check asks over TCP and says nothing about UDP (QUIC): only new TCP connections move to the reserve and back by it. UDP uses the reserve when the handler stops or when you choose it."),
+    check_udp = _("This rule is for UDP only and a check over TCP says nothing about it: there are no regular checks here. The rule still uses its reserve when the handler stops or when you choose it."),
+    part = _("TCP only, UDP goes through the profile"),
     test = _("Check this rule regularly"), comeback = _("Return to the profile by itself"),
     probes_on = _("Allow regular checks"), probes_hint = _("At most 12 requests in 15 minutes for the whole router, and only for rules with a check. Off: nothing is asked in the background."),
     comeback_on = _("Allow rules to return to their profile by themselves"),
@@ -67,7 +70,7 @@ local function ui_texts(_)
     y_block = _("Blocked"), y_outside = _("Past TPROXY"), y_unknown = _("Way not known"), y_tunnel = _("Tunnel to the server, outside"),
     tunnel_hint = _("The tunnel is measured on the other side of the router. It holds the same data once more, encrypted: do not add it to the rest."),
     tunnel_port = _("The server is given by name, so its connections are told by the port alone."),
-    partial = _("Counted for %s min only."), lost = _("There were more connections than can be counted: some are missing."), no_acct = _("The kernel does not count bytes (nf_conntrack_acct is 0). This setting is not changed from here."),
+    partial = _("Counted for %s min only."), blind = _("The table of connections of the kernel cannot be read for %s min: what is shown is from before."), lost = _("There were more connections than can be counted: some are missing."), no_acct = _("The kernel does not count bytes (nf_conntrack_acct is 0). This setting is not changed from here."),
     uncounted = _("The traffic is not counted because of an error, see the system log."), no_names = _("Names are off: resources are shown by address."), waiting = _("No data yet."),
     other_engine = _("Only Xray tells which way it has chosen. With another engine the way of what went into the engine is not known."),
     others = _("others together"), unknown_name = _("unknown"), more = _("and %s more"), clear = _("Clear the history"),
@@ -304,12 +307,16 @@ function M.render(ctx)
       function mode(){ return modes.filter(function(m){ return m.input.checked; })[0].input.value; }
       var c = p.check || {}, url = text(c.url, { placeholder: 'https://example.com/' }), code = text(String(c.status || 200), { inputmode: 'numeric' }), marker = text(c.marker);
       var test = option('checkbox', '', '1', p.test, T.test), comeback = option('checkbox', '', '1', p.comeback, T.comeback);
-      var checkRow = el('details', { 'class': 'row', open: p.check ? '' : null }, [el('summary', {}, T.auto), el('div', { 'class': 'hint' }, T.auto_hint), row(T.check_url, url, T.check_hint), row(T.check_status, code), row(T.check_marker, marker), test.node, comeback.node]);
+      var about = el('div', { 'class': 'hint', 'data-check': '' });
+      function udp(){ var z = by('profiles', profile.value); return proto.value === 'udp' || !!z && !z.tcp; }
+      var checkRow = el('details', { 'class': 'row', open: p.check ? '' : null }, [el('summary', {}, T.auto), el('div', { 'class': 'hint' }, T.auto_hint), row(T.check_url, url, T.check_hint), row(T.check_status, code), row(T.check_marker, marker), about, test.node, comeback.node]);
       var profileRow = row(T.profile, profile), earlyRow = el('div', { 'class': 'row' }, [early.node, sure.node]);
       function show(){
         profileRow.hidden = mode().indexOf('zapret') !== 0; checkRow.hidden = mode() !== 'zapret_proxy'; earlyRow.hidden = mode() === 'proxy'; sure.node.hidden = !early.input.checked;
+        about.textContent = udp() ? T.check_udp : T.check_tcp; test.node.hidden = comeback.node.hidden = udp();
       }
       modes.concat([early]).forEach(function(m){ m.input.addEventListener('change', show); });
+      [proto, profile].forEach(function(s){ s.addEventListener('change', show); });
       show();
       return form('policies', item, [row(T.name, name), row(T.list, list), row(T.device, device), row(T.mode, modes.map(function(m){ return m.node; })), profileRow,
         row(T.proto, proto), row(T.family, family), earlyRow, checkRow], function(box){
@@ -318,7 +325,7 @@ function M.render(ctx)
         return { name: name.value.trim() || by('lists', list.value).name, on: p.on !== false, list: list.value, device: device.value, mode: m, profile: z ? profile.value : '',
           proto: proto.value, family: family.value === 'any' ? 'any' : Number(family.value), early: e, unblocked: e && sure.input.checked,
           check: m === 'zapret_proxy' && url.value.trim() ? { url: url.value.trim(), status: Number(code.value) || 200, marker: marker.value } : undefined,
-          test: m === 'zapret_proxy' && test.input.checked, comeback: m === 'zapret_proxy' && comeback.input.checked };
+          test: m === 'zapret_proxy' && !udp() && test.input.checked, comeback: m === 'zapret_proxy' && !udp() && comeback.input.checked };
       });
     }
   };
@@ -347,6 +354,7 @@ function M.render(ctx)
     if (!r) return null;
     var words = [T['w_' + r.way]], kids;
     if (r.way === 'reserve') words[0] += ': ' + T['why_' + r.reason];
+    if (r.part) words.push(T.part);
     if (r.set === false) words.push(T.not_set);
     if (r.ready) words.push(T.ready);
     if (r.hold) words.push(T.hold); else if (r.pause) words.push(T.paused.replace('%s', minutes(r.pause)));
@@ -418,6 +426,7 @@ function M.render(ctx)
     if (!w) { put(el('p', {}, T.waiting)); return; }
     if (t.off) put(msg('err', '', T.no_acct));
     if (t.lost) put(msg('warn', '', T.lost));
+    if (t.blind !== undefined) put(msg('warn', '', T.blind.replace('%s', minutes(t.blind))));
     put(el('div', { 'class': 'inline-row' }, ['hour', 'day'].map(function(k){ return button(T[k], function(){ span = k; data(); }, span === k ? 'cbi-button-apply' : 'cbi-button-action', { 'aria-pressed': String(span === k), 'data-span': k }); })
       .concat([button(T.clear, function(){ send('clear', {}, reload); }, 'cbi-button-reset', { 'data-clear': '' }), w.whole ? null : el('span', { 'class': 'tpm-svc-hint' }, T.partial.replace('%s', minutes(t.seconds)))])));
     var ways = ['direct', 'zapret', 'proxy', 'engine_direct', 'block', 'outside', 'unknown'].filter(function(k){ return w.total[k].down + w.total[k].up + w.total[k].sessions > 0; });

@@ -197,6 +197,56 @@ local function put_back(engine, copy, bin)
   return false
 end
 
+--------------------------------------------------------------------------
+-- The copy to roll back to
+--------------------------------------------------------------------------
+
+local function same(a, b) return exec_ok("cmp -s " .. shellescape(a) .. " " .. shellescape(b)) end
+
+-- Copies the binary to where a rollback takes it from. What is there goes only when the new
+-- copy is whole, or when both do not fit and the new one does without it. Returns true, or
+-- false and why; the earlier copy is then still there.
+function M.keep_copy(bin, file)
+  local tmp = file .. ".new"
+  os.remove(tmp)
+  local need = M.size_kb(bin) + RESERVE_KB
+  local free = M.free_kb(file)
+  if file_exists(file) and free < need and free + M.size_kb(file) >= need then os.remove(file) end
+  local out = output("{ cp " .. shellescape(bin) .. " " .. shellescape(tmp) .. " && chmod 0755 " .. shellescape(tmp) .. "; } 2>&1; true")
+  if not same(bin, tmp) then
+    os.remove(tmp)
+    return false, out ~= "" and out:gsub("%s+$", "") or "the copy is not complete"
+  end
+  local ok, why = os.rename(tmp, file)
+  if not ok then os.remove(tmp); return false, tostring(why) end
+  return true
+end
+
+-- After a rollback: the version that was replaced becomes the copy. The rollback itself has
+-- succeeded by now, so what fails here is a remark. note(version): writes the version next
+-- to the copy. Returns "" or the remark.
+function M.turn_copy(swap, file, meta, version, note)
+  local ok, why = os.rename(swap, file)
+  if not ok or file_exists(swap) then
+    return "; the next rollback is not ready, " .. file .. " could not be replaced (" .. tostring(why) .. "). The replaced version is kept in " ..
+      swap .. ". Roll back again to use it, or put it in place by hand: mv " .. swap .. " " .. file
+  end
+  if note(version) then return "" end
+  -- The number of another version would be worse than none.
+  os.remove(meta)
+  return "; the version of the kept copy " .. file .. " could not be written down to " .. meta .. ", a rollback to it works"
+end
+
+-- An earlier turn_copy() that failed: the copy is the version that runs, and the one to go
+-- back to is still under its temporary name. trusted(path): whether root alone could have
+-- written it.
+function M.finish_turn(bin, file, trusted)
+  if not same(bin, file) then return end
+  local newest
+  for path in output("ls -t " .. shellescape(file:match("^(.*)/")) .. "/*.current.*"):gmatch("[^\n]+") do newest = newest or trusted(path) and not same(path, bin) and path end
+  if newest then os.rename(newest, file) end
+end
+
 -- Why a running engine is not touched when its present version could not start again.
 function M.no_way_back(engine, why)
   return "the installed " .. engine.label .. " runs, but could not start again with the configuration on disk," ..

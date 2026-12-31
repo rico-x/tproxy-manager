@@ -4442,3 +4442,48 @@ msgstr "другая проверка ещё идёт"
 
 msgid "Only Xray tells which way it has chosen. With another engine the way of what went into the engine is not known."
 msgstr "Только Xray сообщает, какой путь он выбрал. С другим ядром путь того, что вошло в ядро, неизвестен."
+
+msgid "The check asks over TCP and says nothing about UDP (QUIC): only new TCP connections move to the reserve and back by it. UDP uses the reserve when the handler stops or when you choose it."
+msgstr "Проверка идёт по TCP и ничего не говорит об UDP (QUIC): по ней на резерв и обратно переходят только новые соединения TCP. UDP идёт через резерв, когда остановился обработчик или когда вы выбрали резерв сами."
+
+msgid "This rule is for UDP only and a check over TCP says nothing about it: there are no regular checks here. The rule still uses its reserve when the handler stops or when you choose it."
+msgstr "Это правило только для UDP, а проверка по TCP о нём ничего не говорит, поэтому регулярных проверок здесь нет. На резерв правило переходит, когда остановился обработчик или когда вы выбрали резерв сами."
+
+msgid "TCP only, UDP goes through the profile"
+msgstr "только TCP, UDP идёт через профиль"
+
+msgid "The table of connections of the kernel cannot be read for %s min: what is shown is from before."
+msgstr "Таблица соединений ядра не читается уже %s мин: показаны прежние данные."
+
+msgid "the files of resource routing could not be put back: apply its rules again"
+msgstr "не удалось вернуть файлы маршрутизации ресурсов: примените её правила ещё раз"
+
+msgid "The record of the trial could not be read or checked this time. Nothing was changed; try again."
+msgstr "Запись о пробе сейчас не удалось прочитать или проверить. Ничего не изменено, повторите попытку."
+
+msgid "Not everything of resource routing works now, so the new settings are not kept yet. If it comes back, confirm again before the time is over; otherwise the previous settings are restored."
+msgstr "Сейчас работает не вся маршрутизация ресурсов, поэтому новые настройки пока не сохранены. Если она восстановится, подтвердите ещё раз до конца отсчёта, иначе вернутся прежние настройки."
+
+msgid "the record of the trial could not be read"
+msgstr "не удалось прочитать запись о пробе"
+
+msgid "the file %s does not exist"
+msgstr "файла %s нет"
+
+msgid "the file %s cannot be read"
+msgstr "файл %s не читается"
+
+msgid "a value that is not allowed: %s"
+msgstr "недопустимое значение: %s"
+
+msgid "the saved settings cannot be read, nothing was changed; restore %s from a backup or remove it"
+msgstr "сохранённые настройки не читаются, ничего не изменено; восстановите %s из резервной копии или удалите его"
+
+msgid "the request could not be handed over, nothing was started: there may be no free memory"
+msgstr "не удалось передать запрос, ничего не запущено: возможно, закончилась память"
+
+msgid "the earlier contents of %s could not be put back; apply the rules again on the page Resource routing"
+msgstr "не удалось вернуть прежнее содержимое %s; примените правила ещё раз на странице «Маршрутизация ресурсов»"
+
+msgid "a check asks over TCP and says nothing about this rule, which is for UDP: it is not checked and does not change its way by itself, only when the handler stops"
+msgstr "проверка идёт по TCP и ничего не говорит об этом правиле для UDP: оно не проверяется и само меняет путь, только когда остановился обработчик"

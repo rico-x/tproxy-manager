@@ -460,15 +460,12 @@ local function replace_binary(cfg, bin, unpacked, old_version, before)
       " is not a directory only root can write to"
   end
   ensure_dir(bin_dir)
-  remove_path(backup_file)
-  remove_path(backup_meta)
 
   local have_old = file_exists(bin)
   if have_old then
-    local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(backup_file) ..
-      " && chmod 0755 " .. shellescape(backup_file))
-    if rc ~= 0 then return false, "unable to create temporary backup: " .. out end
-    write_file(backup_meta, old_version or "")
+    local kept, why = engine_service.keep_copy(bin, backup_file)
+    if not kept then return false, "not installed, unable to create temporary backup: " .. why end
+    if not write_file(backup_meta, old_version or "") then remove_path(backup_meta) end
   end
 
   -- Avoid keeping two large binaries in overlay. The rollback copy is in /tmp.
@@ -626,6 +623,7 @@ function M.rollback(cfg)
       " is not a regular file owned by root only"
   end
   local bin = detect_bin(cfg)
+  engine_service.finish_turn(bin, cfg.backup_file, trusted_file)
   local before = engine_service.state(cfg.engine)
   local safe, why = can_go_back(cfg, bin, before)
   if not safe then return false, "not rolled back: " .. why end
@@ -633,7 +631,7 @@ function M.rollback(cfg)
   if file_exists(bin) then
     local rc, out = exec_capture("cp " .. shellescape(bin) .. " " .. shellescape(swap) ..
       " && chmod 0755 " .. shellescape(swap))
-    if rc ~= 0 then return false, "unable to prepare rollback swap: " .. out end
+    if rc ~= 0 then remove_path(swap); return false, "unable to prepare rollback swap: " .. out end
   end
   local copy = file_exists(swap) and swap or nil
   local replaced, no_swap = engine_service.replace(cfg.engine, cfg.backup_file, bin, copy, before)
@@ -647,10 +645,8 @@ function M.rollback(cfg)
     return false, "not rolled back: " .. note
   end
   if file_exists(swap) then
-    remove_path(cfg.backup_file)
-    exec_ok("mv " .. shellescape(swap) .. " " .. shellescape(cfg.backup_file))
-    local cur_version = current_version(cfg, cfg.backup_file)
-    write_file(cfg.backup_meta, cur_version or "")
+    local version = current_version(cfg, swap)
+    note = note .. engine_service.turn_copy(swap, cfg.backup_file, cfg.backup_meta, version, function(v) return write_file(cfg.backup_meta, v or "") end)
   end
   return true, "rollback completed" .. note
 end

@@ -96,6 +96,14 @@ def main(b):
     form = page.locator(".form").first
     form.locator("input[type=text]").first.fill("X directly")
     form.locator("select").first.select_option(label="From the browser <b>"); form.locator("select").nth(1).select_option(label="This client")
+    # What a check is about, for the protocols of the rule.
+    form.locator("input[value=zapret_proxy]").check(); form.locator("details summary").first.click()
+    proto = form.locator("select", has=page.locator("option[value=udp]")); about = form.locator("[data-check]")
+    regular = lambda: page.evaluate("[...document.querySelectorAll('.form details input[type=checkbox]')].filter(function(x){ return x.offsetParent; }).length")
+    check("a check says that it is about TCP only", (about.inner_text(), regular()), (T("The check asks over TCP and says nothing about UDP (QUIC): only new TCP connections move to the reserve and back by it. UDP uses the reserve when the handler stops or when you choose it."), 2))
+    proto.select_option("udp"); page.screenshot(path=f"/out/{TAG}-udp.png", full_page=True)
+    check("a rule for UDP has no regular checks, and why", (about.inner_text(), regular()), (T("This rule is for UDP only and a check over TCP says nothing about it: there are no regular checks here. The rule still uses its reserve when the handler stops or when you choose it."), 0))
+    proto.select_option("any"); check("both protocols: the checks are back", regular(), 2)
     form.locator("input[value=direct]").check()
     form.locator("[data-ok]").click()
     check("six rules on the page", page.locator("table[data-kind=policies] tbody tr").count(), 6)

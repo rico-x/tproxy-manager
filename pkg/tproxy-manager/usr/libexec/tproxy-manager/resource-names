@@ -8,14 +8,14 @@
 
 import { readfile, writefile, rename, stat, mkdir, popen } from 'fs';
 import * as socket from 'socket';
-import { now, load, parse, create, stays } from 'tproxy_manager.names';
+import { now, load, parse, create, stays, records } from 'tproxy_manager.names';
 
 const FILE = ARGV[0], STATE = '/var/run/tproxy-manager-resources/names';
 const mark = () => { let s = stat(FILE); return s ? `${s.inode} ${s.mtime} ${s.size}` : ''; };
 
 let made_from = mark(), text = readfile(FILE) ?? '', conf = load(text);
 if (!conf.table || !length(conf.lists)) exit(1);
-let state = create(conf), written = {};
+let state = create(conf), written = records();
 
 function show(fam, hex) {
 	return arrtoip(map(split(hexdec(hex), ''), (c) => ord(c)));
@@ -40,7 +40,7 @@ function nft(lines) {
 function flush() {
 	let out = '';
 	for (let l in conf.lists) for (let fam in [ '4', '6' ]) if (length(l.pool[fam])) out += `flush set inet ${conf.table} res_${l.id}_dns${fam}\n`;
-	written = {};
+	written.clear();
 	return nft(out);
 }
 
@@ -50,19 +50,19 @@ function update(touched) {
 		if (done[a[0] + a[1]]) continue;
 		done[a[0] + a[1]] = true;
 		for (let d in state.decide(a[0], a[1], t)) {
-			let key = `res_${d[0]}_dns${a[0]} { ${show(a[0], a[1])}`, was = written[key];
+			let key = `res_${d[0]}_dns${a[0]} { ${show(a[0], a[1])}`, was = written.get(key);
 			let left = int((d[1] - t) * 1000);
 			if (left < 10) left = 0;
 			// The table may have been built anew since: written again but not for every packet.
 			if (!left && !was || left && was && stays(was, d[1], t)) continue;
 			let set = `element inet ${conf.table} ${key}`;
 			out += `add ${set} }\ndelete ${set} }\n` + (left ? `add ${set} timeout ${left}ms }\n` : '');
-			next[key] = left ? [ d[1], t ] : null;
+			next[key] = left ? d[1] : null;
 		}
 	}
 	if (out == '') return true;
 	if (!nft(out)) return false;
-	for (let key, w in next) if (w) written[key] = w; else delete written[key];
+	for (let key, until in next) written.set(key, until, t);
 	return true;
 }
 
@@ -140,6 +140,7 @@ while (true) {
 		looked_at = t;
 		current();
 		look_at_links();
+		written.prune(t);
 	}
 	for (let p in polled ?? []) {
 		if (!p[1]) continue;

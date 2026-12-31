@@ -27,6 +27,8 @@ function M.error_text(code, why, _)
     gone = _("This trial is already over."), expired = _("The time to confirm is over: the previous settings are being restored."),
     applying = _("The settings are still being applied. Wait a few seconds."),
     damaged = _("The record of the trial is damaged."),
+    unreadable = _("The record of the trial could not be read or checked this time. Nothing was changed; try again."),
+    resources_lost = _("Not everything of resource routing works now, so the new settings are not kept yet. If it comes back, confirm again before the time is over; otherwise the previous settings are restored."),
     resources = _("The rules of resource routing cannot work with these settings. Nothing was changed."),
   }
   if type(why) == "table" then why = require("tproxy_manager.resource_build").refused(why) end
@@ -43,6 +45,7 @@ local function reason_text(code, _)
     boot = _("the router was restarted before they were confirmed"), record = _("the trial could not be recorded"),
     resources = _("resource routing did not start or stopped working"),
     others = _("another operation was running"), damaged = _("the record of the trial is damaged"),
+    unreadable = _("the record of the trial could not be read"),
   }
   return texts[code] or code or ""
 end
@@ -93,8 +96,11 @@ function M.inner(s, _, pc)
     return string.format("<div class='msg %s'>%s%s</div>", level, html, buttons and "<div class='inline-row' style='margin-top:.4rem;white-space:normal'>" .. buttons .. "</div>" or "")
   end
   if s.stage == "prepared" then
-    local t = trial.prepared()
-    if not t then return "" end
+    local t, code = trial.prepared()
+    if not t then
+      if code == "gone" then return "" end
+      return box("err", pc(M.error_text(code, nil, _)), button("cancel", _("Do not apply"), "cbi-button-reset"))
+    end
     return box("trial", "<strong>" .. pc(_("Ready to apply. Nothing is changed yet.")) .. "</strong>" .. changes(t, _, pc) ..
       pc(string.format(_("The new settings will work for %d seconds. If you do not confirm them, the previous ones come back by themselves, even if this page is closed or the router is not reachable."), trial.WINDOW)),
       button("start", _("Apply for a trial"), "cbi-button-apply") .. button("cancel", _("Do not apply"), "cbi-button-reset"))
