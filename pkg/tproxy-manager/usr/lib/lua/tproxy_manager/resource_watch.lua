@@ -4,6 +4,7 @@
 --
 --   /var/run/tproxy-manager-resources/state.json    what the page shows
 --                                    /stats.json    the traffic
+--                                    /alive         who it is, its record and its last round
 --                                    /ask/<name>    what the user asked for, one JSON each
 --                                    /probe/        a check while it runs
 --                                    /last/<id>     how the last check of a rule ended
@@ -42,6 +43,15 @@ local function write(path, value)
   return ok
 end
 local clock = probe.clock
+
+-- For build.watcher(): this process works by this record and goes on with its rounds.
+local function beat(w)
+  local now, pid = clock(), nixio.getpid()
+  if now - (w.beat or 0) < 1 then return end
+  w.beat, w.started = now, w.started or utils.proc_starttime(pid)
+  local data = string.format("%d %s %s %.2f\n", pid, tostring(w.started), w.mark, now)
+  if fs.writefile(RAM .. "/alive.new", data) then fs.rename(RAM .. "/alive.new", RAM .. "/alive") end
+end
 
 --------------------------------------------------------------------------
 -- The way of a rule
@@ -372,11 +382,16 @@ end
 --------------------------------------------------------------------------
 
 local function begin(old)
-  local a = build.applied()
-  if not a then return nil end
+  -- The mark is that of the record that was read, also when another one comes meanwhile.
+  local a, mark
+  repeat
+    mark = build.md5(build.DIR .. "/applied.json")
+    a = build.applied()
+    if not a then return nil end
+  until build.md5(build.DIR .. "/applied.json") == mark
   local all = require("uci").cursor():get_all("tproxy-manager", "main") or {}
   local w = { config = a.config, numbers = a.numbers, pool = a.pool, engine = a.engine, get = function(k) return all[k] end, rules = {}, handlers = {},
-    quota = old and old.quota or {}, mark = build.md5(build.DIR .. "/applied.json") }
+    quota = old and old.quota or {}, mark = mark }
   w.table = all.nft_table and all.nft_table ~= "" and all.nft_table or "tp_mgr"
   w.ifaces = build.tproxy(w.get).ifaces
   local now, profiles = clock(), model.by_id(a.config.profiles)
@@ -425,15 +440,18 @@ function M.run()
   local pid
   while true do
     local now = clock()
-    if build.md5_quick(build.DIR .. "/applied.json") ~= w.quick then
-      if w.quick and build.md5(build.DIR .. "/applied.json") ~= w.mark then
+    beat(w)
+    local quick = build.md5_quick(build.DIR .. "/applied.json")
+    if quick ~= w.quick then
+      if build.md5(build.DIR .. "/applied.json") ~= w.mark then
         if w.job then w.job.cancel = true; end_job(w, now) end
         stop_counting(w)
         w = begin(w)
         if not w then return 0 end
+        beat(w)
         pid = nil
       end
-      w.quick = build.md5_quick(build.DIR .. "/applied.json")
+      w.quick = quick
     end
 
     local queues = read(build.QUEUES)
@@ -465,12 +483,16 @@ function M.run()
         end
         -- Also once in the beginning: an earlier process may have left another way.
         local way = wanted(one)
-        if one.set ~= way and switch(w, id, way) then
+        if one.set == way then -- nothing to do
+        elseif switch(w, id, way) then
           if one.said ~= way and (one.said or way ~= "profile") then
             log("notice", "rule " .. id .. ": new " .. (way == "reserve-tcp" and "TCP " or "") .. "connections go " .. (way ~= "profile" and "through the proxy (" .. s.reason .. ")" or "through the profile again"))
           end
           one.set, one.said, w.dirty = way, way, true
+        -- Xray may let every rule wait: a new record comes before the rest of them.
+        elseif build.md5_quick(build.DIR .. "/applied.json") ~= w.quick then break
         end
+        beat(w)
       end
     end
 
@@ -491,6 +513,7 @@ function M.run()
     if w.config.stats and not w.uncounted then
       local ok, why = pcall(function()
         w.count = w.count or start_counting(w, now)
+        beat(w)
         read_events(w, now); count_traffic(w, now)
       end)
       if not ok then w.uncounted, w.dirty = true, true; log("err", "the traffic is not counted: " .. tostring(why)); stop_counting(w) end

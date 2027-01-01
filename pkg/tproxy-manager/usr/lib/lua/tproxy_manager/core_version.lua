@@ -463,9 +463,8 @@ local function replace_binary(cfg, bin, unpacked, old_version, before)
 
   local have_old = file_exists(bin)
   if have_old then
-    local kept, why = engine_service.keep_copy(bin, backup_file)
+    local kept, why = engine_service.keep_copy(bin, backup_file, backup_meta, old_version)
     if not kept then return false, "not installed, unable to create temporary backup: " .. why end
-    if not write_file(backup_meta, old_version or "") then remove_path(backup_meta) end
   end
 
   -- Avoid keeping two large binaries in overlay. The rollback copy is in /tmp.

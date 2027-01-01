@@ -19,7 +19,7 @@ life N12 8 8
 life N13 4 4
 life N14 1 1
 load SOAK 7 7
-lost F14 28 28
+lost F14 39 39
 mihomo R05 1 1
 mihomo R11 11 11
 mihomo R12 2 2
@@ -29,7 +29,7 @@ mihomo R32 1 1
 names N01 10 10
 names N02 14 14
 names R08 11 11
-off F12 19 19
+off F12 49 49
 package R01 3 3
 package R28 12 11
 packagem R01 3 3

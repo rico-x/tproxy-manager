@@ -16,7 +16,10 @@
 --   pending         works, waits for the user until RAM/deadline (router uptime)
 --   confirmed       kept; only cleaning is left
 --   rolling_back    being undone; repeated after a crash
---   rollback_incomplete   could not be undone, the copies are kept
+--   rollback_incomplete   could not be undone, the copies are kept; with the reason "service"
+--                         the settings are back after a reboot, and only the service of
+--                         resource routing is not: TPROXY may start (tproxy-manager.sh),
+--                         and so it may while that is being repeated (rolling_back service)
 --   saving          files only, no rules: "Save without applying"
 --
 -- To undo a trial needs no writing to the flash. The decision is made in RAM/decided, which
@@ -46,6 +49,7 @@ M.OTHERS_WAIT = 30   -- for a check or a switch of the Watchdog to end
 M.ACCEPT_WAIT = 8    -- for the executor to report
 M.CORE_LIMIT = 150   -- the same for a change that restarts the engine as well
 M.LOST_LIMIT = 3     -- how long the engine may be without a listener, as in its restart
+M.WATCH_LIMIT = 10   -- the same for the process that uses the reserve of the rules
 M.PROC = "/proc"
 
 -- The settings the interception rules are built from: option -> default.
@@ -552,6 +556,7 @@ function M.readable(text, _)
     if a then return string.format(_("The nft table %s is used by someone else and is left as it is. The restored rules are in the table %s."), a, b) end
     a = line:match("^could not write (%S+), the record of what TPROXY creates$")
     if a then return string.format(_("Could not write %s, the record of the rules and routes that TPROXY creates."), a) end
+    return require("tproxy_manager.resource_text").parts(line, _)
   end):gsub("\n$", ""))
 end
 
@@ -559,7 +564,8 @@ end
 -- Candidate
 --------------------------------------------------------------------------
 -- spec: set = { option = value or false }, engine = id, list = { path, text }, rev,
--- resources = the settings of resource routing. What was made of the settings that work
+-- resources = the settings of resource routing, base = the texts they were made from, when
+-- somebody may have changed those since. What was made of the settings that work
 -- follows the other ones, so a change of either makes it anew. Saved ones that do not work
 -- yet are neither used nor touched by a trial of something else.
 -- Builds the new files next to the old ones without touching either.
@@ -613,10 +619,13 @@ local function build(dir, spec)
   end
 
   local resources = require("tproxy_manager.resource_build")
+  local saved_text
   if spec.resources then
-    local saved, bad = resources.load()
+    local saved, bad, text = resources.load()
     if bad then return nil, "resources", bad end
     if spec.resources.rev ~= saved.rev + 1 then return nil, "changed" end
+    if spec.base and (spec.base.saved ~= text or spec.base.applied ~= fs.readfile(resources.DIR .. "/applied.json")) then return nil, "changed" end
+    saved_text = text
   end
   local active, damaged = resources.applied()
   if spec.trial and not spec.resources and damaged then return nil, "resources", { { damaged } } end
@@ -629,6 +638,7 @@ local function build(dir, spec)
       local old
       old, why = look(f.path)
       if not old then return nil, "read", why end
+      if f.path == resources.CONFIG and spec.resources and old.data ~= saved_text then return nil, "changed" end
       if f.path == resources.CONFIG and not spec.resources then -- only its owner changes it
       elseif f.text and (not old.exists or old.data ~= f.text) or not f.text and old.exists then
         if not utils.ensure_dir(dirname(f.path)) then return nil, "space", f.path end
@@ -1031,8 +1041,11 @@ function M.start(id)
   end)
 end
 
--- What of resource routing should work in this trial and does not: "" when everything does.
+-- What of resource routing should work in this trial and does not, or should be gone and is
+-- not: "" when everything is as it has to be. A trial that has nothing to do with it is not
+-- asked.
 local function resources_gone(t)
+  if t.resources == "off" then return (require("tproxy_manager.resource_build").left(disk_reader())) end
   if t.resources ~= "on" and t.resources ~= "keep" then return "" end
   return require("tproxy_manager.resource_build").missing(t.active or true)
 end
@@ -1074,7 +1087,7 @@ function M.confirm(id)
     -- Whatever the engine does, resource routing has parts of its own. The trial goes on: they
     -- may come back in time.
     local gone = resources_gone(t)
-    if gone ~= "" then return nil, "resources_lost", gone end
+    if gone ~= "" then return nil, t.resources == "off" and "resources_left" or "resources_lost", gone end
     local ok
     ok, why = set_stage("confirmed", nil, function() return not decision() and M.uptime() < deadline end)
     if decision() or M.uptime() >= deadline and not ok then return nil, "expired" end
@@ -1087,7 +1100,7 @@ end
 -- By the user: now, or once more after an incomplete one. Needs no free flash.
 function M.rollback(id)
   return with_lock(function()
-    local stage = read_stage()
+    local stage, reason = read_stage()
     if id and trim(utils.read_file(txn("id"))) ~= id or stage == "rolled_back" then
       local last = M.last()
       if last and last.id == (id or last.id) and last.outcome == "rolled_back" then return true end
@@ -1095,7 +1108,7 @@ function M.rollback(id)
     end
     if stage ~= "pending" and stage ~= "rollback_incomplete" and stage ~= "rolling_back" then return nil, stage == "applying" and "applying" or "gone" end
     if stage ~= "rolling_back" then
-      local ok, why = decide("rolling_back", stage == "pending" and "user" or "retry")
+      local ok, why = decide("rolling_back", stage == "pending" and "user" or reason == "service" and reason or "retry")
       if not ok then return nil, "space", why end
     end
     -- After an incomplete rollback the executor has nothing left to wait for and exits.
@@ -1254,16 +1267,24 @@ function M.step_rollback()
   if trim(utils.read_file(txn("boot"))) == M.boot_id() and t.network ~= "none" then restore_network(t, errors, notes) end
   local __, reason = read_stage()
   set_stage("rolling_back", reason)
+  local restarted = trim(utils.read_file(txn("boot"))) ~= M.boot_id()
   local routing = remakes(t) and require("tproxy_manager.resource_build")
-  local had = routing and fs.lstat(routing.overlay_path(disk_reader())) ~= nil
+  local function addition() return routing and utils.read_file_checked(routing.overlay_path(disk_reader())) or nil end
+  local was = addition()
+  local had = was ~= nil
   local failed, kept = restore_files(t)
   for __, e in ipairs(failed) do errors[#errors + 1] = e end
   for __, n in ipairs(kept) do notes[#notes + 1] = n end
-  if routing and trim(utils.read_file(txn("boot"))) == M.boot_id() then
-    local ok, reason = routing.activate(disk_reader(), had)
+  -- The files are back: what is wrong now is only the service, see rollback_incomplete.
+  code = restarted and #errors == 0 and "service" or "errors"
+  if routing then
+    local ok
+    -- After a reboot Xray has started with the addition that recover() had put back.
+    if restarted and routing.applied() and addition() == was then ok, reason = routing.start_again()
+    else ok, reason = routing.activate(disk_reader(), had, true) end
     if not ok then errors[#errors + 1] = reason end
   end
-  if #errors > 0 then return result(false, "errors", table.concat(errors, "\n")) end
+  if #errors > 0 then return result(false, code, table.concat(errors, "\n")) end
   return result(true, nil, table.concat(notes, "\n"))
 end
 
@@ -1343,12 +1364,13 @@ local function do_wait()
       end
       local why, code
       if not t then t, why, code = record() end
-      -- procd brings a handler back within a second.
+      -- procd brings a handler back within a second, the process that watches them within two,
+      -- and that one has to read the rules first.
       local gone = t and resources_gone(t) or not t and why or ""
       if gone == "" then gone_since = nil
       else
         gone_since = gone_since or now
-        if now - gone_since >= M.LOST_LIMIT then give_up(t and "resources" or code, gone) end
+        if now - gone_since >= (gone:match("^watch") and M.WATCH_LIMIT or M.LOST_LIMIT) then give_up(t and "resources" or code, gone) end
       end
     end
     if read_stage() == "pending" then nixio.nanosleep(0, math.max(100000000, math.min(500000000, math.floor((deadline - M.uptime()) * 1e9)))) end
@@ -1359,17 +1381,21 @@ local function do_rollback()
   local id = trim(utils.read_file(txn("id")))
   local __, reason = read_stage()
   local first = kept_errors()
-  local code, ok, detail
+  local code, ok, why, detail
+  -- Until now the Watchdog could go on, see settings_trial_active() there.
+  if reason == "service" then wait_others(M.OTHERS_WAIT) end
   local t = record()
   local limit = (not t or remakes(t)) and M.CORE_LIMIT or M.ROLLBACK_LIMIT
   for try = 1, M.ROLLBACK_TRIES do
     if try > 1 then nixio.nanosleep(1) end
     fs.remove(ram("result"))
     code = limited(quote(M.RUNNER) .. " step-rollback", limit)
-    ok, __, detail = read_result()
+    ok, why, detail = read_result()
     if code == 0 and ok then break end
     ok = false
   end
+  -- "service" says what is left to do, not why the trial is over.
+  if reason == "service" then reason = "boot" end
   if ok then
     local notes = {}
     if first ~= "" and reason ~= "retry" then notes[1] = first end
@@ -1378,6 +1404,7 @@ local function do_rollback()
     write_last(id, "rolled_back", reason, notes)
     decide("rolled_back", reason)
   else
+    if code ~= nil and why == "service" then reason = why end
     keep_errors(code == nil and "the time for the rollback is over" or detail)
     decide("rollback_incomplete", reason)
     set_stage("rollback_incomplete", reason)
@@ -1450,13 +1477,29 @@ function M.recover()
     return true
   end
   if stage == "prepared" or stage == "confirmed" or stage == "rolled_back" then clear_txn(); return true end
+  -- Repeated by the user in this boot: that is being done, and tells how it ended.
+  if stage == "rolling_back" and runner_alive() then return nil end
   local t, why = read_manifest()
   local errors, notes = { why }, {}
   if t then errors, notes = restore_files(t) end
+  local kind = "boot"
+  if #errors == 0 and remakes(t) then
+    local ok, unstarted, __, soon = require("tproxy_manager.resource_build").start_again(true)
+    if not ok then errors[1], kind = unstarted, "service" end
+    -- The start of the router does not wait for a process that needs a moment, and nothing is
+    -- over without it: the executor waits, and says how it ended.
+    if soon and decide("rolling_back", kind) then
+      if launch_and_wait() then
+        log("the settings are back after an interrupted change, waiting for resource routing")
+        return nil
+      end
+      M.retire()
+    end
+  end
   if #errors > 0 then
     keep_errors(table.concat(errors, "\n"))
-    decide("rollback_incomplete", "boot")
-    set_stage("rollback_incomplete", "boot")
+    decide("rollback_incomplete", kind)
+    set_stage("rollback_incomplete", kind)
     log("could not restore the settings after an interrupted change: " .. table.concat(errors, "; "))
     return nil
   end

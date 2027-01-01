@@ -67,6 +67,11 @@ for name, more in pairs({ ['on="false"'] = { on = "false" }, ['proto="TCP"'] = {
   write(B .. "/in.json", jsonc.stringify(settings(more)))
   for __, command in ipairs({ "check", "apply" }) do refused(command .. " with " .. name, "not allowed", command, B .. "/in.json") end
 end
+local devices = { devices = { { id = "d1", name = "D", addresses = { "192.168.1.5" } } } }
+for name, v in pairs({ ["false"] = "false", ["true"] = "true", ["0"] = "0", ["an array"] = '["d1"]', ["an object"] = '{"id":"d1"}', ["null"] = "null", ["one that is not there"] = '"d9"' }) do
+  write(B .. "/in.json", (jsonc.stringify(settings({ device = "@@" }, devices)):gsub('"@@"', (v:gsub("%%", "%%%%")))))
+  for __, command in ipairs({ "check", "apply" }) do refused(command .. " with a device that is " .. name, v == '"d9"' and "does not exist" or "not allowed", command, B .. "/in.json") end
+end
 write(B .. "/in.json", "{ damaged"); refused("apply of a damaged file", "damaged", "apply", B .. "/in.json")
 write(B .. "/in.json", jsonc.stringify(settings(nil, { enabled = false })))
 local rc, said = run(CLI, "check", B .. "/in.json"); t("check of a good file", rc, "0")
@@ -81,14 +86,24 @@ local answer = view.act("prepare", settings(nil, { rev = 0 }), {}, same)
 t("saved settings that cannot be read are not replaced", tostring(answer.errors and answer.errors[2]:find("nothing was changed", 1, true) ~= nil) .. tostring(read(R.CONFIG) == good), "truetrue")
 answer = view.act("check", settings({ family = "6" }), {}, same); t("a wrong value is refused with its rule", answer.errors[1], '«R»: a value that is not allowed: family: "6"')
 
+for name, v in pairs({ ["false"] = false, ["a number"] = 0, ["an array"] = { "d1" }, ["one that is not there"] = "d9" }) do
+  for __, action in ipairs({ "check", "prepare" }) do
+    answer = view.act(action, settings({ device = v }, devices), {}, same)
+    t(action .. " with a device that is " .. name .. ": refused, nothing is prepared", tostring(answer.errors ~= nil and answer.errors[1]:find("^«R»: ") ~= nil and not answer.ready) .. tostring(read(R.CONFIG) == good) .. tostring(sh("[ -e " .. TXN .. " ]") == before), "truetruetrue")
+  end
+end
+
 group("SWITCHING OFF")
 local reader = function(k) return ({ proxy_engine = "xray", xray_profile_config_dir = B .. "/xray" })[k] end
 R.overlay_path = function() return B .. "/xray/zy-tproxy-manager-resources_tail.json" end
 local OVERLAY = R.overlay_path()
-local function applied(c) write(R.DIR .. "/applied.json", jsonc.stringify({ config = c or settings(), numbers = { gen = 0, queues = {}, ports = {} }, engine = "xray", core = "x" })) end
+local function applied(c) write(R.DIR .. "/applied.json", jsonc.stringify({ config = c or settings(), numbers = { gen = 0, queues = {}, ports = {} }, pool = {}, engine = "xray", core = "x" })) end
 config, bad = R.off_settings(reader); t("nothing is applied: nothing to do", tostring(config) .. tostring(bad), "nilnil")
 applied(); config, bad = R.off_settings(reader); t("settings that cannot be read stay", tostring(config) .. codes(bad), "nilversion")
-fs.remove(R.CONFIG); config = R.off_settings(reader); t("no saved ones: the lists that work now are kept", tostring(config.enabled) .. " " .. #config.lists .. " " .. config.rev, "false 1 4")
+local base
+fs.remove(R.CONFIG); config, bad, base = R.off_settings(reader); t("no saved ones: the lists that work now are kept, as the first revision", tostring(config.enabled) .. " " .. #config.lists .. " " .. config.rev, "false 1 1")
+t("  it is told what they were made from", tostring(base and base.saved) .. tostring(base and base.applied == read(R.DIR .. "/applied.json")), "niltrue")
+write(R.DIR .. "/applied.json", "{ damaged"); config, bad = R.off_settings(reader); t("  a damaged record and no file: not replaced by nothing", tostring(config) .. codes(bad), "nilrecord"); applied()
 write(R.CONFIG, R.text(assert(model.normalize(settings(nil, { rev = 9 }))))); config = R.off_settings(reader); t("the saved ones, switched off", tostring(config.enabled) .. " " .. config.rev .. " " .. config.lists[1].name, "false 10 L")
 write(R.DIR .. "/applied.json", "{ damaged"); config = R.off_settings(reader); t("a damaged record does not hinder it", config and config.rev, 10)
 fs.remove(R.DIR .. "/applied.json"); write(OVERLAY, "{}"); config = R.off_settings(reader); t("nor does an addition to Xray that is left alone", config and config.rev, 10)
@@ -131,6 +146,84 @@ else
   local path = os.getenv("PATH"); nixio.setenv("PATH", B .. "/bin:" .. path); ok, left = R.purge(reader); nixio.setenv("PATH", path)
   t("what cannot be removed is named", tostring(ok) .. tostring(left:find("could not remove " .. R.DIR, 1, true) ~= nil), "niltrue")
   t("  the rest is done", tostring(fs.lstat(B .. "/ram")), "nil")
+end
+
+group("WHAT IS STILL THERE")
+-- The real functions; procd, its links and the processes are stand-ins.
+if not R.left then t("what is left is looked at", "no", "yes") else
+  sh("rm -rf " .. R.DIR .. " " .. B .. "/rc.d; mkdir -p " .. R.DIR .. " " .. B .. "/rc.d " .. B .. "/bin2; nft delete table inet tproxy_mgr_res 2>/dev/null; nft delete table inet tp_mgr 2>/dev/null")
+  fs.remove(OVERLAY); fs.remove(MARK); R.AUTOSTART, R.PROGRAM, R.STOP_WAIT = B .. "/rc.d", B .. "/bin2/resources", 3
+  running = nil; result, why = true, nil
+  local real = { path = os.getenv("PATH") }
+  -- A process with the command line of one of ours.
+  local function process(...) sh("lua -e 'require(\"nixio\").nanosleep(60)' -- " .. table.concat({ ... }, " ") .. " & echo $! > " .. B .. "/pid"); nixio.nanosleep(0, 200000000); return utils.trim(read(B .. "/pid")) end
+  local function clean(...) local ok_, said_ = R.activate(reader, false); return tostring(ok_) .. (said_ and " " .. said_:gsub("\n.*", "") or "") end
+  t("nothing is there: nothing is left, and it can be said twice", R.left(reader) .. clean() .. clean(), "truetrue")
+  sh("nft add table inet tproxy_mgr_res; nft add table inet tp_mgr; nft add chain inet tp_mgr resources; ln -s x " .. B .. "/rc.d/S19service; ln -s x " .. B .. "/rc.d/S20other")
+  local handler, names_, watch = process("--comment=tpm-resources-1", "--qnum=61100"), process(B .. "/bin2/resource-names", "x"), process(B .. "/bin2/resources", "watch")
+  local foreign = process("--comment=tpm-other-1", "--qnum=61101")
+  write(OVERLAY, "{}")
+  local left_, ending = R.left(reader); local seen = {}
+  for one_ in (left_ .. ", "):gmatch("(.-), ") do seen[#seen + 1] = one_ end; table.sort(seen)
+  t("each of ours is named, the others are not", table.concat(seen, ",") .. tostring(ending), "left_autostart,left_core,left_handler 61100,left_names,left_rules,left_table,left_watchtrue")
+  t("  in words", require("tproxy_manager.resource_text").parts("resource routing: not switched off: left_table, left_handler 61100"), "Resource routing could not be switched off: the firewall table is still there; the handler of queue 61100 still runs")
+  sh("nft delete table inet tp_mgr; kill " .. foreign .. " " .. names_ .. " " .. watch); fs.remove(OVERLAY); fs.remove(B .. "/rc.d/S20other"); nixio.nanosleep(0, 200000000)
+  local stops = "nft delete table inet tproxy_mgr_res 2>/dev/null; "
+  local function service_(stop, disable) write(R.SERVICE, "#!/bin/sh\ncase $1 in\nstop) " .. stop .. ";;\ndisable) " .. disable .. ";;\nesac\n") end
+  local off = "rm -f " .. B .. "/rc.d/S19service"
+  local function again(more) sh("nft add table inet tproxy_mgr_res; ln -sf x " .. B .. "/rc.d/S19service; mkdir -p " .. B .. "/ram"); if more then handler = process("--comment=tpm-resources-1", "--qnum=61100") end end
+  service_(stops .. "(sleep 1; kill " .. handler .. ") >/dev/null 2>&1 &", off); again(); t("a handler that ends a second later: waited for", clean() .. R.left(reader) .. tostring(fs.lstat(B .. "/ram")), "truenil")
+  service_(stops .. "echo no luck >&2; exit 1", off); again(); t("the stop fails: no success, with its reason", tostring((R.activate(reader, false))) .. tostring(select(2, R.activate(reader, false)):find("no luck", 1, true) ~= nil), "niltrue")
+  service_(stops .. "true", "exit 1"); again(); t("the autostart stays: no success", clean(), "nil resource routing: not switched off: left_autostart")
+  service_(stops .. "true", off); again(true); local from = os.time(); t("a handler that does not end: no success, and not waited for without end", clean() .. tostring(os.time() - from <= 5), "nil resource routing: not switched off: left_handler 61100true"); sh("kill " .. handler)
+  write(B .. "/bin2/nft", '#!/bin/sh\n[ "$1" != delete ] || { echo "no luck" >&2; exit 1; }\nexec ' .. utils.trim(require("luci.sys").exec("command -v nft")) .. ' "$@"\n'); fs.chmod(B .. "/bin2/nft", "755")
+  service_("true", off); again(); nixio.setenv("PATH", B .. "/bin2:" .. real.path); local said2 = select(2, R.activate(reader, false)) or "success"; nixio.setenv("PATH", real.path)
+  t("the table cannot be deleted: no success", tostring(said2:find("left_table", 1, true) ~= nil) .. tostring(said2:find("no luck", 1, true) ~= nil), "truetrue")
+  t("  the next time it can: done", clean() .. R.left(reader), "true")
+  write(B .. "/bin2/nft", "#!/bin/sh\necho failed; exit 1\n"); nixio.setenv("PATH", B .. "/bin2:" .. real.path); t("the state cannot be read: that is not absence", R.left(reader), "left_unread"); nixio.setenv("PATH", real.path); fs.remove(B .. "/bin2/nft")
+  running = own; result, why = false, "config_rejected: x"; t("Xray does not take its config without the addition: no success", tostring((R.activate(reader, true))) .. " " .. R.left(reader), "nil left_core")
+  result, why = true, nil; t("  then it does", clean() .. R.left(reader), "true"); running = nil
+
+  -- The rules of TPROXY are back by then and lead to the ports of the addition.
+  applied(); write(OVERLAY, "{}"); fs.remove(MARK); running = own; calls = 0
+  write(R.SERVICE, "#!/bin/sh\n[ $1 != start ] || { echo no luck; exit 1; }\n"); sh("ln -sf x " .. B .. "/rc.d/S19service")
+  local ok1, said1 = R.activate(reader, false); t("on the way there a service that does not start leaves Xray alone", tostring(ok1) .. calls .. tostring(said1:find("no luck", 1, true) ~= nil), "nil0true")
+  ok1, said1 = R.activate(reader, false, true); t("on the way back Xray reads the addition all the same, no success", tostring(ok1) .. calls .. tostring(said1:find("no luck", 1, true) ~= nil), "nil1true")
+  result, why = false, "config_rejected: x"; fs.remove(MARK); ok1, said1 = R.activate(reader, false, true); t("  neither: both reasons are said", tostring(ok1) .. tostring(said1:find("no luck", 1, true) ~= nil) .. tostring(said1:find("config_rejected", 1, true) ~= nil), "niltruetrue")
+  result, why = true, nil; running = nil; fs.remove(MARK); fs.remove(OVERLAY); fs.remove(R.DIR .. "/applied.json"); fs.remove(B .. "/rc.d/S19service")
+
+  group("THE PROCESS THAT USES THE RESERVE")
+  local function reserve(mode, more, top) return R.needs_watch(assert(model.normalize(settings(nil, { enabled = true, profiles = { { id = "p1", name = "P", tcp = true, args = "--lua-desync=multisplit:pos=1" } },
+    policies = { (function() local p = { id = "r1", name = "R", list = "l1", mode = mode, profile = "p1" }; for k, v in pairs(more or {}) do p[k] = v end return p end)() }, enabled = top == nil }))))  end
+  t("needed for a rule with a reserve only, also without checks, not for one switched off", tostring(reserve("zapret_proxy")) .. tostring(reserve("zapret")) .. tostring(reserve("direct")) .. tostring(reserve("zapret_proxy", { on = false })) .. tostring(reserve("zapret_proxy", nil, "off")), "truefalsefalsefalsefalse")
+  applied(); sh("mkdir -p " .. B .. "/ram"); local need = R.needs_watch; R.needs_watch = function() return true end
+  sh("nft add table inet tproxy_mgr_res"); local ALIVE = B .. "/ram/alive"
+  local function now_() return tonumber(read("/proc/uptime"):match("^%S+")) end
+  local function alive(pid, started, mark, at) write(ALIVE, string.format("%s %s %s %.2f\n", pid, started, mark, at)) end
+  watch = process(B .. "/bin2/resources", "watch"); foreign = process("something", "else")
+  local begun, sum = utils.proc_starttime(watch), R.md5(R.DIR .. "/applied.json")
+  t("no report", R.missing(true), "watch")
+  alive(watch, begun, sum, now_()); t("a fresh one of a process that lives", R.missing(true), "")
+  alive(watch, begun, sum, now_() - 12); t("  between two rounds it is not lost", R.missing(true), "")
+  alive(watch, begun, sum, now_() - R.WATCH_STALE - 2); t("it does not go on", R.missing(true), "watch_stuck")
+  alive(watch, begun, ("0"):rep(32), now_()); t("it works by an earlier record", R.missing(true), "watch_old")
+  alive(foreign, utils.proc_starttime(foreign), sum, now_()); t("its number belongs to another program", R.missing(true), "watch")
+  alive(watch, "1", sum, now_()); t("its number belongs to another start of the same", R.missing(true), "watch")
+  alive(watch, begun, sum, now_()); sh("kill " .. watch); nixio.nanosleep(0, 200000000); t("it has ended, its report stays", R.missing(true), "watch")
+  t("  a rule without a reserve does not need it", (function() R.needs_watch = need; return R.missing(true) end)(), "")
+  -- The process itself: it reports, takes a new record and is told from one that hangs.
+  R.needs_watch = function() return true end
+  write(B .. "/bin2/resources", '#!/usr/bin/lua\nlocal n = require "nixio"; n.setenv("TPM_RESOURCES_DIR", "' .. R.DIR .. '")\nrequire("tproxy_manager.resource_build").RAM = "' .. B .. '/ram"\nos.exit(require("tproxy_manager.resource_watch").run())\n'); fs.chmod(B .. "/bin2/resources", "755")
+  local function wait(want_, seconds) for __ = 1, seconds * 10 do if R.missing(true) == want_ then return want_ end nixio.nanosleep(0, 100000000) end return R.missing(true) end
+  sh(B .. "/bin2/resources watch >" .. B .. "/watch.log 2>&1 & echo $! > " .. B .. "/pid"); watch = utils.trim(read(B .. "/pid"))
+  t("the real one: ready", wait("", 5) .. (read(B .. "/watch.log") or ""), "")
+  nixio.nanosleep(6); t("  it goes on reporting", R.missing(true) .. tostring(now_() - tonumber(read(ALIVE):match("([%d.]+)\n")) < 4), "true")
+  applied(settings(nil, { rev = 4 })); t("  a new record is not accepted at once", R.missing(true), "watch_old"); t("  and is a moment later", wait("", 6), "")
+  local stale = R.WATCH_STALE; R.WATCH_STALE = 3; sh("kill -STOP " .. watch); t("  it hangs", wait("watch_stuck", 8), "watch_stuck"); sh("kill -CONT " .. watch); t("  it goes on", wait("", 6), "")
+  -- A start with one that hangs: procd is told by its end.
+  service_("true", "true"); sh("ln -sf x " .. B .. "/rc.d/S19service; kill -STOP " .. watch .. "; (while kill -0 " .. watch .. "; do sleep 1; done; exec " .. B .. "/bin2/resources watch) >/dev/null 2>&1 & echo $! > " .. B .. "/pid"); R.WATCH_AGAIN = 2
+  applied(settings(nil, { rev = 5 })); local ok_, said_ = R.activate(reader, false); t("  a start ends one that hangs, and waits for the next", tostring(ok_) .. tostring(said_) .. R.missing(true), "truenil"); R.WATCH_STALE = stale
+  sh("kill " .. utils.trim(read(B .. "/pid")) .. " " .. foreign .. "; nft delete table inet tproxy_mgr_res"); R.needs_watch = need
 end
 
 group("FOLLOWING ANOTHER ENGINE")

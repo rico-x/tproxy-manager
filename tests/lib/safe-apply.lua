@@ -29,7 +29,14 @@ R.missing = function(want)
   if gone ~= "" then return gone end
   return ((require("nixio.fs").readfile("@/gone") or ""):gsub("%s+$", ""))
 end
-R.activate = function()
+local activate, need = R.activate, R.needs_watch
+R.RAM, R.SERVICE, R.PROGRAM, R.AUTOSTART, R.CORE, R.STOP_WAIT, R.WATCH_STALE, R.WATCH_AGAIN = "@/run", "@/service", "@/resources-program", "@/rc.d", "@/core", 3, 6, 2
+R.WATCH_WAIT = tonumber(require("nixio.fs").readfile("@/watchwait") or "") or R.WATCH_WAIT
+require("nixio").setenv("PATH", "@/bin:" .. require("nixio").getenv("PATH"))
+R.needs_watch = function(c) return require("nixio.fs").stat("@/reserve") ~= nil or need ~= nil and need(c) end
+-- With "real" the real function, with a stand-in for procd: @/service.
+R.activate = function(get, had, back)
+  if require("nixio.fs").stat("@/real") then return activate(get, had, back) end
   if R.applied() then return os.execute("nft -f @/resources/table.nft") == 0, "nft" end
   os.execute("nft delete table inet tproxy_mgr_res 2>/dev/null")
   return true
@@ -40,7 +47,9 @@ M.SCRIPT, M.RUNNER, M.STATE = "@/net.sh", "@/runner", "@/net.state"
 M.WINDOW, M.APPLY_LIMIT, M.ROLLBACK_LIMIT, M.ACCEPT_WAIT = 4, 3, 3, 3
 local fs = require "nixio.fs"
 -- The engine: @/engine says that it runs, @/missing what it does not take.
-M.LOST_LIMIT, M.real_missing = 1, M.missing
+M.LOST_LIMIT, M.WATCH_LIMIT, M.real_missing = 1, 2, M.missing
+M.WINDOW = tonumber(fs.readfile("@/window") or "") or M.WINDOW
+if fs.stat("@/window") then M.APPLY_LIMIT, M.CORE_LIMIT, M.ROLLBACK_LIMIT = 40, 40, 40 end
 M.engine_running = function() return fs.stat("@/engine") ~= nil end
 M.missing = function() return (fs.readfile("@/missing") or ""), {} end
 M.launch = function() return not fs.stat("@/fault-launch") and os.execute("setsid @/runner run >>@/runner.log 2>&1 </dev/null &") == 0 end
@@ -69,7 +78,42 @@ case "$1" in
     cmp -s "$TPM_MODEL/params" @/net.applied/params || { echo "error: other rules"; exit 1; } ;;
 esac
 ]]):gsub("@", B):format(BIN .. "/tproxy-manager.sh"))
-sh("chmod +x " .. B .. "/runner " .. B .. "/net.sh")
+-- The service of resource routing as procd runs it: its process is started again a second after
+-- it has ended, unless "nowatch" is there. Faults: stop, disable, table, handler, enable, start,
+-- and dies: the handler ends at once.
+write(B .. "/service", ([[#!/bin/sh
+case "$1" in
+  enable) [ ! -f @/fault-enable ] || { echo "no luck with the link" >&2; exit 1; }; mkdir -p @/rc.d; ln -sf x @/rc.d/S19service ;;
+  disable) [ ! -f @/fault-disable ] || { echo "no luck with the link" >&2; exit 1; }; rm -f @/rc.d/S19service ;;
+  start)
+    [ ! -f @/fault-start ] || { echo "no luck with the start" >&2; exit 1; }
+    nft -f @/resources/table.nft || exit 1
+    [ -s @/keeper ] && kill -0 "$(cat @/keeper)" 2>/dev/null && exit 0
+    # Apart from the group of the caller, which ends with its step.
+    lua @/apart.lua @/keeper sh -c 'while :; do [ -f @/nowatch ] || @/resources-program watch; sleep 1; done'
+    [ -s @/handler ] && kill -0 "$(cat @/handler)" 2>/dev/null ||
+      lua @/apart.lua @/handler lua -e 'require("nixio").nanosleep(300)' -- --comment=tpm-resources-1 --qnum=61100 ;;
+  stop)
+    [ ! -f @/fault-stop ] || { echo "no luck with the stop" >&2; exit 1; }
+    nft delete table inet tproxy_mgr_res 2>/dev/null
+    [ ! -s @/keeper ] || kill "$(cat @/keeper)"; rm -f @/keeper; kill $(pgrep -f '@/[r]esources-program watch') 2>/dev/null
+    [ -f @/fault-handler ] || { [ ! -s @/handler ] || kill "$(cat @/handler)" 2>/dev/null; rm -f @/handler; } ;;
+esac
+exit 0
+]]):gsub("@", B))
+write(B .. "/apart.lua", [[
+local nixio = require "nixio"
+local pid = nixio.fork()
+if pid ~= 0 then local f = io.open(arg[1], "w"); f:write(pid); f:close(); os.exit(0) end
+nixio.setsid()
+local null = nixio.open("/dev/null", "r+")
+for __, to in ipairs({ nixio.stdin, nixio.stdout, nixio.stderr }) do nixio.dup(null, to) end
+nixio.execp(unpack(arg, 2))
+]])
+write(B .. "/resources-program", ("#!/usr/bin/lua\ndofile(\"@/settings.lua\")\nos.exit(require(\"tproxy_manager.resource_watch\").run())\n"):gsub("@", B))
+sh("mkdir -p " .. B .. "/bin " .. B .. "/rc.d")
+write(B .. "/bin/nft", ('#!/bin/sh\n[ ! -f @/fault-table ] || [ "$1" != delete ] || { echo "no luck with the table" >&2; exit 1; }\nexec '):gsub("@", B) .. require("luci.sys").exec("command -v nft"):gsub("%s+$", "") .. ' "$@"\n')
+sh("chmod +x " .. B .. "/runner " .. B .. "/net.sh " .. B .. "/service " .. B .. "/resources-program " .. B .. "/bin/nft")
 
 local M = dofile(B .. "/settings.lua")
 local CONFIG, LIST = M.CONFIG, B .. "/lists/v4"
@@ -77,6 +121,7 @@ local ORIGINAL = "config main 'main'\n\toption ifaces 'br-lan'\n\toption tproxy_
   LIST .. "'\n\toption foreign 'keep me'\n"
 local function fault(name, on) if on == false then os.remove(B .. "/fault-" .. name) else write(B .. "/fault-" .. name, "") end end
 local function reset(network)
+  sh(("[ ! -s @/keeper ] || kill $(cat @/keeper) 2>/dev/null; kill -9 $(cat @/handler 2>/dev/null) $(pgrep -f '@/[r]esources-program watch') 2>/dev/null; rm -rf @/keeper @/handler @/real @/reserve @/nowatch @/watchwait @/window @/run @/core @/rc.d/*"):gsub("@", B))
   sh("kill $(pgrep -f " .. B .. "/[s]ettings.lua) 2>/dev/null; rm -rf " .. B .. "/root " .. B .. "/ram " .. B .. "/net.* " .. B .. "/fault-* " .. B .. "/calls " .. B .. "/engine " .. B .. "/missing " .. B .. "/needs " .. B .. "/resources " .. B .. "/resources.json " .. B .. "/gone 2>/dev/null; nft delete table inet tproxy_mgr_res 2>/dev/null; rm -rf /var/lock/tproxy-manager/safe-apply.lock")
   write(B .. "/net.sh", NET_SH)
   sh("chmod +x " .. B .. "/net.sh; rm -rf " .. B .. "/lists/*")
@@ -104,8 +149,12 @@ local function trial(spec)
   return ok and t, c, w
 end
 local function engine(on, missing) if on then write(B .. "/engine", "") else os.remove(B .. "/engine") end write(B .. "/missing", missing or "") end
-local function kill_runner() local pid = read(M.RAM .. "/runner"):match("^%d+"); nixio.kill(tonumber(pid), 9); sleep(0.2) end
-local function reboot() kill_runner(); sh("rm -rf " .. B .. "/ram " .. B .. "/net.applied " .. B .. "/net.state; nft delete table inet tproxy_mgr_res 2>/dev/null"); write(M.ROOT .. "/txn/boot", "another boot\n") end
+local function kill_runner() local pid = (read(M.RAM .. "/runner") or ""):match("^%d+"); if pid then nixio.kill(tonumber(pid), 9) end; sleep(0.2) end
+local function reboot()
+  kill_runner()
+  local step = (read(M.RAM .. "/step") or ""):match("^%d+"); if step then nixio.kill(-tonumber(step), 9) end
+  sh("rm -rf " .. B .. "/ram " .. B .. "/net.applied " .. B .. "/net.state; nft delete table inet tproxy_mgr_res 2>/dev/null"); write(M.ROOT .. "/txn/boot", "another boot\n")
+end
 local function done()
   reset(); sh("rm -rf " .. B .. "/root " .. B .. "/ram")
   print(string.format("\n%d passed, %d failed", pass, fail))

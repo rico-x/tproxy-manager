@@ -788,6 +788,31 @@ do
   t("switched off", M.normalize(whole({ on = false })).policies[1].on, false)
   t("what the page sends", said(parse('{"version":1,"rev":0,"next":5,"lists":[{"id":"l1","name":"A","rev":1,"entries":["a.example"],"dedicated":{},"dns":false}],"devices":{},"profiles":[],"policies":[{"id":"r1","name":"R","on":true,"list":"l1","device":"","mode":"proxy","profile":"","proto":"any","family":4,"early":false,"unblocked":false,"test":false,"comeback":false}]}')), "accepted")
 
+  group("WHOSE RULE IT IS")
+  -- No device is every device: nothing that is wrong may be read as that.
+  local D = { devices = { { id = "d1", name = "D", addresses = { "192.168.1.5" } } } }
+  for name, v in pairs({ ["false"] = { false, "value r1 device: false" }, ["true"] = { true, "value r1 device: true" }, ["0"] = { 0, "value r1 device: 0" }, ["an array"] = { { "d1" }, "value r1 device: { }" },
+    ["an empty array"] = { {}, "value r1 device: { }" }, ["an object"] = { { id = "d1" }, "value r1 device: { }" }, ["one that is not there"] = { "d9", "no_device r1 nil" }, ["a space"] = { " ", "no_device r1 nil" } }) do
+    t("device: " .. name, said(whole({ device = v[1] }, D)), v[2])
+  end
+  t("device: null", (select(2, build.parse('{"version":1,"policies":[{"device":null}]}')) or {{}})[1][3], "null")
+  t("no device, or an empty text: everybody", tostring(M.normalize(whole(nil, D)).policies[1].device) .. tostring(M.normalize(whole({ device = "" }, D)).policies[1].device), "nilnil")
+  t("a model with a rule for a device it does not know", (function() local c = M.normalize(whole({ device = "d1" }, D)); c.devices = {}; local m, bad = M.build(c); return m and "built" or bad[1][1] end)(), "no_device")
+  local function rules(own)
+    local c = assert(M.normalize({ version = 1, enabled = true, lists = { { id = "l1", name = "L", entries = { "203.0.113.4" }, dedicated = { "203.0.113.4" } } },
+      devices = D.devices, policies = { { id = "r1", name = "R", list = "l1", mode = "direct", early = true, unblocked = true, device = own } } }))
+    local env = environment(c); env.engine = "mihomo"
+    local plan, bad = require("tproxy_manager.resource_compile").plan(env)
+    assert(plan, bad and bad[1] and tostring(bad[1][1]))
+    local nft, ways = require("tproxy_manager.resource_compile").fragment(plan, numbered(plan)), {}
+    for i, from in ipairs({ "192.168.1.5", "192.168.1.6" }) do ways[i] = M.decide(M.build(c), { source = net.ip(from), address = net.ip("203.0.113.4"), family = 4, proto = "tcp" }).way end
+    local jump = nft:match("([^\n]*)goto res_do_r1")
+    return table.concat(ways, " ") .. (jump:find("ip saddr @", 1, true) and ", limited" or ", for all")
+  end
+  t("a rule of a device: the model and the rules let out that one only", rules("d1"), "direct as_before, limited")
+  t("a rule of nobody: everybody", rules(nil), "direct direct, for all")
+  t("the same with an empty text", rules(""), "direct direct, for all")
+
   group("WHAT A CHECK IS ABOUT")
   local both, tcp, udp = { tcp = true, udp = true }, { tcp = true }, { udp = true }
   for _, c in ipairs({ { "any", both, "part" }, { "any", tcp, "tcp" }, { "any", udp, "nil" }, { "tcp", both, "tcp" }, { "udp", both, "nil" }, { "udp", tcp, "nil" } }) do

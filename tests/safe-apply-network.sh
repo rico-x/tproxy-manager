@@ -114,6 +114,21 @@ $S -q start; ok "the first start" $?
 is "undoes it before reading the settings" "$(uci -q get tproxy-manager.main.tproxy_port)" 61777
 nft list ruleset | grep -q 61777 && ! nft list ruleset | grep -q 61888; ok "and never runs the unconfirmed ones" $?
 
+group "only the service of resource routing is not back"
+X=/etc/tproxy-manager/.safe-apply/txn; mkdir -p $X; echo 0123abcd > $X/id; cat /proc/sys/kernel/random/boot_id > $X/boot
+eval "$(sed -n '/^settings_trial_active() {/,/^}/p' /usr/libexec/tproxy-manager/watchdog/common.sh)"
+while read -r stage reason start watchdog; do
+  echo "$stage $reason" > $X/stage; $S -q stop; $S -q start >/dev/null 2>&1; rc=$?; held=held; settings_trial_active || held=free
+  is "$stage ($reason): TPROXY and the Watchdog" "$([ $rc = 0 ] && nft list table inet tp_mgr >/dev/null 2>&1 && echo starts || echo refused) $held" "$start $watchdog"
+done <<X
+rolling_back service starts held
+rollback_incomplete service starts free
+rolling_back user refused held
+rollback_incomplete boot refused held
+pending - refused held
+X
+rm -rf $X; $S -q start; ok "without a record it starts" $?
+
 group "what the engine has to take"
 needs(){ rm -rf $T/u $T/m; mkdir $T/u; cp $C $T/u/; for x in "$@"; do uci -c $T/u set "tproxy-manager.main.$x"; done; uci -c $T/u commit tproxy-manager
   TPM_UCI_DIR=$T/u $S -q model $T/m; TPM_MODEL=$T/m $S check >$T/out 2>&1 || cat $T/out; sed -n 's/^needs //p' $T/out | sort | tr '\n' ';'; }

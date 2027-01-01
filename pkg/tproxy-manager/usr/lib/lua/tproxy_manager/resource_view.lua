@@ -156,7 +156,7 @@ function M.state(_)
   elseif applied then
     local gone = build.missing()
     s.state = gone == "" and "on" or "broken"
-    if gone ~= "" then note("err", _("Not everything works. What must not go directly is refused.") .. " (" .. gone .. ")") end
+    if gone ~= "" then note("err", _("Not everything works. What must not go directly is refused.") .. " (" .. (text.parts(gone, _) or gone) .. ")") end
     if body(applied.config) ~= body(config) then note("warn", _("The saved settings differ from those that work. Apply them.")) end
     if applied.core and applied.core ~= build.core_mark(get) then
       note("warn", _("The config of Xray has changed since. Press \"Apply config\" on its page: until then its rules here are the earlier ones."))
@@ -318,7 +318,7 @@ end
 
 -- What the banner of a trial says about it: lines of the diff, or nil.
 function M.trial_lines(copy, _)
-  local new = model.normalize(jsonc.parse(utils.read_file(copy)))
+  local new = model.normalize(build.parse(utils.read_file(copy)))
   if not new then return nil end
   local applied = build.applied()
   return M.diff(applied and applied.config or model.empty(), new, _)

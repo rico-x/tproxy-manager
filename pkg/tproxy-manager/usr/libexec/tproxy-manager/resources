@@ -15,9 +15,9 @@ local function reader()
 end
 
 -- Starts a trial of the settings and says how to confirm it.
-local function trial(config)
+local function trial(config, base)
   local safe = require "tproxy_manager.safe_apply"
-  local t, code, why = safe.prepare({ resources = config })
+  local t, code, why = safe.prepare({ resources = config, base = base })
   if not t then
     if type(why) == "table" then fail(why) end
     io.stderr:write("error: " .. tostring(code) .. (why and why ~= "" and ": " .. safe.readable(why) or "") .. "\n")
@@ -74,10 +74,10 @@ elseif command == "geo-check" then
   if not ok then fail(bad) end
 elseif command == "remove" then
   -- The same way as on the page: the rules, TPROXY and Xray change together, or not at all.
-  local config, bad = build.off_settings(reader())
+  local config, bad, base = build.off_settings(reader())
   if bad then fail(bad) end
   if not config then print("off"); os.exit(0) end
-  trial(config)
+  trial(config, base)
 elseif command == "purge" then
   -- For the removal of the package, with TPROXY stopped: nobody is there to confirm.
   local ok, why = build.purge(reader())

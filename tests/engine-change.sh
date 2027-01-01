@@ -110,7 +110,8 @@ check "a second change is refused while one is running" "$rc $out" "1 another ve
 check "  the first one ends as usual" "$(installed) $(up)" "v2.0.0 up"
 
 echo "== THE COPY FOR THE NEXT ROLLBACK =="
-# faults: "move" nothing is put in place of the copy, "note" its version cannot be written.
+# faults: "move" nothing is put in place of the copy, "note" its version cannot be put in
+# place, "write" it cannot be written at all, "free" there is little space for it.
 cat > "$BASE/faults.lua" <<EOF
 local rename, open = os.rename, io.open
 os.rename = function(from, to)
@@ -118,8 +119,19 @@ os.rename = function(from, to)
   if io.open("$BASE/no-note") and to:match("%.version\$") then return nil, "no luck", 5 end
   return rename(from, to)
 end
+io.open = function(name, mode)
+  if mode and mode:match("w") and name:match("%.version") and open("$BASE/no-write") then return nil, "no luck", 5 end
+  return open(name, mode)
+end
+local s = require("tproxy_manager.engine_service")
+local free = s.free_kb
+local size = s.size_kb
+-- 5 MB left where the copies are, and programs of 10 MB.
+local function little() local f = open("$BASE/free"); if f then f:close(); return true end end
+s.free_kb = function(file, ...) return file:match("previous") and little() and 5000 or free(file, ...) end
+s.size_kb = function(file, ...) return (file == "$BIN" or file:match("previous")) and little() and 10000 or size(file, ...) end
 EOF
-unfault() { rm -f "$BASE/no-move" "$BASE/no-note"; }
+unfault() { rm -f "$BASE/no-move" "$BASE/no-note" "$BASE/no-write" "$BASE/free"; }
 # <name of the case> <program that rolls back> <where the copies are> <name of the copy>
 turns() {
   begin; touch "$BASE/no-move"; out="$($2)"; rc=$?; kept="$(ls "$3"/*.current.* 2>/dev/null)"
@@ -134,17 +146,70 @@ turns() {
   check "  a wrong number is not left behind" "$("$3/$4" -v) $(ls "$3" | grep -c version)" "v2.0.0 0"
   unfault; $2 >/dev/null; rc=$?; check "  and the next rollback works" "$rc $(installed) $(up)" "0 v2.0.0 up"
 }
+# The whole of an installation, from a prepared file: before the working version is touched its
+# copy has to be there, and what was there before stays when that does not work.
+# GitHub is a stand-in for curl, unpacking a zip is one for unzip.
+cat > "$BASE/github" <<EOF
+#!/bin/sh
+out=; url=; while [ \$# -gt 0 ]; do case "\$1" in -o) out="\$2"; shift ;; http*) url="\$1" ;; esac; shift; done
+gzip -c "$BASE/new" > "$BASE/new.gz"; sum="\$(sha256sum "$BASE/new.gz" | cut -c1-64)"
+case "\$url" in
+  *api.github*) printf '[{"tag_name":"v3.0.0","assets":['
+    printf '{"name":"engine.gz","browser_download_url":"http://test/x","digest":"sha256:%s"}' "\$sum"
+    for a in 64 arm64-v8a; do printf ',{"name":"Xray-linux-%s.zip","browser_download_url":"http://test/x"},{"name":"Xray-linux-%s.zip.dgst","browser_download_url":"http://test/x.dgst"}' \$a \$a; done; printf ']}]' ;;
+  *.dgst) echo "SHA2-256= \$sum" > "\$out" ;;
+  *) cp "$BASE/new.gz" "\$out" ;;
+esac
+EOF
+printf '#!/bin/sh
+while [ $# -gt 1 ]; do shift; done
+cp "%s/new" "$1/xray"
+' "$BASE" > "$BASE/unzip"
+sum() { sha256sum "$1" 2>/dev/null | cut -c1-64; }
+state() { echo "$(sum "$BIN") $(ls -ln "$BIN" | awk '{print $1 ":" $3}') $(sum "$1/$2") $(ls -ln "$1/$2" | awk '{print $1 ":" $3}') $(cat "$1/$2.version") $(cat "$BASE/pid") $(up) $(netstat -ltn | grep -c "127.0.0.1:$(cat "$BASE/port") ")"; }
+# <name> <program that installs $BASE/new> <program that rolls back> <where the copies are> <name of the copy>
+installs() {
+  for how in "too little space" "cp" "chmod" "the mode" "rename" "the version"; do
+    begin; echo 1.0.0 > "$4/$5.version"; offered 3.0.0; was="$(state "$4" "$5")"
+    case "$how" in
+      "too little space") touch "$BASE/free"; printf '#!/bin/sh
+case "$*" in *previous.new*) echo "No space left on device" >&2; exit 1;; esac
+exec /bin/busybox cp "$@"
+' > "$BASE/bin/cp" ;;
+      cp) printf '#!/bin/sh\ncase "$*" in *previous.new*) echo "no luck" >&2; exit 1;; esac\nexec /bin/busybox cp "$@"\n' > "$BASE/bin/cp" ;;
+      chmod) printf '#!/bin/sh\ncase "$*" in *previous.new*) echo "no luck" >&2; exit 1;; esac\nexec /bin/busybox chmod "$@"\n' > "$BASE/bin/chmod" ;;
+      "the mode") printf '#!/bin/sh\ncase "$*" in *previous.new*) exec /bin/busybox chmod 0600 "$2";; esac\nexec /bin/busybox chmod "$@"\n' > "$BASE/bin/chmod" ;;
+      rename) touch "$BASE/no-move" ;;
+      "the version") touch "$BASE/no-write" ;;
+    esac
+    cp "$BASE/github" "$BASE/bin/curl"; cp "$BASE/unzip" "$BASE/bin/unzip"; /bin/busybox chmod 0755 "$BASE/bin/"*; out="$($2)"; rc=$?
+    check "$1: no copy because of $how: not installed" "$rc $(echo "$out" | grep -c '^not installed')" "1 1"
+    check "  the program, its copy, their versions, the process and the port are as before" "$(state "$4" "$5")" "$was"
+    check "  nothing unfinished is left" "$(ls "$4" | grep -c 'new\|current')" "0"
+    unfault; rm -f "$BASE/bin/cp" "$BASE/bin/chmod"
+    $3 >/dev/null; rc=$?; check "  and a rollback goes to the earlier copy" "$rc $(installed) $(up)" "0 v1.0.0 up"
+  done
+  begin; echo 1.0.0 > "$4/$5.version"; offered 3.0.0; old="$(sum "$BIN")"; out="$($2)"; rc=$?
+  check "$1: installed, with the replaced version as the copy" "$rc $(installed) $(up) $(sum "$4/$5") $(cat "$4/$5.version") $(ls "$4" | grep -c 'new\|current')" "0 v3.0.0 up $old 2.0.0 0"
+  $3 >/dev/null; rc=$?; check "  and back" "$rc $(installed) $(up)" "0 v2.0.0 up"
+  begin; rm -f "$4/$5" "$4/$5.version"; offered 3.0.0; $2 >/dev/null; rc=$?
+  check "$1: without an earlier copy" "$rc $(installed) $(up) $("$4/$5" -v) $(cat "$4/$5.version")" "0 v3.0.0 up v2.0.0 2.0.0"
+}
+
 for id in mihomo singbox; do
   echo $id > "$BASE/active"
   begin() { start good; }
   tool_of() { sed "s/id = \"mihomo\"/id = \"$id\"/; 1s,^,dofile(\"$BASE/faults.lua\") ," "$BASE/run.lua" > "$BASE/run2.lua"; PATH="$BASE/bin:$PATH" lua "$BASE/run2.lua" 2>&1; }
   turns "$id" tool_of "$BASE/store" engine.previous
+  offered() { engine "$BASE/new" "$1" good; }
+  tool_new() { sed "s/id = \"mihomo\"/id = \"$id\"/; 1s,^,dofile(\"$BASE/faults.lua\") ," "$BASE/run.lua" > "$BASE/run2.lua"; sed "s/{ \"rollback\" }/{ \"install\", \"v3.0.0\" }/; s,name = \"test\",&\, api_url = \"https://api.github/x\"\, cache_dir = \"$BASE/cache\"\, asset_name = function() return \"engine.gz\" end," "$BASE/run2.lua" > "$BASE/run3.lua"; PATH="$BASE/bin:$PATH" lua "$BASE/run3.lua" 2>&1; }
+  installs "$id" tool_new tool_of "$BASE/store" engine.previous
 done
 echo mihomo > "$BASE/active"
 # Copying before an installation: what is there goes only when the new copy is whole.
 cat > "$BASE/keep.lua" <<EOF
 local s = require("tproxy_manager.engine_service")
-print(s.keep_copy("$BIN", "$COPY"))
+print(s.keep_copy("$BIN", "$COPY", "$COPY.version", "2.0.0"))
 EOF
 start good; lua "$BASE/keep.lua" >/dev/null; check "a copy before an installation" "$("$COPY" -v) $(ls "$BASE/store" | grep -c new)" "v2.0.0 0"
 start good; printf '#!/bin/sh\ncase "$*" in *.new*) echo "no luck" >&2; exit 1;; esac\nexec /bin/busybox cp "$@"\n' > "$BASE/bin/cp"; chmod +x "$BASE/bin/cp"
@@ -156,10 +221,13 @@ XRAY="${TPM_STAGE_BIN:-/usr/bin}/tproxy-manager-xray-version.lua"
 if [ -f "$XRAY" ]; then
   XSTORE="$BASE/xstore"; saved_svc="$SVC"; echo xray > "$BASE/active"
   mkdir -p "$BASE/xconf"; engine_x() { engine "$1" "$2" good; sed -i "s/^if arg\[1\] == \"-v\" then/if arg[1] == \"version\" then print(\"Xray $2 (x)\"); os.exit(0) end if arg[1] == \"-test\" then os.exit(0) end &/" "$1"; }
-  sed -e "s,/tmp/tproxy-manager-xray-backup,$XSTORE," -e "s,service = \"/etc/init.d/xray\",service = \"$SVC\"," -e "1a dofile(\"$BASE/faults.lua\")" "$XRAY" > "$BASE/xray.lua"
+  sed -e "s,/tmp/tproxy-manager-xray-backup,$XSTORE," -e "s,service = \"/etc/init.d/xray\",service = \"$SVC\"," -e "s,/tmp/tproxy-manager-xray-cache,$BASE/xcache," -e "1a dofile(\"$BASE/faults.lua\")" "$XRAY" > "$BASE/xray.lua"
   begin() { rm -rf "$XSTORE"; mkdir -m 0700 "$XSTORE"; engine_x "$BIN" 2.0.0; engine_x "$XSTORE/xray.previous" 1.0.0; "$SVC"; sleep 1; }
   xtool() { XRAY_BIN="$BIN" PATH="$BASE/bin:$PATH" lua "$BASE/xray.lua" rollback 2>&1; }
   turns xray xtool "$XSTORE" xray.previous
+  xnew() { XRAY_BIN="$BIN" PATH="$BASE/bin:$PATH" lua "$BASE/xray.lua" install v3.0.0 2>&1; }
+  offered() { engine_x "$BASE/new" "$1"; }
+  installs xray xnew xtool "$XSTORE" xray.previous
   echo mihomo > "$BASE/active"
 fi
 

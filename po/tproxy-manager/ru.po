@@ -4428,8 +4428,71 @@ msgstr "Настройки сохранены, но ещё не работают
 msgid "The rules of resource routing cannot work with these settings. Nothing was changed."
 msgstr "С этими настройками правила маршрутизации ресурсов не могут работать. Ничего не изменено."
 
-msgid "resource routing did not start or stopped working"
-msgstr "маршрутизация ресурсов не запустилась или перестала работать"
+msgid "resource routing did not start, stopped working or could not be switched off"
+msgstr "маршрутизация ресурсов не запустилась, перестала работать или не отключилась"
+
+msgid "Not everything of resource routing is switched off, so the new settings are not kept yet. Confirm again before the time is over; otherwise the previous settings are restored."
+msgstr "Маршрутизация ресурсов отключена не полностью, поэтому новые настройки пока не сохранены. Подтвердите ещё раз до конца отсчёта, иначе вернутся прежние настройки."
+
+msgid "the record of what is applied"
+msgstr "запись о применённых правилах"
+
+msgid "the rules of revision %s"
+msgstr "правила ревизии %s"
+
+msgid "the firewall table"
+msgstr "таблица файрвола"
+
+msgid "the handler of queue %s"
+msgstr "обработчик очереди %s"
+
+msgid "the process that reads the answers of the DNS"
+msgstr "процесс, который читает ответы DNS"
+
+msgid "the service did not start"
+msgstr "служба не запустилась"
+
+msgid "the service will not start with the router"
+msgstr "служба не будет запускаться вместе с роутером"
+
+msgid "the process that switches rules to their reserve does not run"
+msgstr "не работает процесс, который переводит правила на резерв"
+
+msgid "the process that switches rules to their reserve does not respond"
+msgstr "не отвечает процесс, который переводит правила на резерв"
+
+msgid "the process that switches rules to their reserve has not taken the new rules yet"
+msgstr "процесс, который переводит правила на резерв, ещё не принял новые правила"
+
+msgid "the firewall table is still there"
+msgstr "таблица файрвола осталась"
+
+msgid "the rules in TPROXY are still there"
+msgstr "правила в TPROXY остались"
+
+msgid "the handler of queue %s still runs"
+msgstr "обработчик очереди %s ещё работает"
+
+msgid "the process that reads the answers of the DNS still runs"
+msgstr "процесс, который читает ответы DNS, ещё работает"
+
+msgid "the process that switches rules to their reserve still runs"
+msgstr "процесс, который переводит правила на резерв, ещё работает"
+
+msgid "the service still starts with the router"
+msgstr "служба всё ещё запускается вместе с роутером"
+
+msgid "Xray may still work with the rules"
+msgstr "Xray может ещё работать с этими правилами"
+
+msgid "the state of the rules could not be read"
+msgstr "состояние правил не удалось прочитать"
+
+msgid "Resource routing did not start: %s"
+msgstr "Маршрутизация ресурсов не запустилась: %s"
+
+msgid "Resource routing could not be switched off: %s"
+msgstr "Маршрутизацию ресурсов не удалось отключить: %s"
 
 msgid "The rules of resource routing are made anew for these settings"
 msgstr "Правила маршрутизации ресурсов создаются заново для этих настроек"

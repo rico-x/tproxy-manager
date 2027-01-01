@@ -28,6 +28,9 @@ M.CONFIG = os.getenv("TPM_RESOURCES_JSON") or "/etc/tproxy-manager/resources.jso
 M.DIR = os.getenv("TPM_RESOURCES_DIR") or "/etc/tproxy-manager/resources"
 M.RAM = "/var/run/tproxy-manager-resources"
 M.SERVICE = "/etc/init.d/tproxy-manager-resources"
+M.PROGRAM = "/usr/libexec/tproxy-manager/resources"
+M.AUTOSTART = "/etc/rc.d"
+M.CORE = "/var/run/tproxy-manager-resources.core"
 M.ZAPRET = os.getenv("TPM_DPI_ZAPRET_DIR") or "/opt/zapret2"
 M.QUEUES = "/proc/net/netfilter/nfnetlink_queue"
 M.PORT_FIRST, M.PORT_LAST = 61500, 61999
@@ -51,7 +54,8 @@ end
 
 -- The settings of a file, the saved ones without a path. No saved settings are an empty set
 -- of them: nothing was set up yet. Everything else that is not read comes with a second
--- value, the reasons; what is returned then is for the page and never to be written.
+-- value, the reasons; what is returned then is for the page and never to be written. The
+-- third one is the text that was read, nil without a file.
 function M.load(path)
   local file = path or M.CONFIG
   local st, code = fs.stat(file)
@@ -69,7 +73,7 @@ function M.load(path)
   if wrong then return model.empty(), wrong end
   local config, bad = model.normalize(raw)
   if not config then return model.empty(), bad end
-  return config
+  return config, nil, data
 end
 
 -- Stable text: the same settings give the same bytes.
@@ -102,7 +106,7 @@ end
 -- there and cannot be read, which is never the same as "off".
 function M.applied()
   if not fs.lstat(M.DIR .. "/applied.json") then return nil end
-  local a = jsonc.parse(read(M.DIR .. "/applied.json"))
+  local a = M.parse(read(M.DIR .. "/applied.json"))
   if type(a) ~= "table" or type(a.numbers) ~= "table" then return nil, "record" end
   local config = model.normalize(a.config)
   if not config then return nil, "record" end
@@ -703,8 +707,27 @@ function M.queue_held(queue, queues)
   for line in (queues or read(M.QUEUES)):gmatch("[^\n]+") do if tonumber(line:match("^%s*(%d+)")) == queue then return true end end
   return false
 end
+-- The process that uses the reserve of a rule. It says who it is, which record it works by and
+-- when it was last about its work; the last report of a process that is gone, or one of
+-- another record, is no sign of life. Returns "" or what is wrong, and the process.
+M.WATCH_STALE = 20 -- a round takes two seconds, a call of Xray in it up to five
+function M.needs_watch(config)
+  for _, p in ipairs(config.enabled and config.policies or {}) do if p.on and p.mode == "zapret_proxy" then return true end end
+  return false
+end
+local function uptime() return tonumber(read("/proc/uptime"):match("^%S+")) or 0 end
+function M.watcher()
+  local pid, started, mark, at = read(M.RAM .. "/alive"):match("^(%d+) (%d+) (%x+) ([%d.]+)\n$")
+  if not pid or utils.proc_starttime(pid) ~= started or not read("/proc/" .. pid .. "/cmdline"):find(M.PROGRAM .. "\0watch\0", 1, true) then return "watch" end
+  local age = uptime() - tonumber(at)
+  if age > M.WATCH_STALE or age < -1 then return "watch_stuck", pid end
+  if mark ~= M.md5(M.DIR .. "/applied.json") then return "watch_old", pid end
+  return "", pid
+end
+
 -- What is not there: "" when everything is. want: resource routing has to work, with this
--- generation if it is a text; without it "off" is as good.
+-- generation if it is a text; without it "off" is as good. The words are those of
+-- resource_text.parts().
 function M.missing(want)
   local a, damaged = M.applied()
   if not a then return damaged or want and "record" or "" end
@@ -716,43 +739,145 @@ function M.missing(want)
     local pid = read(M.RAM .. "/names"):match("^pid (%d+)\n")
     if not pid or not read("/proc/" .. pid .. "/cmdline"):find("resource-names", 1, true) then return "names" end
   end
-  return ""
+  return M.needs_watch(a.config) and (M.watcher()) or ""
+end
+
+-- The opposite: what is still there after resource routing was switched off, "" when nothing
+-- is. What cannot be looked at is not taken for absent. The second value: some of it are
+-- processes, which procd ends a moment after they were stopped.
+function M.left(get)
+  local out, ending = {}, false
+  local rules = sys.exec("nft list tables 2>&1 && nft list chains 2>&1 && printf '\\n__read__'")
+  if rules:sub(-9) ~= "\n__read__" then out[1] = "left_unread"
+  else
+    if rules:find("table inet " .. compile.TABLE .. "\n", 1, true) then out[#out + 1] = "left_table" end
+    local own = ("\n" .. rules):match("\ntable inet " .. setting(get, "nft_table"):gsub("%p", "%%%0") .. " (%b{})")
+    if own and own:find("\tchain resources {", 1, true) then out[#out + 1] = "left_rules" end
+  end
+  local seen = false
+  for pid in fs.dir("/proc") or function() end do
+    if pid:match("^%d+$") then
+      seen = true
+      local line, what = read("/proc/" .. pid .. "/cmdline"), nil
+      if line:find("%z%-%-comment=tpm%-resources%-%d+%z") then what = "left_handler " .. (line:match("%z%-%-qnum=(%d+)%z") or "?")
+      elseif line:find(M.PROGRAM:match("^(.*)/") .. "/resource-names\0", 1, true) then what = "left_names"
+      elseif line:find(M.PROGRAM .. "\0watch\0", 1, true) then what = "left_watch" end
+      if what then out[#out + 1], ending = what, true end
+    end
+  end
+  local start = fs.dir(M.AUTOSTART)
+  if not seen or not start then out[#out + 1] = "left_unread" end
+  for name in start or function() end do
+    if name:match("^S%d%d(.*)$") == M.SERVICE:match("[^/]*$") then out[#out + 1] = "left_autostart" end
+  end
+  if fs.lstat(M.overlay_path(get)) or read(M.CORE) ~= "" then out[#out + 1] = "left_core" end
+  return table.concat(out, ", "), ending
+end
+
+-- Runs a command: nil, or what it said when it failed.
+local function failure(command)
+  local out = sys.exec("{ " .. command .. "; } 2>&1; printf '\\n__rc__%d' $?")
+  local said, rc = out:match("^(.-)%s*\n__rc__(%d+)$")
+  if rc == "0" then return nil end
+  return (command:gsub("'", "")) .. ": " .. (said and said:match("([^\n]+)$") or "code " .. tostring(rc))
+end
+
+-- Stops everything of resource routing and looks whether it is gone. A command that fails is
+-- a failure also when nothing seems to be left: procd may start again what it still has.
+M.STOP_WAIT = 10
+local function switch_off(get)
+  local wrong = {}
+  local function act(command) wrong[#wrong + 1] = failure(command) end
+  if fs.lstat(M.SERVICE) then act(quote(M.SERVICE) .. " stop"); act(quote(M.SERVICE) .. " disable") end
+  if (M.left(get)):find("left_table", 1, true) then act("nft delete table inet " .. compile.TABLE) end
+  local till, left, ending = uptime() + M.STOP_WAIT, M.left(get)
+  while ending and uptime() < till do nixio.nanosleep(0, 200000000); left, ending = M.left(get) end
+  sys.call("rm -rf " .. quote(M.RAM) .. " >/dev/null 2>&1")
+  if fs.lstat(M.RAM) then wrong[#wrong + 1] = "could not remove " .. M.RAM end
+  if left ~= "" then table.insert(wrong, 1, "resource routing: not switched off: " .. left) end
+  if #wrong > 0 then return nil, table.concat(wrong, "\n") end
+  return true
+end
+
+local function autostart()
+  local name = M.SERVICE:match("[^/]*$")
+  for link in fs.dir(M.AUTOSTART) or function() end do if link:match("^S%d%d(.*)$") == name then return true end end
+  return false
+end
+
+-- The service of what is applied: in the start of the system, started, and all of its parts
+-- there. Returns true, or nil, why, and whether it works all the same: then only the next
+-- start of the router would do without it. early: the system is starting and is not held up
+-- by the process that uses the reserve; the fourth value says that only this one is not
+-- there yet, so that somebody else has to wait for it.
+M.START_WAIT, M.WATCH_WAIT, M.WATCH_AGAIN = 5, 25, 10
+function M.start_again(early)
+  local a, damaged = M.applied()
+  if damaged then return nil, "resource routing: the record of what is applied is damaged" end
+  if not a then return true end
+  local kept = failure(quote(M.SERVICE) .. " enable")
+  if kept or not autostart() then kept = "resource routing: not started: autostart" .. (kept and "\n" .. kept or "") end
+  local why = failure(quote(M.SERVICE) .. " start")
+  if why then why = "resource routing: not started: service\n" .. why end
+  local from, ended, soon = uptime(), false, false
+  while not why do
+    local gone = M.missing()
+    local passed, watch = uptime() - from, gone:match("^watch")
+    if gone == "" then break end
+    soon = early and watch and not kept or false
+    if passed >= (watch and (early and 0 or M.WATCH_WAIT) or M.START_WAIT) then why = "resource routing: not started: " .. gone; break end
+    -- One that hangs does not take the new record; procd starts another in its place.
+    if watch and not ended and passed >= M.WATCH_AGAIN then
+      local pid = select(2, M.watcher())
+      if pid then nixio.kill(tonumber(pid), 9) end
+      ended = true
+    end
+    nixio.nanosleep(0, 100000000)
+  end
+  if why and kept then return nil, why .. "\n" .. kept end
+  if why or kept then return nil, why or kept, not why, soon end
+  return true
 end
 
 -- Makes the files on disk work: the handlers and their table, then Xray. The rules of
 -- TPROXY are switched by its own script, before or after this. Returns true or nil and why.
--- had: the addition to Xray was on disk until this change.
-function M.activate(get, had)
+-- had: the addition to Xray was on disk until this change. back: these are the earlier files.
+-- The rules of TPROXY lead to the ports of the addition already, so Xray has to read it even
+-- if the service did not start: protected resources would be refused otherwise.
+function M.activate(get, had, back)
   local a, damaged = M.applied()
   if damaged then return nil, "resource routing: the record of what is applied is damaged" end
-  if a then
-    if sys.call(quote(M.SERVICE) .. " enable >/dev/null 2>&1; " .. quote(M.SERVICE) .. " start >/dev/null 2>&1") ~= 0 then return nil, "the handlers did not start" end
-    local left = 50
-    while M.missing() ~= "" do
-      left = left - 1
-      if left == 0 then return nil, "resource routing: not started: " .. M.missing() end
-      nixio.nanosleep(0, 100000000)
-    end
-  end
+  local started, unstarted, works = M.start_again()
+  if not started and not works and not back then return nil, unstarted end
   local ok, why = M.restart_core(get, had)
-  if not ok then return nil, why end
+  if not ok then return nil, started and why or unstarted .. "\n" .. why end
   if not a then
-    sys.call(quote(M.SERVICE) .. " stop >/dev/null 2>&1; " .. quote(M.SERVICE) .. " disable >/dev/null 2>&1; nft delete table inet " .. compile.TABLE .. " >/dev/null 2>&1; rm -rf " .. quote(M.RAM))
+    -- Without a running Xray there is nothing it could still work with.
+    if not fs.lstat(M.overlay_path(get)) then fs.remove(M.CORE) end
+    return switch_off(get)
   end
+  if not started then return nil, unstarted end
   return true
 end
 
 -- The settings that switch everything off, for a trial, or nil when there is nothing to
 -- switch off. nil and errors when the saved settings cannot be read: they are not replaced.
+-- The third value is what they were made from: a trial is prepared only while it is the same.
 function M.off_settings(get)
+  local base = { applied = fs.readfile(M.DIR .. "/applied.json") }
   local a, damaged = M.applied()
   if not a and not damaged and not fs.lstat(M.overlay_path(get)) then return nil end
-  local config, bad = M.load()
+  local config, bad, text = M.load()
   if bad then return nil, bad end
-  -- Without the file the lists that work now are the only copy.
-  if a and not fs.lstat(M.CONFIG) then config = a.config end
+  base.saved = text
+  if not text then
+    -- Without the file the lists that work now are the only copy. The revision is that of the
+    -- file, and there is none: the first one follows.
+    if damaged then return nil, { { damaged } } end
+    if a then config, a.config.rev = a.config, 0 end
+  end
   config.enabled, config.rev = false, config.rev + 1
-  return config
+  return config, nil, base
 end
 
 -- Takes everything away at once, without a trial: the package is being removed and TPROXY
@@ -803,13 +928,13 @@ function M.restart_core(get, had)
   local pid = xray_pid(get)
   if not pid then return true end
   local mark = pid .. " " .. (utils.proc_starttime(pid) or "") .. " " .. want
-  if utils.trim(read("/var/run/tproxy-manager-resources.core")) == mark then return true end
+  if utils.trim(read(M.CORE)) == mark then return true end
   -- No mark is no proof: it is gone after a reboot, and Xray has started with the addition.
-  if want == "none" and not had and read("/var/run/tproxy-manager-resources.core") == "" then return true end
+  if want == "none" and not had and read(M.CORE) == "" then return true end
   local def = engines.def("xray")
   local service = require("tproxy_manager.engine_service")
   -- An attempt that is cut short leaves Xray with one or the other.
-  fs.writefile("/var/run/tproxy-manager-resources.core", "changing\n")
+  fs.writefile(M.CORE, "changing\n")
   local ok, said = service.apply_config({ id = "xray", label = def.label, service = def.service_path, reload = def.reload })
   if not ok then return nil, "Xray: " .. tostring(said) end
   M.note_core(get)
@@ -818,8 +943,8 @@ end
 function M.note_core(get)
   local path, pid = M.overlay_path(get), xray_pid(get)
   if not pid then return end
-  if not fs.access(path) then fs.remove("/var/run/tproxy-manager-resources.core"); return end
-  fs.writefile("/var/run/tproxy-manager-resources.core", pid .. " " .. (utils.proc_starttime(pid) or "") .. " " .. M.md5(path) .. "\n")
+  if not fs.access(path) then fs.remove(M.CORE); return end
+  fs.writefile(M.CORE, pid .. " " .. (utils.proc_starttime(pid) or "") .. " " .. M.md5(path) .. "\n")
 end
 
 return M

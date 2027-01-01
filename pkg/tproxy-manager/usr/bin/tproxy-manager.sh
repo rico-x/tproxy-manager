@@ -562,16 +562,17 @@ resources_guard(){
 }
 
 # ===== ПРОБНОЕ ПРИМЕНЕНИЕ =====
-# txn_stage: стадия незавершённой пробы или пусто. prepared ничего не меняла.
+# txn_stage [why]: стадия незавершённой пробы (и её причина) или пусто. prepared ничего не меняла.
 txn_stage(){
-  _st=""
-  [ -f "$TXN_DIR/stage" ] && read -r _st _x < "$TXN_DIR/stage" || true
+  _st=""; _why=""
+  [ -f "$TXN_DIR/stage" ] && read -r _st _why < "$TXN_DIR/stage" || true
   # Решённое в эту загрузку важнее: на flash его могло не выйти записать.
   if [ -f "$TXN_RAM/decided" ]; then
     read -r _did _dst _x < "$TXN_RAM/decided" || true
-    [ -z "$_did" ] || [ "$_did" != "$(cat "$TXN_DIR/id" 2>/dev/null)" ] || _st="$_dst"
+    [ -z "$_did" ] || [ "$_did" != "$(cat "$TXN_DIR/id" 2>/dev/null)" ] || { _st="$_dst"; _why="$_x"; }
   fi
   case "$_st" in ''|prepared|confirmed|rolled_back) return 0 ;; esac
+  [ "${1:-}" != why ] || { printf '%s %s' "$_st" "$_why"; return 0; }
   printf '%s' "$_st"
 }
 
@@ -588,6 +589,9 @@ txn_gate(){
       case "$(txn_stage)" in '') return 0 ;; saving) sleep 1 ;; *) break ;; esac
     done
   fi
+  # После перезагрузки прежние настройки уже на месте, не поднялась или ещё поднимается только
+  # служба правил для ресурсов. Без TPROXY весь трафик пошёл бы мимо прокси, поэтому он запускается.
+  case "$(txn_stage why)" in "rollback_incomplete service"|"rolling_back service") return 0 ;; esac
   log "refused: a trial of TPROXY settings is not finished ($(txn_stage)). Confirm it or roll it back in LuCI, or run: $SAFE_APPLY rollback"
   return 1
 }

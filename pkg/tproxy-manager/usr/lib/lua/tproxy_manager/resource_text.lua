@@ -103,6 +103,39 @@ function M.reason(e, _)
   return (e[2] and e[2] ~= "" and e[2] .. ": " or "") .. text
 end
 
+-- Parts of resource routing that are not there, or still there, as resource_build.missing()
+-- and left() name them.
+local function part_texts(_)
+  return {
+    record = _("the record of what is applied"), generation = _("the rules of revision %s"), table = _("the firewall table"),
+    handler = _("the handler of queue %s"), names = _("the process that reads the answers of the DNS"),
+    service = _("the service did not start"), autostart = _("the service will not start with the router"),
+    watch = _("the process that switches rules to their reserve does not run"),
+    watch_stuck = _("the process that switches rules to their reserve does not respond"),
+    watch_old = _("the process that switches rules to their reserve has not taken the new rules yet"),
+    left_table = _("the firewall table is still there"), left_rules = _("the rules in TPROXY are still there"),
+    left_handler = _("the handler of queue %s still runs"), left_names = _("the process that reads the answers of the DNS still runs"),
+    left_watch = _("the process that switches rules to their reserve still runs"), left_autostart = _("the service still starts with the router"),
+    left_core = _("Xray may still work with the rules"), left_unread = _("the state of the rules could not be read"),
+  }
+end
+-- A line of such names, also after "resource routing: not ...: ", in words. Any other line: nil.
+function M.parts(line, _)
+  _ = _ or same
+  local head, rest = line:match("^resource routing: (not [%l ]+): (.+)$")
+  local heads = { ["not started"] = _("Resource routing did not start: %s"), ["not switched off"] = _("Resource routing could not be switched off: %s") }
+  if head and not heads[head] then return nil end
+  local texts, out = part_texts(_), {}
+  for one in (rest or line):gmatch("[^,]+") do
+    local name, detail = one:match("^%s*([%l_]+) ?(%w*)$")
+    local text = name and texts[name]
+    if not text or (detail ~= "") ~= (text:find("%%s") ~= nil) then return nil end
+    out[#out + 1] = (text:gsub("%%s", detail))
+  end
+  local said = table.concat(out, "; ")
+  return head and (heads[head]:gsub("%%s", function() return said end)) or said
+end
+
 --------------------------------------------------------------------------
 -- Why this way
 --------------------------------------------------------------------------

@@ -29,6 +29,7 @@ function M.error_text(code, why, _)
     damaged = _("The record of the trial is damaged."),
     unreadable = _("The record of the trial could not be read or checked this time. Nothing was changed; try again."),
     resources_lost = _("Not everything of resource routing works now, so the new settings are not kept yet. If it comes back, confirm again before the time is over; otherwise the previous settings are restored."),
+    resources_left = _("Not everything of resource routing is switched off, so the new settings are not kept yet. Confirm again before the time is over; otherwise the previous settings are restored."),
     resources = _("The rules of resource routing cannot work with these settings. Nothing was changed."),
   }
   if type(why) == "table" then why = require("tproxy_manager.resource_build").refused(why) end
@@ -43,7 +44,7 @@ local function reason_text(code, _)
     engine_lost = _("the proxy engine stopped"),
     timeout_apply = _("applying took too long"), write = _("the files could not be written"), crash = _("applying was interrupted"),
     boot = _("the router was restarted before they were confirmed"), record = _("the trial could not be recorded"),
-    resources = _("resource routing did not start or stopped working"),
+    resources = _("resource routing did not start, stopped working or could not be switched off"),
     others = _("another operation was running"), damaged = _("the record of the trial is damaged"),
     unreadable = _("the record of the trial could not be read"),
   }

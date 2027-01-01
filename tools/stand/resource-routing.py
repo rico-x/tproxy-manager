@@ -1702,6 +1702,70 @@ def f11():
     ensure.done = False
 
 
+def f12_refusals(c, ways, ON, OFF, left, saved):
+    """What does not end is not called switched off, and settings that are not saved are not lost."""
+    FILE, S = "/etc/tproxy-manager/resources.json", "/etc/init.d/tproxy-manager-resources"
+    again = lambda want: until(lambda: (lambda g: g if g == want else None)(ways()), 30, 1) or ways()
+    def remove():
+        said = ssh(LIB + "resources remove 2>&1; echo rc=$?", wait=60); ident = re.search(r"^id=(\S+)", said, re.M)
+        return said, ident and ident.group(1)
+    confirm = lambda ident: ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % (ident or 0))
+    said, s = apply(c); ensure.done = False; got = again(ON)
+    say("F12", "before the refusals: the rules work", got == ON, (said[-300:], s, got))
+    stub = "cp %s /root/svc; sed -i '2i [ \"$action\" != %%s ] || { echo no luck; exit 1; }' %s" % (S, S); real = "cp /root/svc %s" % S
+    orphan = ("sh -c 'cmd=$(tr \"\\000\" \" \" < /proc/$(pidof nfqws2 | cut -d\" \" -f1)/cmdline | sed \"s/tpm-resources-[0-9]*/tpm-resources-99/; s/--qnum=[0-9]*/--qnum=64999/\"); (trap \"\" HUP; exec $cmd) >/dev/null 2>&1 </dev/null & echo $! > /tmp/orphan'")
+    for name, fault, back, word in (
+            ("the service does not stop", stub % "stop", real, "no luck"), ("the autostart stays", stub % "disable", real, "left_autostart"),
+            ("the table is not deleted", "N=$(command -v nft); mv $N $N.real; printf '#!/bin/sh\\n[ \"$1 $2 $3 $4\" != \"delete table inet tproxy_mgr_res\" ] || { echo no luck >&2; exit 1; }\\nexec %s.real \"$@\"\\n' $N > $N; chmod 755 $N", "N=$(command -v nft); mv $N.real $N", "left_table"),
+            ("a handler of ours goes on", orphan, "kill -9 $(cat /tmp/orphan)", "left_handler 64999")):
+        kept = ssh("md5sum " + FILE); ssh(fault); said, ident = remove(); s = settle("idle", "rollback_incomplete", wait=100)
+        ssh(back); why = ssh("cat /etc/tproxy-manager/safe-apply/last* 2>/dev/null; %ssafe-apply status" % LIB)
+        say("F12", name + ": no success, the reason is said", ident and s.get("stage") == "idle" and s.get("last", "").startswith("rolled_back") and "resources" in s.get("last", "") and s.get("notes", ""), (said[-300:], s, why[-600:]))
+        got = again(ON); say("F12", name + ": undone, new TCP and UDP go by the rules as before", got == ON and ssh("md5sum " + FILE) == kept and ssh("ls /etc/rc.d | grep -c S..tproxy-manager-resources").strip() == "1", (got, word))
+    # The way back needs the service: without it nothing is called restored, and it can be tried again.
+    for command, word in (("enable", "will not start with the router"), ("start", "service did not start")):
+        for how in ("rolled back", "the router starts anew"):
+            name = "%s fails, %s" % (command, how); said, ident = remove(); settle("pending", "idle"); ssh(stub % command)
+            if how == "rolled back": ssh(LIB + "safe-apply rollback", wait=200)
+            else: boot(False); until(lambda: ssh("nft list tables").find("tp_mgr") >= 0, 40, 1)
+            s = settle("rollback_incomplete", wait=100); kept = ssh("[ -s /etc/tproxy-manager/.safe-apply/txn/manifest ] && echo kept").strip(); safe = way("protected.example", 80)
+            say("F12", name + ": the return is not complete, the copies stay, TPROXY works", s.get("stage") == "rollback_incomplete" and word in s.get("errors", "") and kept and safe == "remote", (said[-200:], s, kept, safe))
+            ssh(real); again_said = ssh(LIB + "safe-apply rollback 2>&1; echo rc=$?", wait=200); s = settle("idle"); got = again(ON); link = ssh("ls /etc/rc.d | grep -c S..tproxy-manager-resources").strip()
+            say("F12", name + ": tried again without the fault: everything works", "rc=0" in again_said and s.get("last", "").startswith("rolled_back") and got == ON and link == "1", (again_said[-300:], s, got, link))
+    # The start of the router does not wait for the process that uses the reserve, but nothing is over without it.
+    P = "/usr/libexec/tproxy-manager/resources"; stub = "cp %s /root/prog; sed -i '2i if arg[1] == \"watch\" then %%s end' %s" % (P, P); real = "cp /root/prog %s" % P
+    has = lambda: ssh("[ -s /etc/tproxy-manager/.safe-apply/txn/manifest ] && echo kept").strip()
+    for name, fault, late in (("the watcher starts late", 'os.execute("sleep 45")', True), ("the watcher does not start", "os.exit(1)", False)):
+        said, ident = remove(); settle("pending", "idle"); ssh(stub % fault); boot(False); until(lambda: ssh("nft list tables").find("tp_mgr") >= 0, 40, 1)
+        s, kept, gone, safe = status(), has(), ssh(P + " status"), way("protected.example", 80)
+        say("F12", name + ", the router starts anew: not over, the copies stay, TPROXY works", s.get("stage") in ("rolling_back", "rollback_incomplete") and kept and "missing=watch" in gone and safe == "remote", (said[-200:], s, kept, gone, safe))
+        if not late:
+            s = settle("rollback_incomplete", wait=150); kept = has()
+            say("F12", name + ": the return is not complete, the reason is said", s.get("stage") == "rollback_incomplete" and "does not run" in s.get("errors", "") and kept, (s, kept))
+            ssh(real); again_said = ssh(LIB + "safe-apply rollback 2>&1; echo rc=$?", wait=200)
+        s = settle("idle", wait=150); got = again(ON); gone = ssh(P + " status"); ssh(real)
+        say("F12", name + (": complete by itself" if late else ": tried again without the fault: complete"), s.get("last") == "rolled_back boot" and not has() and gone.rstrip().endswith("missing=") and got == ON, (s, gone, got))
+    ssh("kill -STOP $(pidof nfqws2)"); said, ident = remove(); s = settle("pending", "idle"); got = ways()
+    say("F12", "handlers that hang are waited for: on trial, nothing is left", s.get("stage") == "pending" and got == OFF and not left(), (said[-300:], s, got, left()))
+    ssh("nft add table inet tproxy_mgr_res"); refused = confirm(ident)
+    say("F12", "the table is there again before the answer: not confirmed", "rc=0" not in refused and status().get("stage") == "pending", refused)
+    ssh("nft delete table inet tproxy_mgr_res"); boot(False); got = again(ON); s = status()
+    say("F12", "the router starts anew before the answer: the rules work again", got == ON and s.get("stage") == "idle", (got, s))
+    # The settings that are saved are gone; what works is the only copy.
+    had = saved()["lists"]
+    ssh("rm " + FILE); said, ident = remove(); s = settle("pending", "idle"); got = ways()
+    say("F12", "no saved settings, the console: on trial", ident and s.get("stage") == "pending" and got == OFF and not left(), (said[-300:], s, got, left()))
+    ssh(LIB + "safe-apply rollback"); settle("idle"); got = again(ON)
+    say("F12", "no saved settings: undone, there is no file again and the rules work", got == ON and "no" in ssh("[ -e %s ] || echo no" % FILE), got)
+    said, ident = remove(); settle("pending", "idle"); refused = confirm(ident); s = settle("idle"); got = ways(); now = saved()
+    say("F12", "no saved settings: confirmed, the lists that worked are saved, switched off, revision 1", "rc=0" in refused and s.get("last", "").startswith("confirmed") and got == OFF and not left() and now["lists"] == had and now["rev"] == 1 and now["enabled"] is False, (said[-300:], refused, s, got, now.get("rev")))
+    said, ident = remove(); say("F12", "removed once more: nothing to do, nothing is changed", said.startswith("off") and "rc=0" in said and not ident and saved() == now, said[-300:])
+    # Others are saved than those that work.
+    said, s = apply(c); other = saved(); other["rev"] = 9; other["lists"][3]["entries"] = ["full:other.example"]; put(FILE, other)
+    said, ident = remove(); s = settle("pending", "idle"); refused = confirm(ident); s = settle("idle"); now = saved(); got = ways()
+    say("F12", "others are saved: they stay, switched off, with the next revision", "rc=0" in refused and now["rev"] == 10 and now["enabled"] is False and now["lists"] == other["lists"] and got == OFF, (said[-300:], refused, now.get("rev"), got, now["lists"][3], other["lists"][3]))
+
+
 def f12():
     """P1-2: switched off after a restart of the router, when no mark of Xray is left."""
     def on():
@@ -1715,8 +1779,10 @@ def f12():
     page = """local v, safe = require("tproxy_manager.resource_view"), require("tproxy_manager.safe_apply")
 local c = require("tproxy_manager.resource_build").load(); c.enabled = false
 local r = v.act("prepare", c, {}, function(s) return s end); local t = r.ready and safe.prepared(); print(require("luci.jsonc").stringify(r)); if t then print("id=" .. t.id); safe.start(t.id) end"""
-    lists = lambda: json.loads(ssh("cat /etc/tproxy-manager/resources.json"))["lists"]
+    saved = lambda: json.loads(ssh("cat /etc/tproxy-manager/resources.json"))
+    lists = lambda: saved()["lists"]
     trust()
+    f12_refusals(on(), ways, ON, OFF, left, saved)
     for how in ("the page", "the console", "a switching off that was not confirmed", "the removal of the package with a config Xray refuses", "the removal of the package"):
         said, s = apply(on()); ensure.done = False; had = lists()
         got = started(ON)
@@ -1765,19 +1831,25 @@ def f14():
              "the table": ("nft list table inet tproxy_mgr_res > /tmp/t.nft; nft delete table inet tproxy_mgr_res", "nft -f /tmp/t.nft"),
              "the record": ("mv %s /tmp/applied" % D, "cp /tmp/applied " + D),
              "the process of the DNS": ("mv %s %s.off; kill $(sed -n 's/^pid //p' /var/run/tproxy-manager-resources/names)" % (names, names), "mv %s.off %s; /etc/init.d/tproxy-manager-resources start" % (names, names))}
-    lists = ["198.18.%d.0/24\n" % n for n in range(40)]; now = lambda: ssh("cat /etc/tproxy-manager/tproxy-manager.v4")
+    program = LIB + "resources"
+    parts["the process of the reserve"] = ("mv %s %s.off; kill $(pgrep -f '[r]esources watch')" % (program, program), "[ ! -e %s.off ] || mv %s.off %s; /etc/init.d/tproxy-manager-resources start" % (program, program, program))
+    gone_now = lambda: ssh("lua -e 'print(require(\"tproxy_manager.resource_build\").missing(true))'").strip()
+    lists = ["198.18.%d.0/24\n" % n for n in range(60)]; now = lambda: ssh("cat /etc/tproxy-manager/tproxy-manager.v4")
     for xray in ("with Xray", "with Xray stopped"):
         if xray != "with Xray": ssh("/etc/init.d/xray stop; sleep 1")
         for part, (gone, back) in parts.items():
             name = "%s, %s" % (part, xray)
             ident, said, s = tproxy_trial(lists.pop())
             ssh(gone); refused = ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % ident)
+            if "reserve" in part: lost = gone_now(); say("F14", name + ": only that is lost, the handler, the table and the DNS work", lost == "watch" and ssh("pidof nfqws2").strip() and ssh("pgrep -f '[r]esource-names'").strip(), lost)
             say("F14", name + ": confirmed at once: refused", s.get("stage") == "pending" and "rc=0" not in refused and status().get("stage") != "idle" , (said[-300:], s, refused))
             ssh(back); time.sleep(1)
             until(lambda: "rc=0" in ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % ident) or status().get("stage") == "idle", 15, 1); s = settle("idle")
             say("F14", name + ": back in time: confirmed", s.get("last", "").startswith("confirmed"), s)
             if part == "the process of the DNS": continue
             if part == "the handler": gone, back = "/etc/init.d/tproxy-manager-resources stop", "true"
+            # The way back needs the program: it is there again when that begins.
+            if "reserve" in part: gone += "; (while [ -e %s.off ]; do case $(%ssafe-apply status) in *rolling_back*) mv %s.off %s ;; esac; sleep 1; done) >/dev/null 2>&1 </dev/null &" % (program, LIB, program, program)
             kept = now(); ident, said, s = tproxy_trial(lists.pop()); begin = time.time(); was = s.get("stage")
             ssh(gone); s = settle("idle", wait=60); took = time.time() - begin; ssh(back)
             say("F14", name + ": it does not come back: undone after %.0f s, long before the time is over" % took, was == "pending" and s.get("last", "").startswith("rolled") and took < 60 and now() == kept, s)
@@ -1786,8 +1858,20 @@ def f14():
         say("F14", "the program of the handler is gone, %s: the return is not called complete, the reason is said" % xray, s.get("stage") == "rollback_incomplete" and "handler" in s.get("errors", ""), s)
         ssh(back); ssh(LIB + "safe-apply rollback"); s = settle("idle", wait=60)
         say("F14", "  the program is back: everything is as before the trial", s.get("stage") == "idle" and now() == kept and ssh(LIB + "resources status").startswith("on"), s)
-        if xray != "with Xray": say("F14", "Xray was not started by any of it", not ssh("pidof xray").strip())
-    ssh("/etc/init.d/xray start; sleep 2"); put("/etc/xray/05_routing.json", ROUTING)
+        if xray != "with Xray":
+            # The process of the reserve asks for Xray with "xray api": a short program of the same name, not the engine.
+            seen = ssh("for i in 1 2 3 4 5; do for p in $(pidof xray); do tr '\\000' ' ' < /proc/$p/cmdline; echo; done; sleep 1; done 2>/dev/null; netstat -lnp | grep 'xray\\|:61219 '; true").strip()
+            say("F14", "Xray was not started by any of it", not [x for x in seen.splitlines() if x.strip() and not re.match(r"(\S*/)?xray api ", x)], seen)
+    ssh("/etc/init.d/xray start; sleep 2")
+    watch = "$(pgrep -f '[r]esources watch')"; tell = lambda ident: ssh(LIB + "safe-apply confirm %s 2>&1; echo rc=$?" % ident)
+    ident, said, s = tproxy_trial(lists.pop()); ssh("kill " + watch); time.sleep(5); got = tell(ident); s = settle("idle")
+    say("F14", "the process of the reserve is started again by procd: confirmed", "rc=0" in got and s.get("last", "").startswith("confirmed"), (got, s))
+    ident, said, s = tproxy_trial(lists.pop()); time.sleep(12); between = (gone_now(), status().get("stage")); ssh("kill -STOP " + watch); lost = until(lambda: gone_now() == "watch_stuck", 30, 1); got = tell(ident); ssh("kill -CONT " + watch)
+    back = until(lambda: "rc=0" in tell(ident), 8, 1); s = settle("idle")
+    say("F14", "it works for a while: not taken for lost; it hangs: not confirmed; it goes on: confirmed", between == ("", "pending") and lost and "rc=0" not in got and back and s.get("last", "").startswith("confirmed"), (between, lost, got, s))
+    was = until(lambda: way("api.example", 68) == "split", 60, 1); ssh(parts["the handler"][0]); got = until(lambda: way("api.example", 68) == "remote", 30, 1)
+    say("F14", "after all that it still switches: the handler is lost, new connections take the reserve", was and got, (was, got)); ssh(parts["the handler"][1])
+    put("/etc/xray/05_routing.json", ROUTING)
 
 
 def f21():

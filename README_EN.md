@@ -258,7 +258,7 @@ The trial checks that the rules exist and that a running engine takes everything
 
 The rollback needs no writing to the flash: if it is full or has become read-only, the network still returns to the previous rules in time. A confirmation, on the contrary, counts only once it is written.
 
-If the previous settings could not be restored completely, the page says so and keeps the copies. Remove the cause, for example free some space, and press `Try again`. The same from a console:
+If the previous settings could not be restored completely, the page says so and keeps the copies. It does the same when the service of the resource rules did not start or could not be put back into autostart; after a reboot TPROXY works with the previous settings meanwhile. After a reboot the router does not wait for the process that switches rules to their reserve, but the copies stay until it works; if it did not start, the rollback counts as incomplete. Remove the cause, for example free some space, and press `Try again`. The same from a console:
 
 ```sh
 /usr/libexec/tproxy-manager/safe-apply status
@@ -352,6 +352,8 @@ Xray 26.12.22 rejects the former outbound form (`settings.vnext` of VLESS and VM
 Before an update or a rollback the new version checks the whole config directory. If the former version accepts it and the new one does not, nothing changes and the page shows the reason. After the swap the config is checked again, Xray is restarted, and the package waits up to 60 seconds for the new process to accept connections. On any error the former binary and file come back, Xray is started on them again, and the page shows the reason. While Xray is stopped, a config that was already broken does not block the change, but the message warns about it. If Xray is running and the config on disk is already broken, the version is not changed: Xray would not come up after the restart.
 
 When there is no space for a second binary next to the running one, the engine is stopped before the replacement: a removed file keeps its space until its process ends. The proxy is unavailable while the file is copied. If the new file still does not fit, the former one comes back and the engine is started on it. When another process runs the same binary, nothing changes and the page shows the process number. Updates and rollbacks of Mihomo and sing-box work the same way. If the replaced version could not become the copy for the next rollback, the message names the file it was kept in.
+
+Before an installation the version being replaced is copied to `/tmp`, so that you can go back to it. The earlier copy stays until the new one is written and checked. If there is no space for both copies or the copying fails, the installation is cancelled, and the running version, the earlier copy and its number do not change.
 
 If Xray was updated with `opkg` or `apk`, run `/usr/bin/tproxy-manager-xray-version.lua convert` or apply a link again. Details: [docs/en/vless2json.md](docs/en/vless2json.md#vless-form-and-the-xray-version).
 
@@ -949,6 +951,8 @@ A check asks over TCP only and says nothing about UDP (QUIC). If the rule and it
 
 The return to the profile is a separate setting. It happens after two successful checks and not earlier than after five minutes. Without it the page only says that the profile works again. If a failure follows two returns, the rule has to be returned by hand. A stop and start of the handler while the rule is in reserve after failed checks does not lift these conditions.
 
+Rules with a reserve are switched by a process of their own. While it does not run, hangs or has not taken the new rules yet, a [trial](#trial-with-an-automatic-rollback) cannot be confirmed. Once it works again the confirmation goes through; if it is missing for more than 10 seconds, the previous settings come back.
+
 The whole router sends no more than 12 requests in 15 minutes.
 
 `Check variants` looks for a way for one address: the proxy first for comparison, then the variants you allowed, up to the first that worked twice. It starts only after you agree that the resource may see the address of your provider. It keeps within 12 requests, a minute and 2 MiB, and changes no rules. Resources with the rule `Only through the proxy` get no direct checks. Addresses of the router and private addresses are refused.
@@ -976,6 +980,8 @@ The whole router sends no more than 12 requests in 15 minutes.
 ### Switching off
 
 Clear `Resource routing is on` and apply: the rules, the handlers and the Xray file are removed, the settings stay. From the console: `/usr/libexec/tproxy-manager/resources remove`. The command starts the same trial and prints its number; unless it is confirmed (`/usr/libexec/tproxy-manager/safe-apply confirm <number>`), the rules come back.
+
+A trial of switching off checks that nothing is left: the table and the rules, the handlers, the autostart and the Xray file. If something is, the page names it and the previous settings come back. When there are no saved settings, `resources remove` saves the lists that work now, switched off.
 
 The rules keep working over a package upgrade. Removing the package and `opkg install --force-reinstall` take them away and leave the settings file: after a new installation apply it on the tab again.
 
@@ -1140,7 +1146,7 @@ Suites in `tests/`:
 | `connection-journal.lua` | the connection journal: filter validation, the `nft` rules, parsing of the trace and of the three engine logs, grouping |
 | `engine-autostart.lua` | engine autostart: exactly one engine armed |
 | `engine-cache-store.lua` | the store of downloaded engine versions |
-| `engine-change.sh` | changing the Mihomo and sing-box version: the start check, the former version coming back, no space for a second binary, holding the Watchdog off, refusing a second change |
+| `engine-change.sh` | changing the Xray, Mihomo and sing-box version: the start check, keeping the earlier copy when something fails, the former version coming back, no space for a second binary, holding the Watchdog off, refusing a second change |
 | `engine-probe-routing.sh` | how links are probed for each engine |
 | `hardening-faults.sh` | bounded gzip decompression, list validators, raw-capture TTL, fail-closed sharing, private temp directories, the lifecycle lock |
 | `carry-listeners.lua` | ports and access carried over from a single-file profile: YAML spellings, refusing unclear ones, removed sing-box fields |
@@ -1162,7 +1168,7 @@ Suites in `tests/`:
 | `watchdog-ports.sh` | the ports of checks are not given to outgoing connections, entries of the user stay |
 | `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart, the ports and addresses the engine listens on |
 | `safe-apply-race.lua` | the executor and the confirmation reading the record of a trial at the same time, 50 cycles in a row |
-| `safe-apply-resources.lua` | a trial together with resource routing: saved and working settings, losing parts during the trial, switching off |
+| `safe-apply-resources.lua` | a trial together with resource routing: saved and working settings, losing parts during the trial, the process of the reserve, an incomplete switching off, switching off from the console |
 | `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
 | `subscription-links-owner.lua` | which of equal lines belongs to a subscription after changes in the editor and with the buttons, after equal blocks are deleted, after a change of the file past the page and in databases of earlier versions; 6000 random actions and 4000 random deletions are compared with a model |
 | `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page |

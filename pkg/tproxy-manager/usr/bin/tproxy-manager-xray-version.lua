@@ -622,9 +622,8 @@ local function replace_xray_binary(bin, unpacked, old_version, before)
 
   local have_old = file_exists(bin)
   if have_old then
-    local kept, why = engine_service.keep_copy(bin, BACKUP_FILE)
+    local kept, why = engine_service.keep_copy(bin, BACKUP_FILE, BACKUP_META, old_version)
     if not kept then return false, "not installed, unable to create temporary backup: " .. why end
-    if not write_file(BACKUP_META, old_version or "") then remove_path(BACKUP_META) end
   end
 
   -- Keep archives, extracted binary and rollback backup in /tmp. Overlay receives

@@ -248,9 +248,14 @@ function M.normalize(raw)
     one.on = item.on ~= false
     one.mode = M.MODES[item.mode] and item.mode or nil
     if not one.mode then wrong("mode", one.id) end
-    one.list, one.device = item.list, item.device ~= "" and item.device or nil
+    one.list = item.list
     if not lists[one.list] then wrong("no_list", one.id) end
-    if one.device and not devices[one.device] then wrong("no_device", one.id) end
+    -- No device is every device, so nothing but its absence may mean that.
+    if item.device ~= nil and item.device ~= "" then
+      if type(item.device) ~= "string" then refuse(one.id, "device", item.device)
+      elseif not devices[item.device] then wrong("no_device", one.id)
+      else one.device = item.device end
+    end
     one.proto = one_of(item, one.id, "proto", { "any", "tcp", "udp" }, "any")
     one.family = one_of(item, one.id, "family", { "any", 4, 6 }, "any")
     local test, comeback = switch(item, one.id, "test"), switch(item, one.id, "comeback")
@@ -544,6 +549,7 @@ function M.build(config, geo, need)
     policies = by_id(config.policies), order = M.ordered(config) }
   local lists = by_id(config.lists)
   for _, p in ipairs(model.order) do
+    if p.device ~= nil and not model.devices[p.device] then return nil, { { "no_device", p.id } } end
     if not model.lists[p.list] then
       local set, why, what = M.expand(lists, p.list, geo, need)
       if not set then return nil, { { why, p.list, what } } end

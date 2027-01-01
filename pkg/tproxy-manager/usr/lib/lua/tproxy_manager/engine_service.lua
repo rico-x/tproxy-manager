@@ -4,6 +4,7 @@
 -- An engine is { service = "/etc/init.d/...", label = "Xray", id = "xray" }.
 
 local jsonc = require "luci.jsonc"
+local fs = require "nixio.fs"
 
 local M = {}
 
@@ -203,22 +204,42 @@ end
 
 local function same(a, b) return exec_ok("cmp -s " .. shellescape(a) .. " " .. shellescape(b)) end
 
--- Copies the binary to where a rollback takes it from. What is there goes only when the new
--- copy is whole, or when both do not fit and the new one does without it. Returns true, or
--- false and why; the earlier copy is then still there.
-function M.keep_copy(bin, file)
-  local tmp = file .. ".new"
-  os.remove(tmp)
-  local need = M.size_kb(bin) + RESERVE_KB
-  local free = M.free_kb(file)
-  if file_exists(file) and free < need and free + M.size_kb(file) >= need then os.remove(file) end
-  local out = output("{ cp " .. shellescape(bin) .. " " .. shellescape(tmp) .. " && chmod 0755 " .. shellescape(tmp) .. "; } 2>&1; true")
-  if not same(bin, tmp) then
-    os.remove(tmp)
-    return false, out ~= "" and out:gsub("%s+$", "") or "the copy is not complete"
+-- Copies the binary to where a rollback takes it from, with its version next to it (meta).
+-- What is there goes only when the new copy is whole and takes its place in one step: it is
+-- never removed for space, or a failure after that would leave nothing to go back to.
+-- Returns true, or false and why; the earlier copy and its version are then still there.
+function M.keep_copy(bin, file, meta, version)
+  local tmp, note = file .. ".new", meta .. ".new"
+  local function refuse(why)
+    os.remove(tmp); os.remove(note)
+    return false, (tostring(why):gsub("%s+$", ""))
   end
-  local ok, why = os.rename(tmp, file)
-  if not ok then os.remove(tmp); return false, tostring(why) end
+  os.remove(tmp); os.remove(note)
+  -- An earlier attempt may have made this very copy: then nothing has to fit.
+  local whole = file_exists(file) and same(bin, file) and fs.stat(file, "modedec") == 755
+  if not whole then
+    local need, free = M.size_kb(bin), M.free_kb(file)
+    if free < need then
+      return refuse(string.format("not enough space in %s: need %d KB, available %d KB", file:match("^(.*)/"), need, free) ..
+        (file_exists(file) and ". The earlier copy " .. file .. " was kept; remove it only if a rollback to it is not needed" or ""))
+    end
+    local out = output("{ cp " .. shellescape(bin) .. " " .. shellescape(tmp) .. " && chmod 0755 " .. shellescape(tmp) .. "; } 2>&1; printf '\n%d' $?")
+    local text, rc = out:match("^%s*(.-)%s*\n(%d+)$")
+    if rc ~= "0" then return refuse(text and text ~= "" and text or "code " .. tostring(rc)) end
+    if not same(bin, tmp) then return refuse("the copy is not complete") end
+    if fs.stat(tmp, "modedec") ~= 755 then return refuse("the mode of the copy could not be set") end
+  end
+  local fh = io.open(note, "wb")
+  local written = fh and fh:write(version or "")
+  if fh then written = fh:close() and written end
+  if not written or read_file(note) ~= (version or "") or not fs.chmod(note, "0600") then return refuse("could not write " .. note) end
+  if not whole then
+    local inode = fs.stat(tmp, "ino")
+    local ok, why = os.rename(tmp, file)
+    if not ok or fs.stat(file, "ino") ~= inode then return refuse("could not replace " .. file .. ": " .. tostring(why)) end
+  end
+  -- The number of another version would be worse than none.
+  if not os.rename(note, meta) then os.remove(note); os.remove(meta) end
   return true
 end
 

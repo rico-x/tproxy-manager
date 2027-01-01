@@ -968,6 +968,9 @@ settings_trial_active() {
         [ -z "$_id" ] || [ "$_id" != "$(cat "$_txn/id" 2>/dev/null)" ] || _stage="$_now"
     fi
     case "$_stage" in ''|prepared|confirmed|rolled_back) return 1 ;; esac
+    # The settings are back, only the service of resource routing is not, and that may last:
+    # a server that fails has to be replaced meanwhile.
+    [ "$_stage $_reason" != "rollback_incomplete service" ] || return 1
     return 0
 }
 
