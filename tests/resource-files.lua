@@ -224,6 +224,39 @@ if not R.left then t("what is left is looked at", "no", "yes") else
   service_("true", "true"); sh("ln -sf x " .. B .. "/rc.d/S19service; kill -STOP " .. watch .. "; (while kill -0 " .. watch .. "; do sleep 1; done; exec " .. B .. "/bin2/resources watch) >/dev/null 2>&1 & echo $! > " .. B .. "/pid"); R.WATCH_AGAIN = 2
   applied(settings(nil, { rev = 5 })); local ok_, said_ = R.activate(reader, false); t("  a start ends one that hangs, and waits for the next", tostring(ok_) .. tostring(said_) .. R.missing(true), "truenil"); R.WATCH_STALE = stale
   sh("kill " .. utils.trim(read(B .. "/pid")) .. " " .. foreign .. "; nft delete table inet tproxy_mgr_res"); R.needs_watch = need
+
+  group("XRAY IS STARTED ANEW BY SOMEBODY ELSE")
+  -- The Watchdog, the user or procd: nothing of resource routing takes part. The handler is not
+  -- there, so the rule uses its reserve. Xray is a process and what it was told.
+  sh("mkdir -p " .. B .. "/bin3; rm -rf " .. B .. "/ram/*; mkdir -p " .. B .. "/ram/ask"); fs.remove(MARK)
+  local TOLD, NOW, READY = B .. "/told", B .. "/xray.pid", B .. "/ready"
+  write(B .. "/bin3/xray", "#!/bin/sh\necho \"$(cat " .. NOW .. ") $*\" >> " .. TOLD .. "\n[ -e " .. READY .. " ]\n"); fs.chmod(B .. "/bin3/xray", "755")
+  write(B .. "/bin2/resources", '#!/usr/bin/lua\nlocal n = require "nixio"; n.setenv("TPM_RESOURCES_DIR", "' .. R.DIR .. '"); n.setenv("PATH", "' .. B .. '/bin3:" .. n.getenv("PATH"))\nlocal e = require "tproxy_manager.engines"; e.current = function() return "xray" end\n' ..
+    'e.pids = function() n.signal(15, "ign"); local p = (require("nixio.fs").readfile("' .. NOW .. '") or ""):match("%d+"); return p and { p } or {} end\nlocal b = require "tproxy_manager.resource_build"; b.RAM, b.overlay_path = "' .. B .. '/ram", function() return "' .. OVERLAY .. '" end\nos.exit(require("tproxy_manager.resource_watch").run())\n')
+  local function xray() local p = process("xray", "run"); write(NOW, p .. "\n"); return p end
+  local function told(pid, seconds) -- the reserve was asked for from this very process
+    for __ = 1, seconds * 10 do for one_ in (read(TOLD) or ""):gmatch("[^\n]+") do if one_:find("^" .. pid .. " .*tpm%-res%-r1.* proxy$") then return true end end nixio.nanosleep(0, 100000000) end
+    return false
+  end
+  local function shown() local s_ = jsonc.parse(read(B .. "/ram/state.json") or "") or {}; local r_ = (s_.rules or {}).r1 or {}; return tostring(r_.way) .. " " .. tostring(r_.set) end
+  local function shows(want_, seconds) for __ = 1, seconds * 10 do if shown() == want_ then return want_ end nixio.nanosleep(0, 100000000) end return shown() end
+  local c_ = settings({ mode = "zapret_proxy", profile = "p1", early = false }, { rev = 7, profiles = { { id = "p1", name = "P", tcp = true, args = "--lua-desync=multisplit:pos=1" } } })
+  write(R.DIR .. "/applied.json", jsonc.stringify({ config = c_, numbers = { gen = 0, queues = { 61100 }, ports = {} }, pool = { "p1" }, engine = "xray", core = "x" }))
+  write(OVERLAY, '{"api":{"tag":"api","listen":"@tpm-test"},"routing":{"rules":[{"balancerTag":"tpm-res-r1"}]}}'); write(READY, "")
+  local first_ = xray(); fs.writefile(MARK, first_ .. " " .. utils.proc_starttime(first_) .. " x\n")
+  sh(B .. "/bin2/resources watch >" .. B .. "/watch.log 2>&1 & echo $! > " .. B .. "/pid"); watch = utils.trim(read(B .. "/pid"))
+  t("the reserve is asked for", tostring(told(first_, 20)) .. " " .. shows("reserve true", 14) .. (read(B .. "/watch.log") or ""), "true reserve true")
+  local second_ = xray(); sh("kill -9 " .. first_)
+  t("another Xray works: it is asked too", told(second_, 8), true)
+  fs.remove(READY); local third_ = xray(); sh("kill -9 " .. second_)
+  t("one that does not listen yet: asked, and not called done", tostring(told(third_, 8)) .. " " .. shows("reserve false", 14), "true reserve false")
+  write(READY, ""); t("  asked again until it answers", shows("reserve true", 14), "reserve true")
+  local quiet = #read(TOLD); nixio.nanosleep(6); t("  and not once more after that", #read(TOLD) - quiet, 0)
+  fs.remove(NOW); sh("kill -9 " .. third_); nixio.nanosleep(6); t("none works: nobody is asked", #read(TOLD) - quiet, 0)
+  local fourth_ = xray(); t("  and the next one is", told(fourth_, 8), true)
+  -- The library of ubus takes the signal that ends a process, and Xray is looked for with it.
+  sh("kill " .. watch .. " " .. fourth_); for __ = 1, 30 do if not utils.proc_starttime(watch) then break end nixio.nanosleep(0, 100000000) end
+  t("the process itself can still be ended", utils.proc_starttime(watch), nil); sh("kill -9 " .. watch .. " 2>/dev/null"); fs.remove(OVERLAY); fs.remove(MARK); fs.remove(R.DIR .. "/applied.json")
 end
 
 group("FOLLOWING ANOTHER ENGINE")

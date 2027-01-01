@@ -4550,3 +4550,9 @@ msgstr "не удалось вернуть прежнее содержимое %
 
 msgid "a check asks over TCP and says nothing about this rule, which is for UDP: it is not checked and does not change its way by itself, only when the handler stops"
 msgstr "проверка идёт по TCP и ничего не говорит об этом правиле для UDP: оно не проверяется и само меняет путь, только когда остановился обработчик"
+
+msgid "TPROXY starts as soon as its LAN interfaces are there: %s."
+msgstr "TPROXY запустится, как только появятся его интерфейсы LAN: %s."
+
+msgid "TPROXY did not start: %s"
+msgstr "TPROXY не запустился: %s"

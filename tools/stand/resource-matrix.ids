@@ -4,7 +4,7 @@ beside R10 10 10
 beside R18 6 6
 beside R19 1 1
 beside R20 6 6
-beside R21 7 7
+beside R21 9 9
 count R15 8 8
 count R16 3 3
 count R19 6 6
@@ -29,7 +29,7 @@ mihomo R32 1 1
 names N01 10 10
 names N02 14 14
 names R08 11 11
-off F12 49 49
+off F12 51 51
 package R01 3 3
 package R28 12 11
 packagem R01 3 3

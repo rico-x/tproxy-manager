@@ -290,4 +290,29 @@ check("the user can give it up", M.discard() and not M.active())
 reset(); t = trial(); wait_stage("pending"); reboot(); write(M.ROOT .. "/txn/1.before", "cut")
 check("a damaged copy is not written over the settings", not M.recover_locked() and read(CONFIG) ~= "cut" and M.status().errors:find("damaged", 1, true))
 
+--------------------------------------------------------------------------
+group("TPROXY was refused in the start of the router")
+--------------------------------------------------------------------------
+-- The list cannot be put back at first: a directory is in its place. Then TPROXY does not start.
+local function refused(autostart)
+  reset(); if autostart ~= false then write(B .. "/autostart", "") end
+  t = trial(); assert(wait_stage("pending"), M.status().stage); reboot(); sh("rm -rf " .. LIST .. "; mkdir " .. LIST)
+  assert(not M.recover_locked() and M.active() == "rollback_incomplete", M.active()); sh("rmdir " .. LIST)
+end
+local function rules() return applied_port() == "61219" and fs.stat(B .. "/net.state") ~= nil end
+local function over() local l = M.last(); return l and l.id == t.id and l.outcome == "rolled_back" and not M.active() end
+refused(); check("tried again: the files are back", M.rollback(t.id) and wait_stage("idle", 15) and untouched() and over(), M.status().stage .. " " .. tostring(M.status().errors))
+check("  and TPROXY works with them", rules(), tostring(applied_port()))
+refused(false); check("it is not in the autostart: complete, and it stays off", M.rollback(t.id) and wait_stage("idle", 15) and over() and not applied_port(), tostring(applied_port()))
+refused(); fault("boot"); M.rollback(t.id); sleep(0.5)
+check("it does not start: incomplete, the copies stay", wait_stage("rollback_incomplete", 15) and fs.stat(M.ROOT .. "/txn/manifest") and not over(), M.status().stage)
+check("  the reason is said", (M.status().errors or ""):find("TPROXY did not start: nft refused", 1, true), M.status().errors)
+M.rollback(t.id); sleep(0.5); check("  once more with the same fault: incomplete again", wait_stage("rollback_incomplete", 15) and not over(), M.status().stage)
+fault("boot", false); check("  once more without it: complete, and TPROXY works", M.rollback(t.id) and wait_stage("idle", 15) and over() and untouched() and rules(), M.status().stage .. " " .. tostring(applied_port()))
+refused(); fault("iface"); M.rollback(t.id)
+check("its interface is not there yet: complete, it waits as in the start of the system", wait_stage("idle", 15) and over() and fs.stat(B .. "/net.state.pending") ~= nil, M.status().stage)
+check("  and this is said", M.last() and (M.last().notes or ""):find("TPROXY waits for the LAN interfaces: br-lan", 1, true), M.last() and M.last().notes)
+refused(); local again, code_ = M.prepare(SPEC)
+check("another trial does not finish it in passing", not again and code_ == "active" and M.active() == "rollback_incomplete" and not over(), tostring(code_) .. " " .. tostring(M.active()))
+
 done()

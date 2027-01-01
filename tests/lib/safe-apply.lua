@@ -54,6 +54,7 @@ M.engine_running = function() return fs.stat("@/engine") ~= nil end
 M.missing = function() return (fs.readfile("@/missing") or ""), {} end
 M.launch = function() return not fs.stat("@/fault-launch") and os.execute("setsid @/runner run >>@/runner.log 2>&1 </dev/null &") == 0 end
 M.registered = function() return false end
+M.autostart = function() return fs.stat("@/autostart") ~= nil end
 -- As procd does it: the process of the service gets a signal.
 M.retire = function() os.execute("kill $(pgrep -f '@/[s]ettings.lua.*/safe-apply run *$') 2>/dev/null") end
 return M
@@ -70,6 +71,11 @@ case "$1" in
     [ ! -f @/fault-hang ] || [ "${TPM_MODEL##*/}" != candidate ] || { sleep 60; exit 1; }
     [ ! -f @/fault-start ] || [ "${TPM_MODEL##*/}" != candidate ] || { echo "error: nft refused"; exit 1; }
     [ ! -f @/fault-base ] || [ "${TPM_MODEL##*/}" != base ] || { echo "error: cannot restore"; exit 1; }
+    # From the settings on disk, as the start of the system does it.
+    [ -n "$TPM_MODEL" ] || {
+      [ ! -f @/fault-boot ] || { echo "error: nft refused"; exit 1; }
+      [ ! -f @/fault-iface ] || { [ -n "$TPM_TXN" ] && [ -z "$TPM_WAIT" ] || echo bypass > @/net.state.pending; echo "error: interface wg0 not found"; exit 1; }
+      rm -rf @/u @/model; mkdir -p @/u; cp @/config/tproxy-manager @/u/; TPM_UCI_DIR=@/u %s -q model @/model; TPM_MODEL=@/model; }
     rm -rf @/net.applied; cp -r "$TPM_MODEL" @/net.applied; cp @/needs @/net.applied/ 2>/dev/null; echo x > @/net.state
     [ ! -f @/fault-late ] || [ "${TPM_MODEL##*/}" != candidate ] || { echo "error: nft refused late"; exit 1; } ;;
   stop) rm -rf @/net.applied @/net.state ;;
@@ -77,7 +83,7 @@ case "$1" in
     [ -n "$TPM_MODEL" ] || { [ ! -d @/net.applied ]; exit; }
     cmp -s "$TPM_MODEL/params" @/net.applied/params || { echo "error: other rules"; exit 1; } ;;
 esac
-]]):gsub("@", B):format(BIN .. "/tproxy-manager.sh"))
+]]):gsub("@", B):format(BIN .. "/tproxy-manager.sh", BIN .. "/tproxy-manager.sh"))
 -- The service of resource routing as procd runs it: its process is started again a second after
 -- it has ended, unless "nowatch" is there. Faults: stop, disable, table, handler, enable, start,
 -- and dies: the handler ends at once.
@@ -122,7 +128,7 @@ local ORIGINAL = "config main 'main'\n\toption ifaces 'br-lan'\n\toption tproxy_
 local function fault(name, on) if on == false then os.remove(B .. "/fault-" .. name) else write(B .. "/fault-" .. name, "") end end
 local function reset(network)
   sh(("[ ! -s @/keeper ] || kill $(cat @/keeper) 2>/dev/null; kill -9 $(cat @/handler 2>/dev/null) $(pgrep -f '@/[r]esources-program watch') 2>/dev/null; rm -rf @/keeper @/handler @/real @/reserve @/nowatch @/watchwait @/window @/run @/core @/rc.d/*"):gsub("@", B))
-  sh("kill $(pgrep -f " .. B .. "/[s]ettings.lua) 2>/dev/null; rm -rf " .. B .. "/root " .. B .. "/ram " .. B .. "/net.* " .. B .. "/fault-* " .. B .. "/calls " .. B .. "/engine " .. B .. "/missing " .. B .. "/needs " .. B .. "/resources " .. B .. "/resources.json " .. B .. "/gone 2>/dev/null; nft delete table inet tproxy_mgr_res 2>/dev/null; rm -rf /var/lock/tproxy-manager/safe-apply.lock")
+  sh("kill $(pgrep -f " .. B .. "/[s]ettings.lua) 2>/dev/null; rm -rf " .. B .. "/root " .. B .. "/ram " .. B .. "/net.* " .. B .. "/fault-* " .. B .. "/calls " .. B .. "/engine " .. B .. "/missing " .. B .. "/needs " .. B .. "/resources " .. B .. "/resources.json " .. B .. "/gone " .. B .. "/autostart 2>/dev/null; nft delete table inet tproxy_mgr_res 2>/dev/null; rm -rf /var/lock/tproxy-manager/safe-apply.lock")
   write(B .. "/net.sh", NET_SH)
   sh("chmod +x " .. B .. "/net.sh; rm -rf " .. B .. "/lists/*")
   write(CONFIG, ORIGINAL); fs.chmod(CONFIG, "640")

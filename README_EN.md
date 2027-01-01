@@ -258,7 +258,7 @@ The trial checks that the rules exist and that a running engine takes everything
 
 The rollback needs no writing to the flash: if it is full or has become read-only, the network still returns to the previous rules in time. A confirmation, on the contrary, counts only once it is written.
 
-If the previous settings could not be restored completely, the page says so and keeps the copies. It does the same when the service of the resource rules did not start or could not be put back into autostart; after a reboot TPROXY works with the previous settings meanwhile. After a reboot the router does not wait for the process that switches rules to their reserve, but the copies stay until it works; if it did not start, the rollback counts as incomplete. Remove the cause, for example free some space, and press `Try again`. The same from a console:
+If the previous settings could not be restored completely, the page says so and keeps the copies. It does the same when the service of the resource rules did not start or could not be put back into autostart; after a reboot TPROXY works with the previous settings meanwhile. After a reboot the router does not wait for the process that switches rules to their reserve, but the copies stay until it works; if it did not start, the rollback counts as incomplete. If the files themselves could not be put back after a reboot, TPROXY does not start until they are there. Remove the cause, for example free some space, and press `Try again`: the files are put back, and TPROXY starts if it is in autostart. The same from a console:
 
 ```sh
 /usr/libexec/tproxy-manager/safe-apply status
@@ -951,7 +951,7 @@ A check asks over TCP only and says nothing about UDP (QUIC). If the rule and it
 
 The return to the profile is a separate setting. It happens after two successful checks and not earlier than after five minutes. Without it the page only says that the profile works again. If a failure follows two returns, the rule has to be returned by hand. A stop and start of the handler while the rule is in reserve after failed checks does not lift these conditions.
 
-Rules with a reserve are switched by a process of their own. While it does not run, hangs or has not taken the new rules yet, a [trial](#trial-with-an-automatic-rollback) cannot be confirmed. Once it works again the confirmation goes through; if it is missing for more than 10 seconds, the previous settings come back.
+Rules with a reserve are switched by a process of their own. While it does not run, hangs or has not taken the new rules yet, a [trial](#trial-with-an-automatic-rollback) cannot be confirmed. Once it works again the confirmation goes through; if it is missing for more than 10 seconds, the previous settings come back. After a restart of Xray, a crash included, it puts the rules that used their reserve back on it within a few seconds. Until then their new connections go with the profile, or are refused if the handler is stopped.
 
 The whole router sends no more than 12 requests in 15 minutes.
 
@@ -1166,7 +1166,7 @@ Suites in `tests/`:
 | `hot-switch.sh` | changing the server without a restart, with the real engines, also between protocols and with the old `03_outbounds.json`: what happens to open connections, the fallback to a restart, the API not being reachable from the LAN |
 | `engine-apply.sh` | the `Apply config` button: reading again or a restart, a rejected config, an engine that ends, a port that is gone or taken. The real engines with traffic are in `tools/stand/engine_apply.py` |
 | `watchdog-ports.sh` | the ports of checks are not given to outgoing connections, entries of the user stay |
-| `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart, the ports and addresses the engine listens on |
+| `safe-apply.lua` | the trial of the TPROXY settings: a save is all or nothing, confirmation, rollback by time and with failed writes, killed processes, a restart and the start of TPROXY after a repeated rollback, the ports and addresses the engine listens on |
 | `safe-apply-race.lua` | the executor and the confirmation reading the record of a trial at the same time, 50 cycles in a row |
 | `safe-apply-resources.lua` | a trial together with resource routing: saved and working settings, losing parts during the trial, the process of the reserve, an incomplete switching off, switching off from the console |
 | `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
@@ -1187,7 +1187,7 @@ Suites in `tests/`:
 | `resource-routing.lua` | resource routing: the model and the lists, priorities, the rules of the router and of Xray, building, applying and rollback. Decisions are compared with a model written separately |
 | `resource-stats.lua` | counting of traffic: every connection once, ways, the tunnel, windows of time, limits |
 | `resource-recovery.lua` | going to the reserve and back: thresholds, pauses, a stop of the handler, clock changes, the limit of requests |
-| `resource-files.lua` | the files of resource routing: reading the settings and refusals of the console, switching off, removing the package, another engine with failed writes, requests of the page |
+| `resource-files.lua` | the files of resource routing: reading the settings and refusals of the console, switching off, removing the package, another engine with failed writes, the reserve after a restart of Xray, requests of the page |
 | `dpi-stand.sh` | DPI bypass with the real `nfqws2`, Xray and NFQUEUE: checks and the working traffic. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:

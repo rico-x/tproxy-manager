@@ -922,6 +922,27 @@ local function xray_pid(get)
   table.sort(pids, function(x, y) return tonumber(x) < tonumber(y) end)
   return pids[1]
 end
+-- The Xray that works now, as "pid start", or "" without one. known: the answer before, which
+-- stays the same while that process lives; only then nothing but its own file is read.
+-- It is looked for in a child: a process that has asked ubus no longer ends by a signal.
+function M.core_now(get, known)
+  local pid, started = known:match("^(%d+) (%d+)$")
+  if pid and utils.proc_starttime(pid) == started then return known end
+  local from, to = nixio.pipe()
+  local child = from and nixio.fork()
+  if not child then if from then from:close(); to:close() end return "" end
+  if child == 0 then
+    from:close()
+    local ok, found = pcall(xray_pid, get)
+    to:write(ok and found or "")
+    os.exit(0)
+  end
+  to:close()
+  pid = (from:read(32) or ""):match("^%d+$")
+  from:close(); nixio.waitpid(child)
+  started = pid and utils.proc_starttime(pid)
+  return started and pid .. " " .. started or ""
+end
 function M.restart_core(get, had)
   local path = M.overlay_path(get)
   local want = fs.access(path) and M.md5(path) or "none"

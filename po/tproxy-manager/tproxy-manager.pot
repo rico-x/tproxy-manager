@@ -4466,3 +4466,9 @@ msgstr ""
 
 msgid "a check asks over TCP and says nothing about this rule, which is for UDP: it is not checked and does not change its way by itself, only when the handler stops"
 msgstr ""
+
+msgid "TPROXY starts as soon as its LAN interfaces are there: %s."
+msgstr ""
+
+msgid "TPROXY did not start: %s"
+msgstr ""

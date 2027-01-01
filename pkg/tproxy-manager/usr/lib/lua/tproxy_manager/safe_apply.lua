@@ -556,6 +556,10 @@ function M.readable(text, _)
     if a then return string.format(_("The nft table %s is used by someone else and is left as it is. The restored rules are in the table %s."), a, b) end
     a = line:match("^could not write (%S+), the record of what TPROXY creates$")
     if a then return string.format(_("Could not write %s, the record of the rules and routes that TPROXY creates."), a) end
+    a = line:match("^TPROXY waits for the LAN interfaces: (.+)$")
+    if a then return string.format(_("TPROXY starts as soon as its LAN interfaces are there: %s."), a) end
+    a = line:match("^TPROXY did not start: (.*)$")
+    if a then return string.format(_("TPROXY did not start: %s"), a) end
     return require("tproxy_manager.resource_text").parts(line, _)
   end):gsub("\n$", ""))
 end
@@ -692,7 +696,8 @@ end
 
 -- With the lock held: is the way free for a new change?
 local function free()
-  M.recover()
+  -- An incomplete way back is finished by rollback(), which also starts what waits for it.
+  if read_stage() ~= "rollback_incomplete" then M.recover() end
   if M.active() then return nil, "active" end
   if others_busy() then return nil, "others" end
   if not private(M.ROOT) or not private(M.RAM) then return nil, "space", M.ROOT end
@@ -1257,6 +1262,23 @@ local function restore_network(t, errors, notes)
   if rc ~= 0 then failed() end
 end
 
+-- Since the router has started, TPROXY was refused: the settings were not back. Now they are,
+-- and nothing else would start it before the next restart, with the traffic going past the
+-- proxy. As in the start of the system it may wait for an interface.
+function M.autostart() return engines.autostart_on("/etc/init.d/tproxy-manager") end
+local function start_refused(t, errors, notes)
+  if not M.autostart() then return end
+  local works = { TPM_MODEL = applied_dir() }
+  if network_on() and script("verify", works) == 0 then return end
+  local rc, out = script("start", { TPM_TXN = t.id, TPM_WAIT = "1" })
+  if rc ~= 0 and fs.stat(M.STATE .. ".pending") then
+    notes[#notes + 1] = "TPROXY waits for the LAN interfaces: " .. (disk_reader()("ifaces") or M.DEFAULTS.ifaces)
+    return
+  end
+  if rc == 0 or rc == 2 then rc, out = script("verify", works) end
+  if rc ~= 0 then for __, e in ipairs(errors_of(out)) do errors[#errors + 1] = "TPROXY did not start: " .. e end end
+end
+
 -- Child: previous rules, previous files, checks. Safe to repeat. The network goes first:
 -- nothing that is wrong with the files or with the flash may keep the trial working.
 function M.step_rollback()
@@ -1276,13 +1298,20 @@ function M.step_rollback()
   for __, e in ipairs(failed) do errors[#errors + 1] = e end
   for __, n in ipairs(kept) do notes[#notes + 1] = n end
   -- The files are back: what is wrong now is only the service, see rollback_incomplete.
-  code = restarted and #errors == 0 and "service" or "errors"
+  local back = restarted and #errors == 0
+  code = back and "service" or "errors"
   if routing then
     local ok
     -- After a reboot Xray has started with the addition that recover() had put back.
-    if restarted and routing.applied() and addition() == was then ok, reason = routing.start_again()
-    else ok, reason = routing.activate(disk_reader(), had, true) end
-    if not ok then errors[#errors + 1] = reason end
+    if restarted and routing.applied() and addition() == was then ok, why = routing.start_again()
+    else ok, why = routing.activate(disk_reader(), had, true) end
+    if not ok then errors[#errors + 1] = why end
+  end
+  -- With "service" it was not refused, and the start of the system may still be on its way to it.
+  if back and reason ~= "service" then
+    local before = #errors
+    start_refused(t, errors, notes)
+    if #errors > before then code = "errors" end
   end
   if #errors > 0 then return result(false, code, table.concat(errors, "\n")) end
   return result(true, nil, table.concat(notes, "\n"))

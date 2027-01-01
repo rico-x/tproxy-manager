@@ -462,9 +462,10 @@ function M.run()
         w.handlers[k], w.dirty = there, true
       end
     end
-    -- Xray has started anew: it knows nothing of what was said to the earlier one.
-    local core = w.engine == "xray" and read("/var/run/tproxy-manager-resources.core"):match("^%d+ %S+") or ""
-    if core ~= pid then
+    -- Xray has started anew, whoever did it: the Watchdog, the user, or procd after a crash.
+    -- It knows nothing of what was said to the earlier one. Without any there is nobody to tell.
+    local core = w.engine == "xray" and build.core_now(w.get, pid or "") or ""
+    if core ~= "" and core ~= pid then
       if pid then for _, one in pairs(w.rules) do if one.balancer then one.set = nil end end end
       pid = core
     end

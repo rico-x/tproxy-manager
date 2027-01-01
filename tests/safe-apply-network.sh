@@ -114,6 +114,25 @@ $S -q start; ok "the first start" $?
 is "undoes it before reading the settings" "$(uci -q get tproxy-manager.main.tproxy_port)" 61777
 nft list ruleset | grep -q 61777 && ! nft list ruleset | grep -q 61888; ok "and never runs the unconfirmed ones" $?
 
+group "TPROXY was refused in the start of the router"
+L=/etc/tproxy-manager/tproxy-manager.v4; I=/etc/init.d/tproxy-manager; $I enabled; auto=$?; $I enable
+[ ! -e $L ] || cp -p $L $T/v4; echo 192.0.2.0/24 > $L
+# The list cannot be put back at first: a directory is in its place.
+refused(){
+  $S -q start; cp $L $T/list
+  is "trial" "$(do_lua 'trial({},{key="bypass_v4_file",path="'$L'",text="203.0.113.0/24\n"})')" "pending		"
+  kill -9 "$(cut -d' ' -f1 /var/run/tproxy-manager.safe-apply/runner)"; TPM_TXN="$(cat $X/id)" $S -q stop >/dev/null 2>&1; echo other > $X/boot
+  rm -f $L; mkdir $L; $S -q start >/dev/null 2>&1; rc=$?; rmdir $L
+  is "  TPROXY is refused" "$rc $(cat $X/stage) $(nft list table inet tp_mgr >/dev/null 2>&1 && echo rules)" "3 rollback_incomplete boot "
+}
+X=/etc/tproxy-manager/.safe-apply/txn
+refused; again; ok "tried again: complete" $?; cmp -s $L $T/list; ok "  the list is back" $?
+nft list table inet tp_mgr 2>/dev/null | grep -q 'tproxy ip to' && nft list ruleset | grep -q 192.0.2.0/24 && ! nft list ruleset | grep -q 203.0.113.0/24; ok "  and TPROXY works with it" $? "$(nft list tables)"
+$S -q stop; refused; $I disable; again; ok "it is not in the autostart: complete" $?; ! nft list table inet tp_mgr >/dev/null 2>&1; ok "  and it stays off" $?
+$I enable; refused; u ifaces "br-lan wg-late"; again; ok "its interface is not there yet: complete" $?
+[ -f $RUN.state.pending ]; ok "  and it waits for it, as in the start of the system" $? "$(ls $RUN*)"
+u ifaces br-lan; rm -f $RUN.state.pending $L; [ $auto = 0 ] || $I disable; [ ! -e $T/v4 ] || mv $T/v4 $L
+
 group "only the service of resource routing is not back"
 X=/etc/tproxy-manager/.safe-apply/txn; mkdir -p $X; echo 0123abcd > $X/id; cat /proc/sys/kernel/random/boot_id > $X/boot
 eval "$(sed -n '/^settings_trial_active() {/,/^}/p' /usr/libexec/tproxy-manager/watchdog/common.sh)"

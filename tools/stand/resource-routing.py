@@ -809,6 +809,11 @@ def r21():
     say("R21", "nothing of both went out unprocessed", all(r["way"] == "split" for r in bare) and all(r["way"] == "split" for r in w.leaks("media.example")), bare[:3])
     st = until(lambda: (ram("state.json") or {}).get("rules", {}).get("r5", {}).get("way") == "reserve", 15)
     say("R21", "and the page is told", st, ram("state.json"))
+    # Xray forgets the reserve with its process, whoever has ended it.
+    for name, how in (("restarted by its service", "/etc/init.d/xray restart"), ("killed", "kill -9 $(pidof xray)")):
+        old = ssh("pidof xray").strip(); ssh(how); new = until(lambda: (lambda p: p if p and p != old else None)(ssh("pidof xray").strip()), 30, 0.2); begin = time.time()
+        got = until(lambda: way("api.example", 68) == "remote", 20, 0.2); took = time.time() - begin
+        say("R21", "Xray is %s: the reserve works again after %.1f s" % (name, took), new and got and took < 10, (old, new, ram("state.json")))
     ssh("mv /opt/zapret2/nfq2/nfqws2.off /opt/zapret2/nfq2/nfqws2")
     ssh("/etc/init.d/tproxy-manager-resources start")
     begin = time.time()
@@ -1732,6 +1737,12 @@ def f12_refusals(c, ways, ON, OFF, left, saved):
             say("F12", name + ": the return is not complete, the copies stay, TPROXY works", s.get("stage") == "rollback_incomplete" and word in s.get("errors", "") and kept and safe == "remote", (said[-200:], s, kept, safe))
             ssh(real); again_said = ssh(LIB + "safe-apply rollback 2>&1; echo rc=$?", wait=200); s = settle("idle"); got = again(ON); link = ssh("ls /etc/rc.d | grep -c S..tproxy-manager-resources").strip()
             say("F12", name + ": tried again without the fault: everything works", "rc=0" in again_said and s.get("last", "").startswith("rolled_back") and got == ON and link == "1", (again_said[-300:], s, got, link))
+    # The settings cannot be put back in the start of the router: a directory is in the place of a file. TPROXY is refused.
+    said, ident = remove(); settle("pending", "idle"); ssh("rm %s; mkdir %s" % (FILE, FILE)); boot(False); s = settle("rollback_incomplete", wait=60)
+    ssh("until pidof xray >/dev/null; do sleep 1; done; sleep 5"); off = ssh("nft list tables").find("tp_mgr") < 0
+    say("F12", "the settings are not back, the router starts anew: the copies stay, TPROXY is refused", s.get("stage") == "rollback_incomplete" and off, (said[-200:], s, off))
+    ssh("rmdir " + FILE); again_said = ssh(LIB + "safe-apply rollback 2>&1; echo rc=$?", wait=200); s = settle("idle"); got, safe = again(ON), way("protected.example", 80)
+    say("F12", "the settings are not back: tried again without the fault: TPROXY and the rules work", "rc=0" in again_said and s.get("last") == "rolled_back retry" and got == ON and safe == "remote", (again_said[-300:], s, got, safe))
     # The start of the router does not wait for the process that uses the reserve, but nothing is over without it.
     P = "/usr/libexec/tproxy-manager/resources"; stub = "cp %s /root/prog; sed -i '2i if arg[1] == \"watch\" then %%s end' %s" % (P, P); real = "cp /root/prog %s" % P
     has = lambda: ssh("[ -s /etc/tproxy-manager/.safe-apply/txn/manifest ] && echo kept").strip()

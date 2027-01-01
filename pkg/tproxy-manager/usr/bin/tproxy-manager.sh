@@ -1811,8 +1811,9 @@ start(){
   validate_tports    # (п.8)
   # Полная проверка входных данных ДО любых изменений сети.
   if ! validate_ifaces; then
-    # Проба не ждёт: отменённое не должно запуститься само.
-    [ -z "${TPM_TXN:-}" ] || exit 1
+    # Проба не ждёт: отменённое не должно запуститься само. Возвращённые после перезагрузки
+    # настройки ждут, как при загрузке.
+    [ -z "${TPM_TXN:-}" ] || [ -n "${TPM_WAIT:-}" ] || exit 1
     # Интерфейс может подняться позже (wg0, tun0): hotplug повторит запуск.
     echo "$MODE" > "$PENDING_FILE" 2>/dev/null || true
     log "start postponed until the LAN interfaces appear: $LAN_IFACES"
