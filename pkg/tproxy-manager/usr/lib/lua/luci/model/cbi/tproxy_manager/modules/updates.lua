@@ -9,18 +9,17 @@ local disp  = require "luci.dispatcher"
 local xml   = require "luci.xml"
 local jsonc = require "luci.jsonc"
 local utils = require "luci.model.cbi.tproxy_manager.utils"
+local geo   = require "tproxy_manager.geo_update"
 local _ = require "luci.model.cbi.tproxy_manager.i18n"
 
 local pcdata = xml.pcdata
 
 -- Internal paths/constants for this module.
-local BASE_DIR     = "/etc/tproxy-manager"
-local GEO_CFG      = BASE_DIR .. "/geo-sources.conf"
-local GEO_SCRIPT   = "/usr/bin/tproxy-manager-geo-update.sh"
-local GEO_FETCH    = "/usr/libexec/tproxy-manager/geo-fetch"
+local GEO_CFG      = geo.CONFIG
+local GEO_SCRIPT   = geo.SCRIPT
+local GEO_FETCH    = geo.FETCH
 local CRON_FILE    = "/etc/crontabs/root"
-local CRON_TAG     = "# tproxy-manager-geo-update"
-local SYSLOG_TAG   = "tproxy-manager-geoip-update"
+local CRON_TAG     = geo.CRON_TAG
 
 -- ---------- File helpers ----------
 local read_file = utils.read_file
@@ -60,38 +59,14 @@ local function shellescape(s)
   return utils.shellescape(s)
 end
 
-local function log_sys(msg)
-  sys.exec(string.format("logger -t %s %s", SYSLOG_TAG, shellescape(msg or "")))
-end
-
--- is_safe_geo_url: only allow http(s), reject schemes like file://
--- (otherwise fetch_to could be made to copy an arbitrary local file —
--- SSRF/LFI via curl/wget). Also reject whitespace/quotes/shell special
--- characters as defense-in-depth (shellescape() already makes this safe,
--- this is just a second line of defense).
-local function is_safe_geo_url(url)
-  url = tostring(url or "")
-  return url:match("^https?://[^%s\"'`$]+$") ~= nil
-end
-
--- is_safe_geo_dest: an absolute path without directory traversal ("..").
-local function is_safe_geo_dest(dest)
-  return utils.is_abs_path(dest)
-end
-
--- dq_escape: escaping for substitution inside DOUBLE quotes in the
--- generated shell script (used only for log message text — the actual
--- command arguments go through shellescape()/single quotes).
-local function dq_escape(s)
-  return (tostring(s or ""):gsub('([\\"$`])', '\\%1'))
-end
+local log_sys = geo.log
 
 local function fetch_to(url, dest)
-  if not is_safe_geo_url(url) then
+  if not geo.safe_url(url) then
     log_sys(string.format("FAIL: unsafe url rejected: %s", url or ""))
     return false
   end
-  if not is_safe_geo_dest(dest) then
+  if not geo.safe_dest(dest) then
     log_sys(string.format("FAIL: unsafe dest rejected: %s", dest or ""))
     return false
   end
@@ -153,70 +128,12 @@ local function current_cron_spec()
   return ""
 end
 
-local function cron_named_value(token, field_type)
-  local names = nil
-  if field_type == "month" then
-    names = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
-  elseif field_type == "dow" then
-    names = { sun = 0, mon = 1, tue = 2, wed = 3, thu = 4, fri = 5, sat = 6 }
-  end
-  if not names then return tonumber(token) end
-  local lower = tostring(token or ""):lower()
-  return names[lower] or tonumber(lower)
-end
-
-local function cron_validate_atom(atom, min_value, max_value, field_type)
-  local value = cron_named_value(atom, field_type)
-  return value ~= nil and value >= min_value and value <= max_value
-end
-
-local function cron_validate_base(base, min_value, max_value, field_type)
-  if base == "*" then return true end
-  if base:match("^[^%-]+%-.+$") then
-    local left, right = base:match("^([^%-]+)%-(.+)$")
-    local lv = cron_named_value(left, field_type)
-    local rv = cron_named_value(right, field_type)
-    return lv ~= nil and rv ~= nil and lv >= min_value and rv <= max_value and lv <= rv
-  end
-  return cron_validate_atom(base, min_value, max_value, field_type)
-end
-
-local function cron_validate_field(value, min_value, max_value, field_type)
-  value = tostring(value or "")
-  if value == "" or not value:match("^[%w%*/,%-]+$") then return false end
-  for token in (value .. ","):gmatch("([^,]+),") do
-    local base, step = token, nil
-    if token:find("/", 1, true) then
-      base, step = token:match("^(.-)/(%d+)$")
-      if not base or not step or tonumber(step) < 1 then return false end
-    end
-    if not cron_validate_base(base, min_value, max_value, field_type) then
-      return false
-    end
-  end
-  return true
-end
-
 local function validate_cron_spec(spec)
-  spec = utils.trim(spec):gsub("%s+", " ")
-  local fields = {}
-  for part in spec:gmatch("%S+") do fields[#fields + 1] = part end
-  if #fields ~= 5 then
-    return nil, _("Invalid cron expression: 5 fields are required (min hour dom month dow).")
-  end
-  local validators = {
-    { min = 0, max = 59,  field = "min",   label = _("minutes") },
-    { min = 0, max = 23,  field = "hour",  label = _("hours") },
-    { min = 1, max = 31,  field = "dom",   label = _("day of month") },
-    { min = 1, max = 12,  field = "month", label = _("month") },
-    { min = 0, max = 7,   field = "dow",   label = _("day of week") },
-  }
-  for i, meta in ipairs(validators) do
-    if not cron_validate_field(fields[i], meta.min, meta.max, meta.field) then
-      return nil, _("Invalid cron field:").." " .. meta.label .. " (" .. tostring(fields[i]) .. ")"
-    end
-  end
-  return table.concat(fields, " ")
+  local clean, bad, value = geo.cron_spec(spec)
+  if clean then return clean end
+  if not bad then return nil, _("Invalid cron expression: 5 fields are required (min hour dom month dow).") end
+  local labels = { min = _("minutes"), hour = _("hours"), dom = _("day of month"), month = _("month"), dow = _("day of week") }
+  return nil, _("Invalid cron field:") .. " " .. labels[bad] .. " (" .. value .. ")"
 end
 
 local function cron_spec_human(spec)
@@ -266,92 +183,15 @@ local function cron_spec_human(spec)
 end
 
 -- ---------- GEO config ----------
-local function normalize_rows(data)
-  local out = {}
-  for __, it in ipairs(data) do
-    if type(it) == "table" and it.dest then
-      out[#out+1] = {
-        name = tostring(it.name or ""),
-        url  = tostring(it.url  or ""),
-        dest = tostring(it.dest)
-      }
-    end
-  end
-  return out
-end
-
 local function load_geo_cfg()
   local raw = read_file(GEO_CFG)
   local data, err = parse_jsonc_or_error(raw)
   if not data then return {}, err end
-  return normalize_rows(data)
+  return geo.rows(data)
 end
 
 local function save_geo_cfg(rows)
   return write_json_file(GEO_CFG, rows)
-end
-
-local function write_geo_script(rows)
-  local lines = {
-    "#!/bin/sh",
-    "# Autogenerated updater for GEO files (list in " .. GEO_CFG .. ")",
-    "set -e",
-    -- The lock used to sit at a fixed path in world-writable /tmp, where any
-    -- local user could pre-create it (denying the updater its lock forever) or
-    -- point it at another file for this root script to open. It now lives in a
-    -- root-only 0700 directory that the script creates and validates itself.
-    "LOCK_ROOT=\"/var/lock/tproxy-manager\"",
-    "mkdir -m 0700 \"$LOCK_ROOT\" 2>/dev/null || :",
-    "case \"$(ls -ldn \"$LOCK_ROOT\" 2>/dev/null | awk '{print $1\" \"$3}')\" in",
-    "  \"drwx------ 0\") : ;;",
-    "  *) logger -t " .. SYSLOG_TAG .. " \"ABORT: unsafe lock directory $LOCK_ROOT\"; exit 1 ;;",
-    "esac",
-    "LOCK=\"$LOCK_ROOT/geo-update.lock\"",
-    "if command -v flock >/dev/null 2>&1; then",
-    "  exec 9>\"$LOCK\"",
-    "  if ! flock -n 9; then logger -t " .. SYSLOG_TAG .. " \"SKIP: already running\"; exit 0; fi",
-    "else",
-    "  ( set -o noclobber; : >\"$LOCK\" ) 2>/dev/null || { logger -t " .. SYSLOG_TAG .. " \"SKIP: already running\"; exit 0; }",
-    "  trap 'rm -f \"$LOCK\"' EXIT INT TERM",
-    "fi",
-    "logger -t " .. SYSLOG_TAG .. " \"starting update\""
-  }
-  for __, r in ipairs(rows or {}) do
-    if r.url and r.url ~= "" and r.dest and r.dest ~= "" then
-      -- Skip entries with an invalid url/dest (in case they ended up in
-      -- geo-sources.conf bypassing UI validation, e.g. via the "raw JSON"
-      -- editor) — never embed them into the executable script at all.
-      if not is_safe_geo_url(r.url) then
-        log_sys(string.format("SKIP (write_geo_script): unsafe url: %s", r.url))
-      elseif not is_safe_geo_dest(r.dest) then
-        log_sys(string.format("SKIP (write_geo_script): unsafe dest: %s", r.dest))
-      else
-        -- shellescape() wraps the value in single quotes and correctly
-        -- escapes embedded single quotes/backticks/$()/newlines — unlike the
-        -- previous manual gsub('"','\\"'), which did not protect against
-        -- command substitution inside double quotes.
-        local q_url   = shellescape(r.url)
-        local q_dest  = shellescape(r.dest)
-        local q_name  = shellescape(r.name or "")
-        local dq_url  = dq_escape(r.url)
-        local dq_dest = dq_escape(r.dest)
-        lines[#lines+1] = string.format([[
-: %s
-if err="$(%s %s %s 2>&1)"; then
-  logger -t %s "OK: %s -> %s"
-else
-  logger -t %s "FAIL: %s: $err"
-fi
-]], q_name, GEO_FETCH, q_url, q_dest, SYSLOG_TAG, dq_url, dq_dest, SYSLOG_TAG, dq_url)
-      end
-    end
-  end
-  local wrote, wwhy = write_file(GEO_SCRIPT, table.concat(lines, "\n") .. "\n")
-  if not wrote and wwhy ~= "permissions" then return false end
-  -- The updater must stay executable; it is invoked by cron, not sourced.
-  if sys.call(string.format("chmod +x %s", shellescape(GEO_SCRIPT))) ~= 0 then return false end
-  if wrote then return true end
-  return true, "permissions"
 end
 
 -- geo_persist: the source list and the generated updater are one unit — the
@@ -400,7 +240,7 @@ local function geo_persist(rows)
     return false
   end
 
-  local wrote, wwhy = write_geo_script(rows)
+  local wrote, wwhy = geo.write_script(rows)
   if not wrote then
     -- The rollback is verified, not assumed: each file is written back from
     -- its on-disk copy and re-read to confirm content and mode. An
@@ -674,9 +514,9 @@ table.geo-table .geo-act .cbi-button{margin-bottom:2px}
       local dest = (http.formvalue("add_dest") or ""):gsub("^%s+",""):gsub("%s+$","")
       if dest == "" then
         set_err(_("Destination path (dest) is required.")); set_info(nil)
-      elseif not is_safe_geo_dest(dest) then
+      elseif not geo.safe_dest(dest) then
         set_err(_("Destination path (dest) must be an absolute path without \"..\".")); set_info(nil)
-      elseif url ~= "" and not is_safe_geo_url(url) then
+      elseif url ~= "" and not geo.safe_url(url) then
         set_err(_("Source URL must start with http:// or https://.")); set_info(nil)
       else
         rows[#rows+1] = { name = name, url = url, dest = dest }
@@ -753,9 +593,9 @@ table.geo-table .geo-act .cbi-button{margin-bottom:2px}
         local edit_err = nil
         if dest == "" then
           edit_err = _("Destination path (dest) is required.")
-        elseif not is_safe_geo_dest(dest) then
+        elseif not geo.safe_dest(dest) then
           edit_err = _("Destination path (dest) must be an absolute path without \"..\".")
-        elseif url ~= "" and not is_safe_geo_url(url) then
+        elseif url ~= "" and not geo.safe_url(url) then
           edit_err = _("Source URL must start with http:// or https://.")
         end
         if edit_err then
@@ -803,7 +643,7 @@ table.geo-table .geo-act .cbi-button{margin-bottom:2px}
         set_info(nil)
         redirect_here("updates"); return m
       end
-      local rows = normalize_rows(data)
+      local rows = geo.rows(data)
       local ok, why, detail, sdir = geo_persist(rows)
       report_geo(ctx, ok, why, _("Source list saved"), detail, sdir)
       redirect_here("updates"); return m
@@ -815,7 +655,7 @@ table.geo-table .geo-act .cbi-button{margin-bottom:2px}
         set_err(_("GEO list was not parsed:").." " .. err); set_info(nil)
         redirect_here("updates"); return m
       end
-      local wrote, wwhy = write_geo_script(rows)
+      local wrote, wwhy = geo.write_script(rows)
       report_geo(ctx, wrote, wwhy, _("Update script recreated"))
       redirect_here("updates"); return m
     end
@@ -835,7 +675,7 @@ table.geo-table .geo-act .cbi-button{margin-bottom:2px}
         -- The script has to exist before the schedule points at it: a cron
         -- entry installed alongside a failed script write is a job that fails
         -- silently every night.
-        local wrote, wwhy = write_geo_script(rows)
+        local wrote, wwhy = geo.write_script(rows)
         if not wrote then
           set_info(nil); set_err(_("Failed to save settings."))
         else

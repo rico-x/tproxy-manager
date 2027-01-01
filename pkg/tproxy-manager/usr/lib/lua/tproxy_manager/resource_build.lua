@@ -551,8 +551,8 @@ function M.generate(config, get, list, stay)
   local tmp = utils.private_dir("/tmp", "tpm-resources")
   if tmp then
     -- The part for TPROXY is checked by its own script, with the rest of that table.
-    fs.writefile(tmp .. "/table.nft", table_)
-    local said = sys.exec("nft --check -f " .. quote(tmp .. "/table.nft") .. " 2>&1")
+    local said = utils.write_whole(tmp .. "/table.nft", table_) and sys.exec("nft --check -f " .. quote(tmp .. "/table.nft") .. " 2>&1")
+      or "Error: no space for a temporary file in /tmp"
     drop_dir(tmp)
     if said:find("Error", 1, true) then return nil, { { "nft_refused", nil, said:match("[^\n]*Error[^\n]*") } } end
   end

@@ -346,6 +346,22 @@ local balanced = { api = "x", rules = { r1 = { balancer = true, balancer_udp = "
 for way, want_ in pairs({ ["reserve-tcp"] = "tpm-res-r1 proxy,tpm-res-r1-udp back", reserve = "tpm-res-r1 proxy,tpm-res-r1-udp proxy", profile = "tpm-res-r1 back,tpm-res-r1-udp back" }) do
   said_ = {}; W._switch(balanced, "r1", way); table.sort(said_); t("Xray is told: " .. way, table.concat(said_, ","), want_)
 end
+do -- a rule answered before TPROXY: nft gets a file
+  local early, ran = { table = "tproxy_mgr_res", numbers = { slot = {} }, rules = { r1 = { state = {}, p = { id = "r1", early = true, mode = "profile" }, slot = 1, nets = { [4] = {}, [6] = {} } } } }, 0
+  local compile = require "tproxy_manager.resource_compile"
+  local body, full, writefile = compile.early_body, false, fs.writefile
+  compile.early_body = function(_, _, _, way) return { way and "counter accept" or "counter drop" } end
+  sys.call = function(c) if c:match("^nft ") then ran = ran + 1; said_ = read(c:match("nft %-f '?([^' ]+)")) end return 0 end
+  fs.writefile = function(path, data) if full and path:match("way%.nft") then return nil, 28, "No space left on device" end return writefile(path, data) end
+  t("the way is changed with the rules for it", tostring(W._switch(early, "r1", "profile")) .. ran .. tostring(said_:find("counter drop", 1, true) ~= nil), "true1true")
+  full = true; local did = W._switch(early, "r1", "reserve")
+  t("the rules could not be written: the earlier file is not applied", tostring(did) .. ran, "false1")
+  fs.writefile = function(path, data) if path:match("way%.nft") then writefile(path, data:sub(1, 12)); return 12 end return writefile(path, data) end
+  did = W._switch(early, "r1", "reserve"); t("nor a part of the new one", tostring(did) .. ran, "false1")
+  fs.writefile = writefile; did = W._switch(early, "r1", "reserve")
+  t("with space again it is changed", tostring(did) .. ran .. tostring(said_:find("counter accept", 1, true) ~= nil), "true2true")
+  compile.early_body = body
+end
 sys.call = call
 
 sh("rm -rf " .. B .. "; nft delete table inet tproxy_mgr_res 2>/dev/null; rm -f " .. MARK)

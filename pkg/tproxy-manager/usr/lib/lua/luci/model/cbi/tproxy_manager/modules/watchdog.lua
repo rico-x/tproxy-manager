@@ -11,6 +11,7 @@ local utils = require "luci.model.cbi.tproxy_manager.utils"
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local share = require "tproxy_manager.subscription_share"
 local proxy_links = require "tproxy_manager.proxy_links"
+local subscription_db = require "tproxy_manager.subscription_db"
 local subscription_links = require "tproxy_manager.subscription_links"
 local list = require "luci.model.cbi.tproxy_manager.modules.watchdog_links"
 local scan_progress = require "tproxy_manager.scan_progress"
@@ -99,13 +100,12 @@ local function run_subscription_command(args, lock_pid)
   return run_cmd_capture(table.concat(parts, " "))
 end
 
-local read_subscription_db, normalize_subscription_db = list.read_subscription_db, list.normalize_subscription_db
 local subscription_sources_for_hash = list.sources
 
 -- Returns the writer's tri-state so callers can distinguish "not written"
 -- from "written but mode not set" instead of always claiming success.
 local function write_subscription_db(path, db)
-  return write_file(path, jsonc.stringify(normalize_subscription_db(db), true) .. "\n")
+  return write_file(path, jsonc.stringify(subscription_db.normalize(db), true) .. "\n")
 end
 
 -- The list and the record of which of its lines belong to subscriptions change together.
@@ -114,11 +114,15 @@ end
 -- whether the list is the new one; if not, the database is put back.
 local function write_with_db(path, db, changed, write)
   if not changed then return write() end
-  local was = read_file(path)
+  local was = utils.read_file_checked(path)
+  if not was and fs.lstat(path) then return false, "write" end
   local wrote, why = write_subscription_db(path, db)
   if not wrote and why ~= "permissions" then return false, why end
   local done, dwhy = write()
-  if not done and dwhy ~= "permissions" then write_file(path, was); return done, dwhy end
+  if not done and dwhy ~= "permissions" then
+    if was then write_file(path, was) else fs.remove(path) end
+    return done, dwhy
+  end
   if not wrote then return false, why end
   return done, dwhy
 end
@@ -748,6 +752,13 @@ local function render(ctx)
     return msg
   end
 
+  -- The database, or nil after saying why: nothing may be written in its place then.
+  local function usable_db()
+    local db, why = subscription_db.load(subscriptions_path)
+    if not db then set_info(nil); set_err(list.db_problem(subscriptions_path, why)) end
+    return db
+  end
+
   -- The subscription database is also written by background fetch runs, which
   -- take /var/lock/tproxy-manager/watchdog.lock. Editing it here without that
   -- lock meant a fetch that finished mid-request had its results overwritten
@@ -779,7 +790,8 @@ local function render(ctx)
   if http.formvalue("_sub_save") == "1" then
     -- Validation runs before the lock: a rejected form must not make a
     -- concurrent fetch wait.
-    local probe = read_subscription_db(subscriptions_path)
+    local probe = usable_db()
+    if not probe then helpers.redirect_watchdog(); return m end
     local probe_id = tonumber(http.formvalue("sub_id"))
     local probe_sub = collect_subscription_form(probe_id and find_subscription(probe, probe_id) or nil)
     if probe_sub.url == "" then
@@ -793,7 +805,8 @@ local function render(ctx)
         -- Re-read INSIDE the lock: the copy fetched for validation may
         -- already be stale, and writing it back would drop whatever a fetch
         -- committed in the meantime.
-        local db = read_subscription_db(subscriptions_path)
+        local db = usable_db()
+        if not db then return end
         local id = tonumber(http.formvalue("sub_id"))
         local existing = id and find_subscription(db, id) or nil
         if id and not existing then
@@ -866,7 +879,8 @@ local function render(ctx)
     local locked, found = with_subscription_lock(function(lock)
       -- Read inside the lock: a fetch that completed since the page was
       -- rendered must be part of what we edit, not something we overwrite.
-      local db = read_subscription_db(subscriptions_path)
+      local db = usable_db()
+      if not db then return true end
       local sub, idx = find_subscription(db, http.formvalue("_sub_delete"))
       if not (sub and idx) then return false end
 
@@ -1039,7 +1053,9 @@ local function render(ctx)
         local now_rev = list.content_rev(links_path)
         if now_rev ~= opened_rev then return now_rev end
         local body = text ~= "" and (text:gsub("\n*$", "") .. "\n") or ""
-        local db = read_subscription_db(subscriptions_path)
+        local db, why = subscription_db.load(subscriptions_path)
+        -- The typed text stays in the editor, for the same revision.
+        if not db then problem = list.db_problem(subscriptions_path, why); return now_rev end
         local old, new = subscription_links.split(utils.read_file(links_path)), subscription_links.split(body)
         local owned = subscription_links.follow(old, subscription_links.owned(db, old), new)
         local okc, msg
@@ -1055,7 +1071,7 @@ local function render(ctx)
       if not locked then return m end
       if not conflict then helpers.redirect_watchdog(); return m end
       opened_rev = conflict
-      problem = _("LINKS_FILE has changed since the editor was opened. Nothing was saved: your text is kept below, compare it with the list. Saving again replaces the current file.")
+      problem = problem or _("LINKS_FILE has changed since the editor was opened. Nothing was saved: your text is kept below, compare it with the list. Saving again replaces the current file.")
     end
     set_info(nil); set_err(problem)
     editor_draft = { path = path, text = text, rev = opened_rev }
@@ -1250,7 +1266,8 @@ local function render(ctx)
         set_info(nil); set_err(STALE_LIST)
         return "stale"
       end
-      local db = read_subscription_db(subscriptions_path)
+      local db = usable_db()
+      if not db then return "failed" end
       helpers.mark_managed(doc, db)
       local ok_message, after = fn(doc)
       if not ok_message then
@@ -1730,7 +1747,9 @@ local function render(ctx)
 
       rows[#rows + 1] = "<h4>" .. _("Subscription list") .. "</h4>"
       rows[#rows + 1] = "<div class='tpm-tablewrap'><table class='wd-table wd-wide tpm-cards'><thead><tr><th style='width:4rem'>" .. _("Type") .. "</th><th style='width:2.6rem'>ID</th><th style='width:15%'>" .. _("Name") .. "</th><th>URL</th><th style='width:5.8rem'>" .. _("Enabled") .. "</th><th style='width:6rem'>" .. _("Timer") .. "</th><th style='width:25%'>" .. _("Status") .. "</th><th style='width:10.8rem'>" .. _("Action") .. "</th></tr></thead><tbody>"
-      if #sub_db.subscriptions == 0 then
+      if data.db_problem then
+        rows[#rows + 1] = "<tr><td colspan='8'><div class='msg err'>" .. pcdata(data.db_problem) .. "</div></td></tr>"
+      elseif #sub_db.subscriptions == 0 then
         rows[#rows + 1] = "<tr><td colspan='8' style='color:var(--tpm-muted)'>" .. _("No subscriptions configured") .. "</td></tr>"
       end
       local sub_counts = helpers.subscription_counts(links, sub_db)

@@ -458,7 +458,7 @@ hot_switch_link() {
     hot_live="$2"
     [ -z "$HOT_ONLY" ] || HOT_RESULT=SWITCH_NEEDS_RESTART
     [ -s "$hot_live" ] && hot_switch_enabled || return 1
-    hot_backup="${hot_live}.hot.$$"
+    hot_backup="$(free_copy_name "${hot_live}.hot.$$")"
     cp -p "$hot_live" "$hot_backup" || { rm -f "$hot_backup"; return 1; }
     hot_rc=0
     "$HOT_SWITCH" apply "$1" "$hot_live" "$3" "$4" "$SERVICE_PATH" "$HOT_SWITCH_DROP" >>"$LOG_FILE" 2>&1 || hot_rc=$?
@@ -494,7 +494,7 @@ hot_switch_link() {
         fi
         log_msg "после переключения без перезапуска прокси не отвечает, выполняется перезапуск"
         ENGINE_STALE=1
-        hot_put_back "$hot_backup" "$hot_live"
+        restore_previous_file "$hot_live" "$hot_backup" 1
         return 1
     fi
     case "$hot_rc" in
@@ -513,16 +513,7 @@ hot_switch_link() {
         return 1
     fi
     [ "$hot_rc" -eq 3 ] || ENGINE_STALE=1
-    hot_put_back "$hot_backup" "$hot_live"
-    return 1
-}
-
-# The copy becomes the file again. 1: the file could not be replaced and is another one.
-hot_put_back() { # <copy> <live>
-    if cmp -s "$1" "$2"; then rm -f "$1"; return 0; fi
-    mv -f "$1" "$2" 2>>"$LOG_FILE" && return 0
-    rm -f "$1"
-    log_msg "ошибка: не удалось вернуть прежний файл $2"
+    restore_previous_file "$hot_live" "$hot_backup" 1
     return 1
 }
 
@@ -537,11 +528,11 @@ engine_settle() {
 # its API.
 hot_switch_back() { # <engine> <live> <copy of the old file> <config dir> <result>
     HOT_RESULT="$5"
-    if "$HOT_SWITCH" apply "$1" "$2" "$3" "$4" "$SERVICE_PATH" "" >>"$LOG_FILE" 2>&1 && hot_answers; then
+    if "$HOT_SWITCH" apply "$1" "$2" "$3" "$4" "$SERVICE_PATH" "" >>"$LOG_FILE" 2>&1 && cmp -s "$3" "$2" && hot_answers; then
         rm -f "$3"
         return 0
     fi
-    if ! hot_put_back "$3" "$2"; then
+    if ! restore_previous_file "$2" "$3" 1; then
         # The file still has the new server, and so will the engine: that is what is said.
         restart_engine_service
         HOT_RESULT=RECOVERY_FAILED
@@ -559,15 +550,37 @@ hot_answers() {
     probe_code_ok "$(probe_proxy_url "$PROXY_URL")" || { sleep 2; probe_code_ok "$(probe_proxy_url "$PROXY_URL")"; }
 }
 
-restore_previous_file() {
-    restore_target="$1"
-    restore_backup="$2"
-    restore_existed="$3"
-    if [ "$restore_existed" = "1" ]; then
-        cp -p "$restore_backup" "$restore_target"
-    else
-        rm -f "$restore_target"
+# A name for a copy that is not taken: a copy kept after a failed return must survive the
+# next attempt, and the service keeps its process number.
+free_copy_name() { # <name>
+    copy_name="$1"; copy_try=0
+    while [ -e "$copy_name" ] || [ -L "$copy_name" ]; do
+        copy_try=$((copy_try + 1))
+        copy_name="$1.$copy_try"
+    done
+    printf '%s\n' "$copy_name"
+}
+
+# The previous file again, or no file if there was none. Its copy is removed only when the
+# file has been compared with it; otherwise the copy stays and the log says where it is.
+restore_previous_file() { # <file> <copy> <1: the file was there>
+    if [ "$3" != "1" ]; then
+        rm -f "$1" 2>>"$LOG_FILE"
+        if [ ! -e "$1" ] && [ ! -L "$1" ]; then return 0; fi
+        log_msg "ошибка: не удалось убрать новый файл $1, прежнего файла не было"
+        return 1
     fi
+    if ! cmp -s "$2" "$1"; then
+        # A second name for the copy needs no free space; not every file system has them.
+        restore_tmp="$1.restore.$$"
+        rm -f "$restore_tmp"
+        { ln "$2" "$restore_tmp" 2>/dev/null || cp -p "$2" "$restore_tmp" 2>>"$LOG_FILE"; } \
+            && cmp -s "$2" "$restore_tmp" && mv -f "$restore_tmp" "$1" 2>>"$LOG_FILE"
+        rm -f "$restore_tmp"
+    fi
+    if cmp -s "$2" "$1"; then rm -f "$2"; return 0; fi
+    log_msg "ошибка: не удалось вернуть прежний файл $1, его копия сохранена: $2"
+    return 1
 }
 
 # Первое применение ссылки на установке с одиночным файлом Mihomo или sing-box:
@@ -739,7 +752,7 @@ promote_xray_outbounds() {
     fi
     rm -rf "$shadow_dir"
 
-    outbound_backup="${OUTBOUND_FILE}.rollback.$$"
+    outbound_backup="$(free_copy_name "${OUTBOUND_FILE}.rollback.$$")"
     outbound_existed=0
     if [ -e "$OUTBOUND_FILE" ]; then
         cp -p "$OUTBOUND_FILE" "$outbound_backup" || {
@@ -751,16 +764,15 @@ promote_xray_outbounds() {
     fi
 
     mv "$outbound_tmp" "$OUTBOUND_FILE" || {
-        rm -f "$outbound_backup"
+        rm -f "$outbound_tmp"
+        restore_previous_file "$OUTBOUND_FILE" "$outbound_backup" "$outbound_existed"
         log_msg "ошибка: не удалось применить сгенерированный outbounds-файл"
         return 1
     }
 
     if ! restart_engine_service; then
-        restore_previous_file "$OUTBOUND_FILE" "$outbound_backup" "$outbound_existed" \
-            || log_msg "ошибка: не удалось восстановить предыдущий outbounds-файл Xray"
+        restore_previous_file "$OUTBOUND_FILE" "$outbound_backup" "$outbound_existed"
         restart_engine_service >/dev/null 2>&1 || true
-        rm -f "$outbound_backup"
         return 1
     fi
     rm -f "$outbound_backup"
@@ -818,7 +830,7 @@ apply_mihomo_generated() {
     fi
     if [ -n "$HOT_ONLY" ]; then rm -f "$managed_tmp"; return 1; fi
 
-    managed_backup="${managed_file}.rollback.$$"
+    managed_backup="$(free_copy_name "${managed_file}.rollback.$$")"
     managed_existed=0
     if [ -e "$managed_file" ]; then
         cp -p "$managed_file" "$managed_backup" || {
@@ -829,22 +841,22 @@ apply_mihomo_generated() {
         managed_existed=1
     fi
     if ! mv "$managed_tmp" "$managed_file"; then
-        rm -f "$managed_tmp" "$managed_backup"
+        rm -f "$managed_tmp"
+        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed"
         log_msg "ошибка: не удалось применить управляемый фрагмент Mihomo"
         return 1
     fi
     if ! "$assembler" mihomo >>"$LOG_FILE" 2>&1; then
-        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed" || true
+        managed_back="provider восстановлен"
+        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed" || managed_back="прежний provider не восстановлен"
         "$assembler" mihomo >>"$LOG_FILE" 2>&1 || true
-        rm -f "$managed_backup"
-        log_msg "ошибка: не удалось собрать рабочую конфигурацию Mihomo; provider восстановлен"
+        log_msg "ошибка: не удалось собрать рабочую конфигурацию Mihomo; $managed_back"
         return 1
     fi
     if ! restart_engine_service; then
-        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed" || true
+        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed"
         "$assembler" mihomo >>"$LOG_FILE" 2>&1 || true
         restart_engine_service >/dev/null 2>&1 || true
-        rm -f "$managed_backup"
         return 1
     fi
     rm -f "$managed_backup"
@@ -963,7 +975,7 @@ promote_singbox_outbounds() {
     fi
     rm -rf "$shadow_dir"
 
-    managed_backup="${managed_file}.rollback.$$"
+    managed_backup="$(free_copy_name "${managed_file}.rollback.$$")"
     managed_existed=0
     if [ -e "$managed_file" ]; then
         cp -p "$managed_file" "$managed_backup" || {
@@ -974,14 +986,14 @@ promote_singbox_outbounds() {
         managed_existed=1
     fi
     if ! mv "$managed_tmp" "$managed_file"; then
-        rm -f "$managed_tmp" "$managed_backup"
+        rm -f "$managed_tmp"
+        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed"
         log_msg "ошибка: не удалось применить управляемый фрагмент sing-box"
         return 1
     fi
     if ! restart_engine_service; then
-        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed" || true
+        restore_previous_file "$managed_file" "$managed_backup" "$managed_existed"
         restart_engine_service >/dev/null 2>&1 || true
-        rm -f "$managed_backup"
         return 1
     fi
     rm -f "$managed_backup"

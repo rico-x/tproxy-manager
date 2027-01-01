@@ -19,6 +19,7 @@ local sys   = require "luci.sys"
 local jsonc = require "luci.jsonc"
 local ucim  = require "luci.model.uci"
 local utils = require "luci.model.cbi.tproxy_manager.utils"
+local geo   = require "tproxy_manager.geo_update"
 
 local M = {}
 
@@ -29,10 +30,10 @@ local XRAY_DIR    = "/etc/xray"
 local MIHOMO_DIR  = "/etc/mihomo"
 local SINGBOX_DIR = "/etc/sing-box"
 
-local GEO_CFG    = BASE_DIR .. "/geo-sources.conf"
-local GEO_SCRIPT = "/usr/bin/tproxy-manager-geo-update.sh"
+local GEO_CFG    = geo.CONFIG
+local GEO_SCRIPT = geo.SCRIPT
 local CRON_FILE  = "/etc/crontabs/root"
-local CRON_TAG   = "# tproxy-manager-geo-update"
+local CRON_TAG   = geo.CRON_TAG
 
 -- Must stay in sync with the `defaults` table in modules/tproxy.lua: these
 -- are the fallback paths used when the corresponding UCI option is unset.
@@ -116,6 +117,9 @@ local function parse_uci_map(raw)
       return nil, "uci.json option '" .. k .. "' is not a scalar value"
     end
   end
+  -- This router always has settings, so an archive without any was made when they could not
+  -- be read. Restoring it would remove every option.
+  if next(map) == nil then return nil, "uci.json holds no settings, this backup cannot be restored" end
   return map
 end
 
@@ -140,9 +144,11 @@ local function module_of_key(key)
 end
 
 -- Strip a leading "/" so the value is safe to use as a tar member path
--- (files/<relpath>) and to rejoin with "/" .. relpath on the way back out.
+-- (files/<relpath>) and to rejoin with "/" .. relpath on the way back out. The same file has
+-- one spelling only: an import refuses "a//b" and "a/./b".
 local function rel_path(abs_path)
-  return (abs_path:gsub("^/+", ""))
+  local rel = abs_path:gsub("/%./", "/"):gsub("/%./", "/"):gsub("//+", "/"):gsub("^/", "")
+  return rel
 end
 
 -- nixio.fs.dir() returns an iterator function (for name in fs.dir(dir) do),
@@ -195,15 +201,18 @@ end
 
 -- Flat key/value map of tproxy-manager.main.* (the package only ever uses
 -- this one section; see manage.lua). Every option here is a scalar string.
+-- Returns nil and the reason when the section could not be read: an empty map in its place
+-- would mean "no options", and a restore removes what a backup does not have.
 function M.collect_uci(uci)
   uci = uci or ucim.cursor()
-  local out = {}
   local sec = uci:get_all(PKG, "main")
-  if type(sec) == "table" then
-    for k, v in pairs(sec) do
-      if type(k) == "string" and k:sub(1, 1) ~= "." and type(v) ~= "table" then
-        out[k] = tostring(v)
-      end
+  if type(sec) ~= "table" then
+    return nil, "the settings in /etc/config/" .. PKG .. " could not be read"
+  end
+  local out = {}
+  for k, v in pairs(sec) do
+    if type(k) == "string" and k:sub(1, 1) ~= "." and type(v) ~= "table" then
+      out[k] = tostring(v)
     end
   end
   return out
@@ -216,13 +225,15 @@ local function core_file_path(uci_map, key)
 end
 
 -- List every file this feature knows how to back up, tagged with the
--- module it belongs to. Paths for the 7 TPROXY list-files and the two
+-- module it belongs to. Paths for the 7 TPROXY list-files and the three
 -- watchdog files are resolved from the current live UCI config, not
 -- hardcoded, so a router with custom paths is still backed up correctly.
+-- Two options may name the same file; it is listed once.
 function M.list_files(uci_map)
-  local out = {}
+  local out, seen = {}, {}
   local function add(module_id, path)
-    if path and path ~= "" then
+    if path and path ~= "" and not seen[rel_path(path)] then
+      seen[rel_path(path)] = true
       out[#out + 1] = { module = module_id, path = path }
     end
   end
@@ -253,7 +264,9 @@ function M.list_files(uci_map)
 
   add("core", BASE_DIR .. "/resources.json")
 
-  add("watchdog", DEFAULT_SUBS_FILE)
+  local subs_file = trim(uci_map.watchdog_subscriptions_file or "")
+  if subs_file == "" then subs_file = DEFAULT_SUBS_FILE end
+  add("watchdog", subs_file)
   add("watchdog", DPI_FILE)
   for _, suffix in ipairs({ ".template.jsonc", ".template.yaml" }) do
     for _, p in ipairs(list_dir_matching(BASE_DIR, suffix)) do
@@ -274,10 +287,9 @@ local function geo_cron_line()
   return ""
 end
 
--- A cron schedule field is one or more digits/*//,- characters (matches the
--- character set updates.lua's own cron-spec validator accepts). This is not
--- meant to be a full cron-syntax validator, only strict enough to make sure
--- a restored line cannot smuggle a shell command or an unexpected path.
+-- Digits and */,- in a field are always accepted, whatever a hand-written crontab means by
+-- them: a restored line only must not smuggle in a command or a path. Names of days and
+-- months have to be ones the page with the schedule accepts too.
 local function is_valid_cron_field(f)
   return f ~= "" and f:match("^[%d%*/,%-]+$") ~= nil
 end
@@ -297,6 +309,7 @@ local function validate_geo_cron_line(line)
   local fields = {}
   for f in spec:gmatch("%S+") do fields[#fields + 1] = f end
   if #fields ~= 5 then return false end
+  if geo.cron_spec(spec) then return true end
   for _, f in ipairs(fields) do
     if not is_valid_cron_field(f) then return false end
   end
@@ -313,6 +326,7 @@ end
 -- redirect a restore to an arbitrary file by declaring a fake path.
 function M.is_allowed_path(module_id, rel, current_uci)
   current_uci = current_uci or M.collect_uci()
+  if not current_uci then return false end
   rel = tostring(rel or "")
 
   local function flat_name(prefix)
@@ -370,7 +384,9 @@ function M.is_allowed_path(module_id, rel, current_uci)
     end
     local links_file = trim(current_uci.watchdog_links_file or "")
     local share_file = trim(current_uci.watchdog_share_file or "")
+    local subs_file = trim(current_uci.watchdog_subscriptions_file or "")
     if (links_file ~= "" and rel == rel_path(links_file))
+      or (subs_file ~= "" and rel == rel_path(subs_file))
       or (share_file ~= "" and rel == rel_path(share_file)) then
       return true
     end
@@ -426,7 +442,8 @@ end
 -- Builds the archive in /tmp and returns its path. Caller is responsible
 -- for streaming and then removing it.
 function M.export()
-  local uci_map = M.collect_uci()
+  local uci_map, uci_err = M.collect_uci()
+  if not uci_map then return nil, uci_err end
   local files = M.list_files(uci_map)
 
   -- Exclusive 0700 staging: a predictable name plus ensure_dir() (mkdir -p)
@@ -897,7 +914,8 @@ function M.diff(token)
     return nil, "pending import not found or expired"
   end
 
-  local current_uci = M.collect_uci()
+  local current_uci, read_err = M.collect_uci()
+  if not current_uci then return nil, read_err end
 
   -- Validate every declared path against the module-aware allowlist, and
   -- the GEO cron entry's exact shape, before building anything the user
@@ -1056,6 +1074,17 @@ local function apply_geo_cron_entry(dir, rel)
   -- Passes the tri-state through unchanged so apply() can tell a real
   -- failure from a mode-only problem.
   return restore_file_from_text(CRON_FILE, table.concat(kept, "\n") .. (#kept > 0 and "\n" or ""))
+end
+
+-- The script cron runs has the sources inside: made from the list that is in place now.
+-- Returns the writer's tri-state; a list that cannot be read leaves the script as it is.
+local function rebuild_geo_script()
+  local raw = utils.read_file_checked(GEO_CFG)
+  local data = raw and utils.parse_jsonc_or_error(raw, {})
+  if type(data) ~= "table" then return false, "list" end
+  local ok, why = geo.write_script(geo.rows(data))
+  if not ok then return false, "write" end
+  return why == nil, why
 end
 
 local function live_path_of(rel)
@@ -1224,11 +1253,17 @@ function M.apply(token)
   --
   -- Every target from the manifest is recorded, present or not: the store puts
   -- an absent file back by deleting whatever the import created.
+  local targets, geo_restored = {}, false
+  for _, entry in ipairs(diff.manifest.files or {}) do
+    targets[#targets + 1] = live_path_of(entry.path)
+    if entry.module == "geo" then geo_restored = true end
+  end
+  if geo_restored then targets[#targets + 1] = GEO_SCRIPT end
   local store, store_err = utils.snapshot_begin("backup-apply")
   if store then
-    for _, entry in ipairs(diff.manifest.files or {}) do
+    for _, path in ipairs(targets) do
       if not store then break end
-      local ok_s, aerr = utils.snapshot_add(store, live_path_of(entry.path))
+      local ok_s, aerr = utils.snapshot_add(store, path)
       if not ok_s then store_err = aerr; utils.snapshot_discard(store); store = nil end
     end
   end
@@ -1238,9 +1273,9 @@ function M.apply(token)
   end
 
   local uci = ucim.cursor()
-  local current_uci = M.collect_uci(uci)
-
-  local backup_uci, uci_err = parse_uci_map(read_file(dir .. "/uci.json"))
+  local current_uci, uci_err = M.collect_uci(uci)
+  local backup_uci
+  if current_uci then backup_uci, uci_err = parse_uci_map(read_file(dir .. "/uci.json")) end
   if not backup_uci then
     utils.snapshot_discard(store)
     unlock()
@@ -1300,6 +1335,13 @@ function M.apply(token)
       break
     end
   end
+  local geo_warning
+  if not fail_reason and geo_restored then
+    local ok, why = rebuild_geo_script()
+    if why == "write" then fail_reason = "failed to rebuild the GEO update script " .. GEO_SCRIPT
+    elseif why == "list" then geo_warning = "the GEO update script was not rebuilt: " .. GEO_CFG .. " is missing or is not valid JSON"
+    elseif not ok then perm_files[#perm_files + 1] = GEO_SCRIPT end
+  end
 
   -- Единая проверяемая процедура отката для ОБЕИХ веток отказа (ошибка
   -- файла и ошибка uci:commit): раньше это был продублированный код, и
@@ -1355,6 +1397,7 @@ function M.apply(token)
   for _, f in ipairs(perm_files) do warn_parts[#warn_parts + 1] = f end
   local perm_warning = (#warn_parts > 0) and
     ("permissions could not be set to 0600 for: " .. table.concat(warn_parts, ", ")) or nil
+  if geo_warning then perm_warning = (perm_warning and perm_warning .. "; " or "") .. geo_warning end
 
   utils.snapshot_discard(store)
   unlock()

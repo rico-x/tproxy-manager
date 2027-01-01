@@ -15,6 +15,7 @@ local helpers = require "luci.model.cbi.tproxy_manager.modules.watchdog_helpers"
 local utils = require "luci.model.cbi.tproxy_manager.utils"
 local proxy_links = require "tproxy_manager.proxy_links"
 local share = require "tproxy_manager.subscription_share"
+local subscription_db = require "tproxy_manager.subscription_db"
 local xray_outbound = require "tproxy_manager.xray_outbound"
 local active_link = require "tproxy_manager.active_link"
 local dpi_view = require "tproxy_manager.dpi_view"
@@ -49,36 +50,6 @@ local function parse_query(query)
     end
   end
   return out
-end
-
-local function default_subscription_db()
-  return {
-    version = 1,
-    next_id = 1,
-    subscriptions = {},
-    links = {},
-    excluded = {},
-    removed = {},
-  }
-end
-
-local function normalize_subscription_db(db)
-  if type(db) ~= "table" then db = default_subscription_db() end
-  db.version = tonumber(db.version) or 1
-  db.next_id = tonumber(db.next_id) or 1
-  if type(db.subscriptions) ~= "table" then db.subscriptions = {} end
-  if type(db.links) ~= "table" then db.links = {} end
-  if type(db.excluded) ~= "table" then db.excluded = {} end
-  if type(db.removed) ~= "table" then db.removed = {} end
-  return db
-end
-
-local function read_subscription_db(path)
-  local raw = read_file(path)
-  if raw == "" then return default_subscription_db() end
-  local ok, parsed = pcall(jsonc.parse, raw)
-  if not ok or type(parsed) ~= "table" then return default_subscription_db() end
-  return normalize_subscription_db(parsed)
 end
 
 local function subscription_source_entries_for_hash(db, hash)
@@ -408,8 +379,13 @@ local function merge_excluded_subscription_links(entries, db)
   return entries
 end
 
-M.read_subscription_db = read_subscription_db
-M.normalize_subscription_db = normalize_subscription_db
+
+-- What the page says about a database that cannot be used; why: from subscription_db.load().
+function M.db_problem(path, why)
+  return string.format(why == "damaged" and _("The subscription database is damaged: %s.") or _("The subscription database could not be read: %s."), path) .. " "
+    .. _("Nothing is saved until it is readable again: restore the file from a backup, or move it away to start with an empty one.")
+end
+
 M.sources = subscription_sources_for_hash
 
 -- get(option, default) reads the settings.
@@ -417,7 +393,10 @@ function M.collect(get)
   local d = { links_path = get("watchdog_links_file", "/etc/tproxy-manager/watchdog.links") }
   local rc, out = helpers.run_watchdog_command({ "status" })
   d.status = rc == 0 and helpers.parse_kv_text(out) or {}
-  d.db = read_subscription_db(get("watchdog_subscriptions_file", "/etc/tproxy-manager/watchdog-subscriptions.json"))
+  local db_path, why = get("watchdog_subscriptions_file", "/etc/tproxy-manager/watchdog-subscriptions.json"), nil
+  d.db, why = subscription_db.load(db_path)
+  -- The links of the file are shown all the same.
+  if not d.db then d.db, d.db_problem = subscription_db.normalize(nil), M.db_problem(db_path, why) end
   d.links, d.rev = helpers.parse_links_file(d.links_path, d.db)
   for i, entry in ipairs(d.links) do entry.file_index = i end
   d.file_count = #d.links

@@ -4556,3 +4556,12 @@ msgstr "TPROXY запустится, как только появятся его
 
 msgid "TPROXY did not start: %s"
 msgstr "TPROXY не запустился: %s"
+
+msgid "The subscription database is damaged: %s."
+msgstr "База подписок повреждена: %s."
+
+msgid "The subscription database could not be read: %s."
+msgstr "Не удалось прочитать базу подписок: %s."
+
+msgid "Nothing is saved until it is readable again: restore the file from a backup, or move it away to start with an empty one."
+msgstr "Пока она не читается, ничего не сохраняется: восстановите файл из резервной копии или уберите его, чтобы начать с пустой базы."

@@ -120,7 +120,7 @@ function M.request(s, way)
   if way.kind == "proxy" then where = " --socks5-hostname 127.0.0.1:" .. way.port
   else
     local file = s.dir .. "/way.nft"
-    fs.writefile(file, rules(s.numbers, way, from, from + 3))
+    if not utils.write_whole(file, rules(s.numbers, way, from, from + 3)) then return "internal" end
     if sys.call("nft -f " .. quote(file) .. " 2>/dev/null") ~= 0 then return "internal" end
     where = " --noproxy '*' --local-port " .. from .. "-" .. from + 3 .. " --resolve " .. quote(host .. ":" .. port .. ":" .. (s.address:find(":", 1, true) and "[" .. s.address .. "]" or s.address))
     if way.kind == "slot" then before = counter("queued" .. way.slot, compile.TABLE) end

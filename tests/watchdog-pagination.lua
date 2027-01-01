@@ -308,6 +308,34 @@ for r in html:gmatch("<tr[^>]*>.-</tr>") do if r:find("Twice", 1, true) then row
 t("excluded from the subscription: its row can return it, both copies of the user stay local", rows .. tostring(html:find('name="_wd_include" value="' .. HASH, 1, true) ~= nil) .. tostring(row(html, "second"):find("_wd_delete", 1, true) ~= nil), "3truetrue")
 options.watchdog_subscriptions_file = tmp .. "/none.json"
 
+print("== A DATABASE OF SUBSCRIPTIONS THAT CANNOT BE READ ==")
+do
+  local J = require "luci.jsonc"
+  local function db(name, s) options.watchdog_subscriptions_file = tmp .. "/" .. name; if s then put(name, s) end end
+  local function now() local f = io.open(options.watchdog_subscriptions_file, "rb"); if not f then return nil end local s = f:read("*a"); f:close(); return s end
+  local ADD = { _sub_save = "1", sub_name = "New", sub_url = "https://new.example/s", sub_type = "url", sub_timeout = "10", sub_refresh_interval = "3600", sub_enabled = "1" }
+  local good = J.stringify({ version = 1, next_id = 2, subscriptions = { { id = 1, name = "Mine", url = "https://mine.example/s", type = "url" } }, links = {}, excluded = {}, removed = {} })
+  put("links", text)
+  for name, damaged in pairs({ ["cut short"] = good:sub(1, -20), ["an empty file"] = "", ["not an object"] = "[1,2]", ["a wrong type inside"] = '{"version":1,"subscriptions":"x"}' }) do
+    db("bad.json", damaged); send(ADD)
+    t(name .. ": a subscription is not added", tostring(now() == damaged) .. tostring(err ~= nil) .. tostring(info), "truetruenil")
+    db("bad.json", damaged); send({ _sub_delete = "1" }); t(name .. ": nor deleted", tostring(now() == damaged) .. tostring(err ~= nil), "truetrue")
+    db("bad.json", damaged); local cli = io.popen("TPROXY_MANAGER_SUBSCRIPTIONS_FILE=" .. options.watchdog_subscriptions_file .. " TPROXY_MANAGER_LINKS_FILE=" .. tmp .. "/links lua " .. (os.getenv("TPM_STAGE_BIN") or "/usr/bin") .. "/tproxy-manager-subscriptions.lua fetch-all 2>&1; echo \" rc=$?\"")
+    local said = cli:read("*a"); cli:close()
+    t(name .. ": the command line refuses too", tostring(said:find("rc=0", 1, true) == nil) .. tostring(now() == damaged), "truetrue")
+  end
+  db("bad.json", good:sub(1, -20)); local damaged = now()
+  send({ wd_add_link = NEW, _wd_add = "1" }); same("no link is added to the list either", text); t("and it is said", tostring(now() == damaged) .. tostring(err ~= nil), "truetrue")
+  send({ _watchdog_save_links_text = "1", watchdog_links_file = tmp .. "/links", watchdog_links_text = NEW .. "\n", watchdog_links_rev = L.content_rev(tmp .. "/links") })
+  same("nor is the text of the editor saved", text)
+  local page = send(query(Q1)); t("the page shows the links and why", tostring(row(page, "first") ~= nil) .. tostring(L.collect(get).db_problem ~= nil), "truetrue")
+  db("dir.json"); os.execute("mkdir " .. options.watchdog_subscriptions_file); send(ADD); t("a path that cannot be read", tostring(err ~= nil) .. tostring(info), "truenil")
+  db("first.json"); send(ADD); local first_db = J.parse(now() or "") or {}
+  t("the first subscription makes the file", tostring(err) .. #(first_db.subscriptions or {}) .. tostring((first_db.subscriptions or {})[1] and first_db.subscriptions[1].url), "nil1https://new.example/s")
+  db("good.json", good); send(ADD); t("the next one is added to those there", tostring(err) .. #(J.parse(now()).subscriptions), "nil2")
+  options.watchdog_subscriptions_file = tmp .. "/none.json"
+end
+
 print("== WHAT IS KEPT UNDER THE HASH ==")
 local function dpi() local r = {}; for __, c in ipairs(commands) do if c:match("^dpi") then r[#r + 1] = c end end return table.concat(r, ";") end
 put("links", text); press(Q2, "second", "_wd_delete"); t("an equal link is left: nothing is forgotten", dpi(), "")

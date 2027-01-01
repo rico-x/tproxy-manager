@@ -292,10 +292,14 @@ The `Export backup` button downloads a single `.tar.gz` archive containing:
 - the configs of all three engines: `/etc/xray/*.json`, `/etc/mihomo/*.yaml`, `/etc/sing-box/*.json`;
 - the role fragments from `/etc/mihomo/tproxy-manager.d` and `/etc/sing-box/tproxy-manager.d`, including your own proxies and rules;
 - the Watchdog subscription database, `watchdog.links`, the sharing profile, and the Watchdog templates;
-- GEO source definitions and the GEO update cron line.
+- GEO source definitions and the GEO update cron line;
 - the settings of resource routing. After a restore they have to be applied on the tab. An archive with a damaged file of these settings is not restored.
 
 Archives made by 26.8.13 and older contain no fragments or templates: make a new backup after upgrading. A restore never deletes files that are missing from the archive.
+
+The subscription database is taken from the path in the Watchdog settings. Files at paths of your own (TPROXY lists, `watchdog.links`, the subscription database, the sharing profile) are restored only if the settings of this router already name the same path: on a clean router set it in LuCI first.
+
+If the package settings cannot be read, no archive is made, and a preview or a restore stops. An archive without a single setting is not accepted: restoring it would remove every option.
 
 The archive is built in `/tmp` and removed from the router right after it is streamed to the browser.
 
@@ -305,6 +309,8 @@ The archive is built in `/tmp` and removed from the router right after it is str
 2. Choose the `.tar.gz` produced by the export button and click `Upload and show changes`.
 3. You return to the `TPROXY` tab, where a change list appears under the buttons, grouped by module (`TPROXY`, `Xray`, `Mihomo`, `sing-box`, `Watchdog`, `GEO`): UCI settings that would change (old -> new) and a line-level diff for changed files.
 4. Click `Apply` to restore the backup, or `Cancel` to discard it without changing anything.
+
+The script cron runs is made anew together with the list of GEO sources, so the update uses the restored addresses at once. If the list in the archive is not valid JSON, the rest is restored, the script stays as it was, and the page warns about it.
 
 Only the services actually affected by the restored changes are restarted - for example, a backup that only touches Watchdog data does not restart Xray or TPROXY. An engine is restarted by the init script from the restored settings. The path has to lead to an executable file in an `init.d` directory or be the one this router used before; otherwise the engine is not restarted and the page says so.
 
@@ -490,6 +496,8 @@ While a full link check runs, the header shows how many links are checked, being
 
 Watchdog can update the proxy list from subscriptions while preserving local links.
 
+If the database of subscriptions cannot be read or is damaged, neither LuCI nor the console writes to it, and the page says why. Restore the file from a backup or move it away: an empty database is made only when there is no file.
+
 Supported subscription behavior:
 
 - Happ subscriptions can use a regular `https://` URL or an encrypted `happ://crypt*` URL.
@@ -551,6 +559,7 @@ When the engine is already running, Watchdog changes the server through its API.
 - When the server is changed because it failed, the connections through it are closed: they would hang until their own timeouts otherwise. Xray older than 26.12.22 cannot do that and is restarted in this case.
 - Xray cannot replace a server with one command: the old one is removed and the new one is added right behind it. Both commands are prepared beforehand and sent one after the other, so Xray is without a server for a fraction of a millisecond. A connection opened at that very instant may fail, but never goes direct. On the test stand, with 48 new connections a second, Xray 26.11.9 lost none in 600 changes. Xray 26.12.22 closes the connections that have only just begun together with the old server: up to 7 in 100 changes. Mihomo and sing-box lost none.
 - On any API error, or when the proxy does not answer after the change, the link is applied the former way, with a restart.
+- If the previous file cannot be put back after a failed apply, its copy stays next to it and the Watchdog log says where.
 - The new file is prepared before the API is called, so a lack of space leaves the engine alone. If the engine has taken the new server and the file cannot be written, the same API gives it the previous one; if that fails too, the engine is restarted with its own file. With Xray no file is created after the old server has been removed: a full `/tmp` stops neither the change nor the way back.
 - A restart also happens when other files in the engine's config directory changed after it started, otherwise those edits would not take effect.
 - The first link applied after a package upgrade needs a restart: the engine has to start with the API enabled.
@@ -1140,6 +1149,7 @@ Suites in `tests/`:
 | Suite | What it covers |
 | --- | --- |
 | `backup-cycle.lua` | the end-to-end export -> extract -> diff -> apply cycle, backup contents and allowed paths, directory-name entropy, absence of leaks |
+| `backup-faults.lua` | a backup with unreadable settings, a subscription database of your own, one file for two options, names of days in the schedule, the GEO update script after a restore |
 | `config-assembly.sh` | assembling fragment profiles and checking them with the real engines |
 | `config-bootstrap.sh` | seeding the initial fragments, keeping an existing profile |
 | `config-examples.sh` | the examples in `docs/config-examples`: roles, ports, engine checks |
@@ -1150,7 +1160,7 @@ Suites in `tests/`:
 | `engine-probe-routing.sh` | how links are probed for each engine |
 | `hardening-faults.sh` | bounded gzip decompression, list validators, raw-capture TTL, fail-closed sharing, private temp directories, the lifecycle lock |
 | `carry-listeners.lua` | ports and access carried over from a single-file profile: YAML spellings, refusing unclear ones, removed sing-box fields |
-| `managed-apply-atomic.sh` | validating the managed fragment before replacing it; the move from a single file: a copy of the profile, ports and access carried over |
+| `managed-apply-atomic.sh` | validating the managed fragment before replacing it; the move from a single file: a copy of the profile, ports and access carried over; the previous file cannot be put back: its copy stays |
 | `mihomo-proxy-names.sh` | unique names and value quoting for Mihomo |
 | `outbound-templates.sh` | user outbound templates |
 | `rollback-faults.lua` | the rollback subsystem: read, write and `chmod` faults, byte and mode restoration, abandoned copies, UCI staging |
@@ -1171,7 +1181,7 @@ Suites in `tests/`:
 | `safe-apply-resources.lua` | a trial together with resource routing: saved and working settings, losing parts during the trial, the process of the reserve, an incomplete switching off, switching off from the console |
 | `safe-apply-network.sh` | the same steps with real rules: interception does not stop, the network is as before after a rollback, tables, rules and routes of other programs stay, an update from older versions. It changes the rules, so it runs only with `TPM_DISPOSABLE=1` |
 | `subscription-links-owner.lua` | which of equal lines belongs to a subscription after changes in the editor and with the buttons, after equal blocks are deleted, after a change of the file past the page and in databases of earlier versions; 6000 random actions and 4000 random deletions are compared with a model |
-| `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page |
+| `watchdog-pagination.lua` | pages, order, filter and search in the link list, ticks on different pages, editing, deleting and moving one of equal links with the file compared byte by byte, an outdated page, a damaged subscription database |
 | `translations.lua` | the package finds its texts in a catalog of its own, the journal gets its first data with the page |
 | `watchdog-check-urls.sh` | several check addresses: link status, rotation order, behaviour when a check site is down, exit country and its priority |
 | `watchdog-old-modes.sh` | the modes `ordered`, `random` and `fastest`: order of candidates, requests, the state that is written, the change of the server. The suite passes on 26.12.31 as well |
@@ -1187,7 +1197,7 @@ Suites in `tests/`:
 | `resource-routing.lua` | resource routing: the model and the lists, priorities, the rules of the router and of Xray, building, applying and rollback. Decisions are compared with a model written separately |
 | `resource-stats.lua` | counting of traffic: every connection once, ways, the tunnel, windows of time, limits |
 | `resource-recovery.lua` | going to the reserve and back: thresholds, pauses, a stop of the handler, clock changes, the limit of requests |
-| `resource-files.lua` | the files of resource routing: reading the settings and refusals of the console, switching off, removing the package, another engine with failed writes, the reserve after a restart of Xray, requests of the page |
+| `resource-files.lua` | the files of resource routing: reading the settings and refusals of the console, switching off, removing the package, another engine with failed writes, the reserve after a restart of Xray, rules that could not be written, requests of the page |
 | `dpi-stand.sh` | DPI bypass with the real `nfqws2`, Xray and NFQUEUE: checks and the working traffic. Needs an OpenWrt virtual machine, the packages are listed at the top of the file; skipped in a container |
 
 The suites work inside their own temp directories and leave the package configuration alone. Two exceptions:

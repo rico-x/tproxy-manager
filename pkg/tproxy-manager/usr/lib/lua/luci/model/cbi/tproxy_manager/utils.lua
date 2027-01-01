@@ -826,6 +826,15 @@ function M.read_file_checked(path)
 end
 
 
+-- For a temporary file another program is given next, such as rules for nft: true only if
+-- the file holds exactly this text. What an earlier operation left there never counts.
+function M.write_whole(path, data)
+  fs.remove(path)
+  if fs.writefile(path, data) and fs.readfile(path) == data then return true end
+  fs.remove(path)
+  return false
+end
+
 function M.write_file(path, data)
   return M.atomic_write(path, data or "")
 end

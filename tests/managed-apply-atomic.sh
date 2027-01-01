@@ -299,6 +299,71 @@ else
   skipped=$((skipped + 13)); printf '  SKIP sing-box unavailable\n'
 fi
 
+printf '\n== THE OLD FILE CANNOT BE PUT BACK: its copy is the only one left ==\n'
+# The service refuses the new config, and from that moment nothing can replace the file.
+F="$BASE/back"; STUCK="$F/stuck"; export F
+blocked() { [ -e "$STUCK" ] || return 1; for last; do :; done; [ "$last" = "$LIVE" ] || return 1; echo "cannot replace $last" >&2; }
+mv() { if blocked "$@"; then return 1; fi; command mv "$@"; }
+cp() { if blocked "$@"; then return 1; fi; command cp "$@"; }
+copies() { for copy in "$LIVE".*; do [ -f "$copy" ] && [ "$(digest "$copy")" = "$before" ] && echo "$copy"; done; }
+fresh() { rm -rf "$F"; mkdir -p "$F"; : > "$LOG_FILE"; printf '#!/bin/sh\n: > "%s"\nexit 1\n' "$STUCK" > "$SERVICE_PATH"; }
+verdict() { # <name>: the exit code is in rc, the sum of the old file in before
+  check "$1: the apply fails" "$rc" "1"
+  check "$1: the old file is kept as a copy" "$(copies | wc -l | tr -d ' ')" "1"
+  check "$1: the log names it" "$(grep -cF "$( (copies; echo no-copy) | head -n 1)" "$LOG_FILE")" "1"
+  check "$1: nobody says it is back" "$(grep -c 'восстановлен$' "$LOG_FILE" | tr -d ' ') $(grep -c 'не восстановлен$' "$LOG_FILE")" "${2:-0 0}"
+  was="$(copies)"; rm -f "$STUCK"; again; stuck_copy="$(digest "$was" 2>/dev/null)"
+  check "$1: the next attempt does not overwrite it" "$stuck_copy" "$before"; }
+HOT_SWITCH="$BASE/none"; HOT_ONLY=""; PROXY_URL=socks5h://127.0.0.1:17899; APPLY_HASH=x
+
+if command -v xray >/dev/null 2>&1 && [ -d "$EXAMPLES/xray" ]; then
+  fresh; cp -a "$EXAMPLES/xray" "$F/xray"; LIVE="$F/xray/04-outbounds-managed.json"; OUTBOUND_FILE="$LIVE"; before="$(digest "$LIVE")"
+  printf '[ { "protocol": "freedom", "tag": "proxy" }, { "protocol": "freedom", "tag": "direct" }, { "protocol": "blackhole", "tag": "block" } ]\n' > "$F/new.json"
+  again() { apply_generated_outbounds "$F/new.json" >/dev/null 2>&1; rc=$?; }
+  again; verdict Xray
+else
+  skipped=$((skipped + 5)); printf '  SKIP Xray unavailable\n'
+fi
+if command -v mihomo >/dev/null 2>&1 && [ -d "$DEFAULTS/mihomo" ]; then
+  for case in restart assemble; do
+    fresh; cp -a "$DEFAULTS/mihomo" "$F/mihomo.d"; LIVE="$F/tproxy-manager-proxies.yaml"
+    MIHOMO_CONFIG_DIR="$F/mihomo.d"; MIHOMO_MANAGED_FILE="$LIVE"; MIHOMO_PROVIDER_FILE="$LIVE"
+    export TPM_CONFIG_DIR_OVERRIDE="$MIHOMO_CONFIG_DIR" TPM_ASSEMBLED_OVERRIDE="$F/tproxy-manager.yaml" TPM_MIHOMO_WORKDIR_OVERRIDE="$F"
+    printf 'proxies:\n  - name: previous\n    type: direct\n' > "$LIVE"; before="$(digest "$LIVE")"; printf '%s\n' "$LINK" > "$F/link"
+    ASSEMBLE_CONFIG="$ASSEMBLE"; want="0 0"
+    if [ "$case" = assemble ]; then
+      # The check passes, the assembly for real does not: no space for its result.
+      printf '#!/bin/sh\n[ "$2" != --check ] || exec "%s" "$@"\n: > "%s"\nexit 1\n' "$ASSEMBLE" "$STUCK" > "$F/assemble"; chmod +x "$F/assemble"
+      ASSEMBLE_CONFIG="$F/assemble"; want="1 1"
+    fi
+    again() { apply_mihomo_generated "$F/link" >/dev/null 2>&1; rc=$?; }
+    again; verdict "Mihomo, $case" "$want"
+  done
+  ASSEMBLE_CONFIG="$ASSEMBLE"; unset TPM_CONFIG_DIR_OVERRIDE TPM_ASSEMBLED_OVERRIDE TPM_MIHOMO_WORKDIR_OVERRIDE
+else
+  skipped=$((skipped + 10)); printf '  SKIP Mihomo unavailable\n'
+fi
+if command -v sing-box >/dev/null 2>&1 && [ -d "$DEFAULTS/sing-box" ]; then
+  fresh; cp -a "$DEFAULTS/sing-box" "$F/sing-box"; LIVE="$F/sing-box/04-outbounds-managed.json"
+  SINGBOX_CONFIG_DIR="$F/sing-box"; SINGBOX_MANAGED_FILE="$LIVE"; before="$(digest "$LIVE")"; printf '%s\n' "$LINK" > "$F/link"
+  again() { apply_singbox_generated "$F/link" >/dev/null 2>&1; rc=$?; }
+  again; verdict sing-box
+else
+  skipped=$((skipped + 5)); printf '  SKIP sing-box unavailable\n'
+fi
+
+# A change without a restart that broke off: the engine has the new server, the file too.
+fresh; LIVE="$F/live.json"; echo old > "$LIVE"; echo new > "$F/new.json"; before="$(digest "$LIVE")"; HOT_SWITCH="$F/hot"
+printf '#!/bin/sh\ncat "$4" > "$3"; : > "%s"; exit 4\n' "$STUCK" > "$HOT_SWITCH"; chmod +x "$HOT_SWITCH"
+again() { hot_switch_link xray "$LIVE" "$F/new.json" "$F" >/dev/null 2>&1; rc=$?; }
+again; verdict "without a restart"
+
+# And when it can be put back, nothing is left beside it, with its rights.
+fresh; echo old > "$LIVE"; chmod 0640 "$LIVE"; before="$(digest "$LIVE")"; printf '#!/bin/sh\ncat "$4" > "$3"; exit 4\n' > "$HOT_SWITCH"; echo new > "$F/new.json"
+mkdir -p "$F"; chmod +x "$HOT_SWITCH"; again
+check "put back: the old file, no copy" "$(digest "$LIVE") $(ls -l "$LIVE" | cut -c1-10) $(ls "$F" | grep -c 'live.json')" "$before -rw-r----- 1"
+unset -f mv cp
+
 rm -rf "$BASE"
 printf '\n%d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"
 [ "$fail" -eq 0 ]

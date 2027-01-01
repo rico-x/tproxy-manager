@@ -75,7 +75,7 @@ local function switch(w, id, way)
     local chain, lines = "inet " .. w.table .. " res_do_" .. id, {}
     lines[1] = "flush chain " .. chain
     for _, line in ipairs(compile.early_body(nil, w.numbers, one, way ~= "profile" and way or nil)) do lines[#lines + 1] = "add rule " .. chain .. " " .. line end
-    fs.writefile(RAM .. "/way.nft", table.concat(lines, "\n") .. "\n")
+    if not utils.write_whole(RAM .. "/way.nft", table.concat(lines, "\n") .. "\n") then return false end
     if sys.call("nft -f " .. quote(RAM .. "/way.nft") .. " 2>/dev/null") ~= 0 then return false end
   end
   return true

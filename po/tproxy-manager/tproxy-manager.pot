@@ -4472,3 +4472,12 @@ msgstr ""
 
 msgid "TPROXY did not start: %s"
 msgstr ""
+
+msgid "The subscription database is damaged: %s."
+msgstr ""
+
+msgid "The subscription database could not be read: %s."
+msgstr ""
+
+msgid "Nothing is saved until it is readable again: restore the file from a backup, or move it away to start with an empty one."
+msgstr ""

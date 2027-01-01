@@ -4,6 +4,7 @@ local jsonc = require "luci.jsonc"
 local ok_nixio, nixio = pcall(require, "nixio")
 local happ_decrypt = require "tproxy_manager.happ_decrypt"
 local proxy_links = require "tproxy_manager.proxy_links"
+local subscription_db = require "tproxy_manager.subscription_db"
 local subscription_links = require "tproxy_manager.subscription_links"
 local xray_outbound = require "tproxy_manager.xray_outbound"
 -- The shared rollback store. Soft-required: this script also runs from cron and
@@ -534,17 +535,6 @@ local function classify_subscription_response(text)
   return "unknown"
 end
 
-local function normalize_db(db)
-  if type(db) ~= "table" then db = {} end
-  db.version = tonumber(db.version) or 1
-  db.next_id = tonumber(db.next_id) or 1
-  if type(db.subscriptions) ~= "table" then db.subscriptions = {} end
-  if type(db.links) ~= "table" then db.links = {} end
-  if type(db.excluded) ~= "table" then db.excluded = {} end
-  if type(db.removed) ~= "table" then db.removed = {} end
-  return db
-end
-
 local function db_path()
   return os.getenv("TPROXY_MANAGER_SUBSCRIPTIONS_FILE") or uci_get("watchdog_subscriptions_file", DEFAULT_DB)
 end
@@ -553,19 +543,14 @@ local function links_path()
   return os.getenv("TPROXY_MANAGER_LINKS_FILE") or uci_get("watchdog_links_file", DEFAULT_LINKS)
 end
 
--- A database that cannot be read is an error: an empty one in its place would be written
--- over it.
 local function load_db()
-  local raw = read_whole(db_path())
-  if not raw then error("не удалось прочитать базу подписок", 0) end
-  if raw == "" then return normalize_db(nil) end
-  local ok, parsed = pcall(jsonc.parse, raw)
-  if not ok or type(parsed) ~= "table" then error("база подписок повреждена, ничего не изменено", 0) end
-  return normalize_db(parsed)
+  local db, why = subscription_db.load(db_path())
+  if db then return db end
+  error(why == "damaged" and "база подписок повреждена, ничего не изменено" or "не удалось прочитать базу подписок", 0)
 end
 
 local function save_db(db)
-  write_file(db_path(), jsonc.stringify(normalize_db(db), true) .. "\n")
+  write_file(db_path(), jsonc.stringify(subscription_db.normalize(db), true) .. "\n")
 end
 
 local function find_subscription(db, id)
