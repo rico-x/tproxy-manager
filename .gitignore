@@ -14,3 +14,4 @@ ipkg-build
 *.apk
 *.ipk
 .test-engines/
+CLAUDE.md
